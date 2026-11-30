@@ -1,6 +1,10 @@
+using System;
+using System.IO;
 using BepInEx;
+using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
+using UnityEngine;
 
 namespace ValeriusEconomy
 {
