@@ -1,0 +1,46 @@
+<?xml version='1.0' encoding='utf-8'?>
+<EconomyTuning>
+  <Appearance revision="1" randomize="true" hair="Hair1" beard="Beard1" facing="0" heightOffset="0">
+    <!-- Shared settings above apply to every merchant unless overridden on its own entry. -->
+    <Merchant id="Woodland" chest="ArmorRootChest" legs="ArmorRootLegs" helmet="HelmetTrollLeather" cape="CapeTrollHide" rightHand="StaffGreenRoots" leftHand="" idle="false" femaleOnly="false" model="0" />
+    <Merchant id="Agricultural" chest="ArmorLeatherChest" legs="ArmorLeatherLegs" helmet="HelmetStrawHat" cape="" rightHand="Scythe" leftHand="" idle="true" femaleOnly="false" model="1" />
+    <Merchant id="Beastmaster" chest="ArmorBerserkerChest" legs="ArmorBerserkerLegs" helmet="HelmetBerserkerHood" cape="CapeWolf" rightHand="BowHuntsman" leftHand="" idle="false" femaleOnly="false" model="0" />
+    <Merchant id="Mountain" chest="ArmorWolfChest" legs="ArmorWolfLegs" helmet="HelmetDrake" cape="CapeWolf" rightHand="SpearWolfFang" leftHand="" idle="true" femaleOnly="false" model="0" />
+    <Merchant id="Industrial" chest="ArmorIronChest" legs="ArmorIronLegs" helmet="" cape="" rightHand="" leftHand="Hammer" idle="false" femaleOnly="true" model="0" />
+    <HairColor r="0.13" g="0.09" b="0.07" />
+    <HairColor r="0.28" g="0.17" b="0.10" />
+    <HairColor r="0.52" g="0.34" b="0.17" />
+    <HairColor r="0.72" g="0.53" b="0.29" />
+    <HairColor r="0.48" g="0.20" b="0.10" />
+    <HairColor r="0.32" g="0.29" b="0.26" />
+  </Appearance>
+  <!--Additional metres after automatic development station alignment. Positive raises the stall.-->
+  <Elevation>
+    <Stall blueprint="agricultural_tier1.blueprint" offset="0" />
+    <Stall blueprint="agricultural_tier2.blueprint" offset="0" />
+    <Stall blueprint="agricultural_tier3.blueprint" offset="0" />
+    <Stall blueprint="agricultural_tier4.blueprint" offset="0" />
+    <Stall blueprint="agricultural_tier5.blueprint" offset="0" />
+    <Stall blueprint="beastmaster_tier1.blueprint" offset="0" />
+    <Stall blueprint="beastmaster_tier2.blueprint" offset="0" />
+    <Stall blueprint="beastmaster_tier3.blueprint" offset="0" />
+    <Stall blueprint="beastmaster_tier4.blueprint" offset="0" />
+    <Stall blueprint="beastmaster_tier5.blueprint" offset="0" />
+    <Stall blueprint="industrial_tier1.blueprint" offset="0" />
+    <Stall blueprint="industrial_tier2.blueprint" offset="0" />
+    <Stall blueprint="industrial_tier3.blueprint" offset="0" />
+    <Stall blueprint="industrial_tier4.blueprint" offset="0" />
+    <Stall blueprint="industrial_tier5.blueprint" offset="0" />
+    <Stall blueprint="merchant_under_construction.blueprint" offset="0" />
+    <Stall blueprint="mountaineer_tier1.blueprint" offset="0" />
+    <Stall blueprint="mountaineer_tier2.blueprint" offset="0" />
+    <Stall blueprint="mountaineer_tier3.blueprint" offset="0" />
+    <Stall blueprint="mountaineer_tier4.blueprint" offset="0" />
+    <Stall blueprint="mountaineer_tier5.blueprint" offset="0" />
+    <Stall blueprint="woodland_tier1.blueprint" offset="0" />
+    <Stall blueprint="woodland_tier2.blueprint" offset="0" />
+    <Stall blueprint="woodland_tier3.blueprint" offset="0" />
+    <Stall blueprint="woodland_tier4.blueprint" offset="0" />
+    <Stall blueprint="woodland_tier5.blueprint" offset="0" />
+  </Elevation>
+</EconomyTuning>

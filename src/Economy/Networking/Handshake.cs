@@ -1,0 +1,110 @@
+using System;
+using System.Collections.Generic;
+using HarmonyLib;
+using ValeriusLocationGenerator;
+
+namespace ValeriusEconomy
+{
+    internal static class Handshake
+    {
+        private const string Rpc = "ValeriusEconomy_Build_v1";
+        private static readonly HashSet<ZRpc> Verified = new HashSet<ZRpc>();
+        internal static void Initialize() => Generator.TerrainChanged += Broadcast;
+        internal static void Dispose() => Generator.TerrainChanged -= Broadcast;
+
+        private static void Broadcast()
+        {
+            if (ZNet.instance == null || !ZNet.instance.IsServer())
+                return;
+            foreach (ZNetPeer peer in ZNet.instance.GetPeers().ToArray())
+            {
+                if (!peer.IsReady() || !Verified.Contains(peer.m_rpc))
+                    continue;
+                SendPacket(peer.m_rpc, true);
+            }
+        }
+
+        private static void SendPacket(ZRpc rpc, bool server)
+        {
+            try
+            {
+                var packet = new ZPackage();
+                packet.Write(ModIdentity.Version);
+                if (server)
+                    Generator.WriteTerrain(packet);
+                rpc.Invoke(Rpc, packet);
+            }
+            catch (Exception ex) { Plugin.Log.LogError(Diagnostics.Message(Diagnostic.HandshakeSendFailed, ex.Message)); }
+        }
+
+        private static void Receive(ZRpc rpc, ZPackage packet)
+        {
+            Verified.Remove(rpc);
+            try
+            {
+                if (packet.Size() > 2 * 1024 * 1024)
+                    throw Errors.Data(Failure.HandshakeTooLarge);
+                string remote = packet.ReadString();
+                if (!string.Equals(remote, ModIdentity.Version, StringComparison.Ordinal))
+                {
+                    Plugin.Log.LogWarning(Diagnostics.Message(Diagnostic.VersionMismatch, ModIdentity.Version, remote.Length <= 64 ? remote : "invalid version"));
+                    return;
+                }
+                if (!ZNet.instance.IsServer())
+                    Generator.ReadTerrain(packet);
+                if (packet.GetPos() != packet.Size())
+                    throw Errors.Data(Failure.UnexpectedHandshakeData);
+                Verified.Add(rpc);
+            }
+            catch (Exception ex) { Plugin.Log.LogWarning(Diagnostics.Message(Diagnostic.HandshakeFailed, ex.Message)); }
+        }
+
+        [HarmonyPatch(typeof(ZNet), "OnNewConnection")]
+        private static class Register
+        {
+            private static void Prefix(ZNetPeer peer)
+            {
+                Verified.Remove(peer.m_rpc);
+                peer.m_rpc.Register<ZPackage>(Rpc, Receive);
+            }
+        }
+
+        [HarmonyPatch(typeof(ZNet), "SendPeerInfo")]
+        private static class Send
+        {
+            private static void Prefix(ZNet __instance, ZRpc rpc)
+            {
+                SendPacket(rpc, __instance.IsServer());
+            }
+        }
+
+        [HarmonyPatch(typeof(ZNet), "RPC_PeerInfo")]
+        private static class Check
+        {
+            [HarmonyPriority(Priority.First)]
+            private static bool Prefix(ZNet __instance, ZRpc rpc)
+            {
+                if (Verified.Contains(rpc))
+                    return true;
+                Plugin.Log.LogWarning(Diagnostics.Message(Diagnostic.ConnectionRefused));
+                if (__instance.IsServer())
+                    rpc.Invoke("Error", (int)ZNet.ConnectionStatus.ErrorVersion);
+                else
+                    ZNet.SetExternalError(ZNet.ConnectionStatus.ErrorVersion);
+                return false;
+            }
+        }
+
+        [HarmonyPatch(typeof(ZNet), nameof(ZNet.Disconnect))]
+        private static class Disconnect
+        {
+            private static void Prefix(ZNetPeer peer) => Verified.Remove(peer.m_rpc);
+        }
+
+        [HarmonyPatch(typeof(ZNet), "OnDestroy")]
+        private static class Reset
+        {
+            private static void Prefix() => Verified.Clear();
+        }
+    }
+}

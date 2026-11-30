@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='utf-8'?>
+<EconomyTuning>
+  <!-- minimum and maximum set the coin budget for each tier. The Grand multiplier is numerator divided by denominator. -->
+  <BountyRewards grandNumerator="3" grandDenominator="2" preferredWeight="2" bulkValueLimit="10" rareValueThreshold="100" veryRareValueThreshold="250" rareQuantityMultiplier="4" veryRareQuantityMultiplier="2" budgetMinimumPadding="12">
+    <Tier level="1" minimum="500" maximum="800" standardSlots="3" grandSlots="4" />
+    <Tier level="2" minimum="900" maximum="1300" standardSlots="3" grandSlots="4" />
+    <Tier level="3" minimum="1500" maximum="2000" standardSlots="4" grandSlots="4" />
+    <Tier level="4" minimum="2200" maximum="3000" standardSlots="4" grandSlots="4" />
+    <Tier level="5" minimum="3000" maximum="4000" standardSlots="4" grandSlots="5" />
+    <Tier level="6" minimum="4000" maximum="5000" standardSlots="5" grandSlots="6" />
+    <Tier level="7" minimum="6000" maximum="8000" standardSlots="5" grandSlots="6" />
+  </BountyRewards>
+</EconomyTuning>

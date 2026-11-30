@@ -1,0 +1,238 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+
+namespace ValeriusEconomy
+{
+    internal static partial class MailLocations
+    {
+        private static readonly FieldInfo Objects = AccessTools.Field(typeof(ZDOMan), "m_objectsByID");
+        private static readonly Dictionary<int, HashSet<ZDOID>> Index = CreateIndex();
+        private static readonly int MailboxHash = MailboxUnlock.PrefabName.GetStableHashCode();
+        private static ZDOMan _manager;
+        private static bool _warned;
+        private const float IndexRefreshSeconds = 2f;
+        private static float _nextRefresh;
+
+        private static Dictionary<int, HashSet<ZDOID>> CreateIndex()
+        {
+            var result = new Dictionary<int, HashSet<ZDOID>>();
+            result.Add(MailboxUnlock.PrefabName.GetStableHashCode(), new HashSet<ZDOID>());
+            foreach (string merchant in EconomyState.Types)
+            {
+                result.Add(Prefabs.Merchant(merchant).GetStableHashCode(), new HashSet<ZDOID>());
+                result.Add(Prefabs.Merchant(merchant, true).GetStableHashCode(), new HashSet<ZDOID>());
+                result.Add(Prefabs.Stall(merchant).GetStableHashCode(), new HashSet<ZDOID>());
+            }
+            result.Add(Prefabs.LegacyTestStall.GetStableHashCode(), new HashSet<ZDOID>());
+            return result;
+        }
+
+        private static void Clear()
+        {
+            _manager = null;
+            _nextRefresh = 0f;
+            foreach (var ids in Index.Values)
+                ids.Clear();
+        }
+
+        private static bool EnsureIndex(bool refresh = false)
+        {
+            ZDOMan manager = ZDOMan.instance;
+            if (manager == null)
+                return false;
+            if (_manager == manager && !refresh)
+                return true;
+            if (_manager == manager && Time.unscaledTime < _nextRefresh)
+                return false;
+            Clear();
+            // Index saved objects, including unloaded zones; refresh on a cache miss.
+            var objects = Objects?.GetValue(manager) as IDictionary<ZDOID, ZDO>;
+            if (objects == null)
+            {
+                if (!_warned)
+                {
+                    _warned = true;
+                    Plugin.Log.LogError(Diagnostics.Message(Diagnostic.MerchantIndexUnavailable));
+                }
+                return false;
+            }
+            _manager = manager;
+            _nextRefresh = Time.unscaledTime + IndexRefreshSeconds;
+            foreach (ZDO zdo in objects.Values)
+                Track(zdo);
+            return true;
+        }
+
+        private static void Track(ZDO zdo)
+        {
+            if (zdo != null && zdo.IsValid() && Index.TryGetValue(zdo.GetPrefab(), out var ids))
+                ids.Add(zdo.m_uid);
+        }
+
+        private static void Search(int hash, Vector3 origin, ref Vector3 result, ref float best, ref bool found)
+        {
+            if (!Index.TryGetValue(hash, out var ids))
+                return;
+            // IDs, rather than pooled ZDO references, keep destruction and movement safe.
+            ids.RemoveWhere(id =>
+            {
+                ZDO zdo = _manager.GetZDO(id);
+                return zdo == null || !zdo.IsValid() || zdo.GetPrefab() != hash;
+            });
+            foreach (ZDOID id in ids)
+            {
+                Vector3 point = _manager.GetZDO(id).GetPosition();
+                float squared = (point - origin).sqrMagnitude;
+                if (!(squared <= best))
+                    continue;
+                result = point;
+                best = squared;
+                found = true;
+            }
+        }
+
+        internal static bool NearMailbox(Vector3 position, out Vector3 mailbox)
+        {
+            mailbox = Vector3.zero;
+            if (!EnsureIndex())
+                return false;
+            float best = MerchantAccess.InteractionRangeSquared;
+            bool found = false;
+            Search(MailboxHash, position, ref mailbox, ref best, ref found);
+            if (!found && EnsureIndex(refresh: true))
+                Search(MailboxHash, position, ref mailbox, ref best, ref found);
+            return found;
+        }
+
+        internal static bool NearestMerchant(string merchant, Vector3 position, out Vector3 target)
+        {
+            target = Vector3.zero;
+            if (!EnsureIndex())
+                return false;
+            float best = float.PositiveInfinity;
+            bool found = false;
+            SearchMerchant(merchant, position, ref target, ref best, ref found);
+            if (!found && EnsureIndex(refresh: true))
+                SearchMerchant(merchant, position, ref target, ref best, ref found);
+            if (found)
+                return true;
+
+            // An independently placed development station also identifies an upgraded merchant's site.
+            Search(Prefabs.Merchant(merchant, true).GetStableHashCode(), position, ref target, ref best, ref found);
+            if (found)
+                return true;
+
+            // The server retains placed location records even when a generated stall is not instantiated.
+            if (ZoneSystem.instance == null || ZNet.instance == null || !ZNet.instance.IsServer())
+                return false;
+            string name = Prefabs.Location(merchant);
+            foreach (var location in ZoneSystem.instance.GetLocationList())
+            {
+                if (!location.m_placed || location.m_location == null || location.m_location.m_prefabName != name)
+                    continue;
+                float squared = (location.m_position - position).sqrMagnitude;
+                if (!(squared <= best))
+                    continue;
+                target = location.m_position;
+                best = squared;
+                found = true;
+            }
+            return found;
+        }
+
+        private static void SearchMerchant(string merchant, Vector3 position, ref Vector3 target, ref float best, ref bool found)
+        {
+            Search(Prefabs.Merchant(merchant).GetStableHashCode(), position, ref target, ref best, ref found);
+            Search(Prefabs.Stall(merchant).GetStableHashCode(), position, ref target, ref best, ref found);
+            if (merchant == MerchantIdentity.Beastmaster)
+                Search(Prefabs.LegacyTestStall.GetStableHashCode(), position, ref target, ref best, ref found);
+        }
+
+        internal static bool NearMerchantTerminal(string merchant, Vector3 position, bool development)
+        {
+            if (!MerchantIdentity.TryParse(merchant, out _) || !EnsureIndex())
+                return false;
+            Vector3 target = Vector3.zero;
+            float best = MerchantAccess.InteractionRangeSquared;
+            bool found = false;
+            Search(Prefabs.Merchant(merchant, development).GetStableHashCode(), position, ref target, ref best, ref found);
+            if (found)
+                return true;
+            return NearStall(merchant, Prefabs.Stall(merchant).GetStableHashCode(), position, development) ||
+                (merchant == MerchantIdentity.Beastmaster && NearStall(merchant, Prefabs.LegacyTestStall.GetStableHashCode(), position, development));
+        }
+
+        private static bool NearStall(string merchant, int hash, Vector3 position, bool development)
+        {
+            if (!Index.TryGetValue(hash, out var ids))
+                return false;
+            ids.RemoveWhere(id =>
+            {
+                ZDO record = _manager.GetZDO(id);
+                return record == null || !record.IsValid() || record.GetPrefab() != hash;
+            });
+            foreach (ZDOID id in ids)
+            {
+                ZDO zdo = _manager.GetZDO(id);
+                if (!((zdo.GetPosition() - position).sqrMagnitude <= MerchantAccess.SiteRangeSquared))
+                    continue;
+                ZNetView view = ZNetScene.instance == null ? null : ZNetScene.instance.FindInstance(zdo);
+                MerchantStallController stall = view == null ? null : view.GetComponent<MerchantStallController>();
+                if (stall != null && stall.HasLoadedStructure)
+                {
+                    if (stall.NearTerminal(position, development))
+                        return true;
+                    continue;
+                }
+                if (Plugin.State == null || !TerminalLayout.TryPosition(Plugin.State.Get(merchant), development, out Vector3 local))
+                    continue;
+                Vector3 terminal = zdo.GetPosition() + zdo.GetRotation() * local;
+                if (MerchantAccess.NearUnloadedTerminal(position, terminal))
+                    return true;
+            }
+            return false;
+        }
+
+        [HarmonyPatch(typeof(ZDO), nameof(ZDO.SetPrefab))]
+        private static class Prefab
+        {
+            private static void Postfix(ZDO __instance)
+            {
+                if (_manager != null && _manager == ZDOMan.instance)
+                    Track(__instance);
+            }
+        }
+
+        [HarmonyPatch(typeof(ZDO), nameof(ZDO.Deserialize))]
+        private static class Incoming
+        {
+            private static void Postfix(ZDO __instance)
+            {
+                if (_manager != null && _manager == ZDOMan.instance)
+                    Track(__instance);
+            }
+        }
+
+        [HarmonyPatch(typeof(ZDOMan), nameof(ZDOMan.Load))]
+        private static class Loading
+        {
+            private static void Prefix() => Clear();
+        }
+
+        [HarmonyPatch(typeof(ZDOMan), "HandleDestroyedZDO")]
+        private static class Removed
+        {
+            private static void Prefix(ZDOMan __instance, ZDOID uid)
+            {
+                if (_manager != __instance)
+                    return;
+                ZDO zdo = __instance.GetZDO(uid);
+                if (zdo != null && Index.TryGetValue(zdo.GetPrefab(), out var ids))
+                    ids.Remove(uid);
+            }
+        }
+    }
+}

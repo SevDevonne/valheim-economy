@@ -1,8 +1,8 @@
 {
-    "name":  "ValeriusModStub",
+    "name":  "ValeriusEconomy",
     "version_number":  "0.0.1",
     "website_url":  "",
-    "description":  "Valerius BepInEx/Harmony mod.",
+    "description":  "Adds a bangin\u0027 economy to valheim.",
     "dependencies":  [
                          "denikson-BepInExPack_Valheim-5.4.2351"
                      ]

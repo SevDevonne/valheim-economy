@@ -1,0 +1,70 @@
+<?xml version='1.0' encoding='utf-8'?>
+<EconomyTuning>
+  <!-- Optional Monstrum items are offered only when their prefabs are registered. A stock of zero means no shop listing. -->
+  <Monstrum>
+    <Tier level="1">
+      <Item prefab="FoxMeat_TW" baseQuantity="22" maxTierQuantity="38" grandQuantityCap="76" coinsPerUnit="11" price="70" stock="20" />
+      <Item prefab="FoxPelt_TW" baseQuantity="15" maxTierQuantity="40" grandQuantityCap="80" coinsPerUnit="12" price="80" stock="20" />
+      <Item prefab="TrophyFox_TW" baseQuantity="1" maxTierQuantity="2" grandQuantityCap="2" coinsPerUnit="150" price="0" stock="0" />
+    </Tier>
+    <Tier level="2">
+      <Item prefab="BlackBearPelt_TW" baseQuantity="9" maxTierQuantity="14" grandQuantityCap="28" coinsPerUnit="27" price="180" stock="10" />
+      <Item prefab="BearSteak_TW" baseQuantity="9" maxTierQuantity="14" grandQuantityCap="28" coinsPerUnit="27" price="180" stock="10" />
+      <Item prefab="TrophyBlackBear_TW" baseQuantity="1" maxTierQuantity="1" grandQuantityCap="1" coinsPerUnit="1000" price="0" stock="0" grandOnly="true" />
+      <Item prefab="RottingElkMeat_TW" baseQuantity="10" maxTierQuantity="20" grandQuantityCap="40" coinsPerUnit="22" price="180" stock="10" />
+      <Item prefab="RottenPelt_TW" baseQuantity="10" maxTierQuantity="20" grandQuantityCap="40" coinsPerUnit="22" price="180" stock="10" />
+      <Item prefab="TrophyRottingElk_TW" baseQuantity="1" maxTierQuantity="1" grandQuantityCap="1" coinsPerUnit="700" price="0" stock="0" grandOnly="true" />
+    </Tier>
+    <Tier level="3">
+      <Item prefab="GrizzlyBearPelt_TW" baseQuantity="9" maxTierQuantity="14" grandQuantityCap="28" coinsPerUnit="35" price="250" stock="8" />
+      <Item prefab="TrophyGrizzlyBear_TW" baseQuantity="1" maxTierQuantity="1" grandQuantityCap="1" coinsPerUnit="1300" price="0" stock="0" grandOnly="true" />
+    </Tier>
+    <Tier level="5">
+      <Item prefab="ProwlerFang_TW" baseQuantity="3" maxTierQuantity="5" grandQuantityCap="10" coinsPerUnit="70" price="500" stock="5" />
+      <Item prefab="TrophyProwler_TW" baseQuantity="1" maxTierQuantity="1" grandQuantityCap="1" coinsPerUnit="1300" price="0" stock="0" grandOnly="true" />
+    </Tier>
+  </Monstrum>
+  <EpicLoot enchantingMaterials="5" augmentingMaterials="1">
+    <Tier level="1" rarity="Magic" bonusRarity="Rare" bonusChance="10">
+      <Standard dust="4" essence="2" reagent="1" shard="0" runestone="0" />
+    </Tier>
+    <Tier level="2" rarity="Rare" bonusRarity="Epic" bonusChance="10">
+      <Standard dust="5" essence="2" reagent="1" shard="0" runestone="0" />
+    </Tier>
+    <Tier level="3" rarity="Epic" bonusRarity="Epic" bonusChance="0">
+      <Standard dust="6" essence="3" reagent="1" shard="1" runestone="0" />
+    </Tier>
+    <Tier level="4" rarity="Epic" bonusRarity="Legendary" bonusChance="10">
+      <Standard dust="7" essence="3" reagent="2" shard="1" runestone="0" />
+      <Grand dust="11" essence="5" reagent="3" shard="2" runestone="0" />
+    </Tier>
+    <Tier level="5" rarity="Epic" bonusRarity="Legendary" bonusChance="30">
+      <Standard dust="9" essence="4" reagent="2" shard="1" runestone="0" />
+      <Grand dust="14" essence="6" reagent="3" shard="2" runestone="0" />
+    </Tier>
+    <Tier level="6" rarity="Legendary" bonusRarity="Mythic" bonusChance="40">
+      <Standard dust="11" essence="4" reagent="3" shard="2" runestone="0" />
+      <Grand dust="17" essence="6" reagent="5" shard="3" runestone="0" />
+    </Tier>
+    <Tier level="7" rarity="Mythic" bonusRarity="Ancient" bonusChance="40">
+      <Standard dust="13" essence="5" reagent="3" shard="2" runestone="1" />
+      <Grand dust="20" essence="8" reagent="5" shard="3" runestone="2" />
+    </Tier>
+  </EpicLoot>
+  <Jewelcrafting>
+    <Tier level="1" standard="2" grand="2" />
+    <Tier level="2" standard="4" grand="4" />
+    <Tier level="3" standard="8" grand="8" />
+    <Tier level="4" standard="16" grand="32" />
+    <Tier level="5" standard="24" grand="48" />
+    <Tier level="6" standard="40" grand="80" />
+    <Tier level="7" standard="64" grand="128" />
+    <Gem prefab="Uncut_Blue_Stone" />
+    <Gem prefab="Uncut_Red_Stone" />
+    <Gem prefab="Uncut_Yellow_Stone" />
+    <Gem prefab="Uncut_Green_Stone" />
+    <Gem prefab="Uncut_Purple_Stone" />
+    <Gem prefab="Uncut_Orange_Stone" />
+    <Gem prefab="Uncut_Cyan_Stone" />
+  </Jewelcrafting>
+</EconomyTuning>

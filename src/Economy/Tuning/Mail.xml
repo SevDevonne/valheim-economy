@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<EconomyTuning>
+  <!-- Delivery duration is in minutes. Postage is charged in coins. -->
+  <Mail deliveryMinutes="3" postagePerKilometre="10" minimumPostage="5">
+    <Material prefab="MoltenCore" amount="1" recover="true" />
+    <Material prefab="Wood" amount="10" recover="true" />
+    <Material prefab="IronNails" amount="5" recover="true" />
+  </Mail>
+</EconomyTuning>

@@ -1,0 +1,251 @@
+<?xml version='1.0' encoding='utf-8'?>
+<EconomyTuning>
+  <!-- Developer settings. Rebuild the mod after editing this file. Keep prefab IDs and row order unchanged. -->
+  <!-- Engine safety limits and feature unlock tiers are defined in C#. These settings are not player CFG options. -->
+  <!-- Bounty coin budgets determine ordinary bulk quantities. The quantity settings below mainly limit rare items and trophies. -->
+  <!-- Tier level: first merchant tier offering these items. coinsPerUnit: starting value before market changes. -->
+  <!-- grandOnly defaults to false. -->
+  <!-- baseQuantity: starting quantity at unlock. maxTierQuantity: quantity at the highest tier. -->
+  <!-- grandQuantityCap: upper limit for the special Grand Bounty item where its rarity requires a cap. -->
+  <Commodities>
+    <Merchant id="Woodland">
+      <Tier level="1">
+        <Item prefab="Raspberry" baseQuantity="50" maxTierQuantity="450" grandQuantityCap="900" coinsPerUnit="1" />
+        <Item prefab="Blueberries" baseQuantity="45" maxTierQuantity="405" grandQuantityCap="810" coinsPerUnit="2" />
+        <Item prefab="Resin" baseQuantity="29" maxTierQuantity="50" grandQuantityCap="100" coinsPerUnit="8" />
+        <Item prefab="Dandelion" baseQuantity="65" maxTierQuantity="250" grandQuantityCap="500" coinsPerUnit="2" />
+        <Item prefab="Mushroom" baseQuantity="60" maxTierQuantity="250" grandQuantityCap="500" coinsPerUnit="2" />
+        <Item prefab="MushroomYellow" baseQuantity="55" maxTierQuantity="220" grandQuantityCap="440" coinsPerUnit="3" />
+        <Item prefab="Honey" baseQuantity="50" maxTierQuantity="300" grandQuantityCap="600" coinsPerUnit="2" />
+        <Item prefab="Feathers" baseQuantity="26" maxTierQuantity="45" grandQuantityCap="90" coinsPerUnit="9" />
+      </Tier>
+      <Tier level="2">
+        <Item prefab="Thistle" baseQuantity="65" maxTierQuantity="230" grandQuantityCap="460" coinsPerUnit="3" />
+        <Item prefab="GreydwarfEye" baseQuantity="26" maxTierQuantity="42" grandQuantityCap="84" coinsPerUnit="9" />
+        <Item prefab="Guck" baseQuantity="11" maxTierQuantity="18" grandQuantityCap="36" coinsPerUnit="22" />
+        <Item prefab="Ooze" baseQuantity="16" maxTierQuantity="26" grandQuantityCap="52" coinsPerUnit="15" />
+        <Item prefab="ElderBark" baseQuantity="40" maxTierQuantity="119" grandQuantityCap="238" coinsPerUnit="7" />
+      </Tier>
+      <Tier level="3">
+        <Item prefab="FreezeGland" baseQuantity="10" maxTierQuantity="15" grandQuantityCap="30" coinsPerUnit="23" />
+        <Item prefab="Crystal" baseQuantity="11" maxTierQuantity="16" grandQuantityCap="32" coinsPerUnit="22" />
+        <Item prefab="BirchSeeds" baseQuantity="12" maxTierQuantity="27" grandQuantityCap="54" coinsPerUnit="34" />
+      </Tier>
+      <Tier level="4">
+        <Item prefab="Cloudberry" baseQuantity="65" maxTierQuantity="190" grandQuantityCap="380" coinsPerUnit="3" />
+        <Item prefab="LinenThread" baseQuantity="35" maxTierQuantity="70" grandQuantityCap="140" coinsPerUnit="6" />
+        <Item prefab="RoyalJelly" baseQuantity="5" maxTierQuantity="7" grandQuantityCap="14" coinsPerUnit="48" />
+      </Tier>
+      <Tier level="5">
+        <Item prefab="MushroomMagecap" baseQuantity="65" maxTierQuantity="190" grandQuantityCap="380" coinsPerUnit="3" />
+        <Item prefab="MushroomJotunPuffs" baseQuantity="65" maxTierQuantity="190" grandQuantityCap="380" coinsPerUnit="3" />
+        <Item prefab="Fiddleheadfern" baseQuantity="55" maxTierQuantity="150" grandQuantityCap="300" coinsPerUnit="3" />
+      </Tier>
+      <Tier level="6">
+        <Item prefab="MushroomSmokePuff" baseQuantity="70" maxTierQuantity="150" grandQuantityCap="300" coinsPerUnit="3" />
+        <Item prefab="CharcoalResin" baseQuantity="9" maxTierQuantity="10" grandQuantityCap="20" coinsPerUnit="27" />
+        <Item prefab="TimberwoodCone" baseQuantity="12" maxTierQuantity="15" grandQuantityCap="30" coinsPerUnit="37" />
+      </Tier>
+      <Tier level="7">
+        <Item prefab="DeadPulp" baseQuantity="8" maxTierQuantity="8" grandQuantityCap="16" coinsPerUnit="30" />
+        <Item prefab="Ice" baseQuantity="18" maxTierQuantity="18" grandQuantityCap="36" coinsPerUnit="13" />
+        <Item prefab="LuminousLarva" baseQuantity="3" maxTierQuantity="3" grandQuantityCap="6" coinsPerUnit="80" />
+      </Tier>
+    </Merchant>
+    <Merchant id="Agricultural">
+      <Tier level="1">
+        <Item prefab="BeechSeeds" baseQuantity="15" maxTierQuantity="60" grandQuantityCap="120" coinsPerUnit="18" />
+        <Item prefab="Acorn" baseQuantity="12" maxTierQuantity="48" grandQuantityCap="96" coinsPerUnit="46" />
+        <Item prefab="Mushroom" baseQuantity="60" maxTierQuantity="250" grandQuantityCap="500" coinsPerUnit="2" />
+        <Item prefab="MushroomYellow" baseQuantity="55" maxTierQuantity="220" grandQuantityCap="440" coinsPerUnit="3" />
+        <Item prefab="Raspberry" baseQuantity="50" maxTierQuantity="450" grandQuantityCap="900" coinsPerUnit="1" />
+        <Item prefab="Blueberries" baseQuantity="45" maxTierQuantity="405" grandQuantityCap="810" coinsPerUnit="2" />
+      </Tier>
+      <Tier level="2">
+        <Item prefab="Carrot" baseQuantity="75" maxTierQuantity="300" grandQuantityCap="600" coinsPerUnit="2" />
+        <Item prefab="CarrotSeeds" baseQuantity="60" maxTierQuantity="220" grandQuantityCap="440" coinsPerUnit="3" />
+        <Item prefab="PineCone" baseQuantity="15" maxTierQuantity="44" grandQuantityCap="88" coinsPerUnit="16" />
+      </Tier>
+      <Tier level="3">
+        <Item prefab="Turnip" baseQuantity="70" maxTierQuantity="250" grandQuantityCap="500" coinsPerUnit="2" />
+        <Item prefab="TurnipSeeds" baseQuantity="60" maxTierQuantity="190" grandQuantityCap="380" coinsPerUnit="3" />
+        <Item prefab="Onion" baseQuantity="70" maxTierQuantity="250" grandQuantityCap="500" coinsPerUnit="2" />
+        <Item prefab="OnionSeeds" baseQuantity="60" maxTierQuantity="190" grandQuantityCap="380" coinsPerUnit="3" />
+      </Tier>
+      <Tier level="4">
+        <Item prefab="Barley" baseQuantity="110" maxTierQuantity="400" grandQuantityCap="800" coinsPerUnit="2" />
+        <Item prefab="Flax" baseQuantity="110" maxTierQuantity="400" grandQuantityCap="800" coinsPerUnit="2" />
+        <Item prefab="MushroomMagecap" baseQuantity="65" maxTierQuantity="190" grandQuantityCap="380" coinsPerUnit="3" />
+        <Item prefab="MushroomJotunPuffs" baseQuantity="65" maxTierQuantity="190" grandQuantityCap="380" coinsPerUnit="3" />
+      </Tier>
+      <Tier level="5">
+        <Item prefab="Fiddleheadfern" baseQuantity="55" maxTierQuantity="150" grandQuantityCap="300" coinsPerUnit="3" />
+        <Item prefab="Vineberry" baseQuantity="70" maxTierQuantity="170" grandQuantityCap="340" coinsPerUnit="3" />
+        <Item prefab="MushroomSmokePuff" baseQuantity="70" maxTierQuantity="150" grandQuantityCap="300" coinsPerUnit="3" />
+        <Item prefab="Lingonberry" baseQuantity="60" maxTierQuantity="175" grandQuantityCap="350" coinsPerUnit="3" />
+      </Tier>
+      <Tier level="6">
+        <Item prefab="Kale" baseQuantity="65" maxTierQuantity="130" grandQuantityCap="260" coinsPerUnit="2" />
+        <Item prefab="KaleSeeds" baseQuantity="60" maxTierQuantity="120" grandQuantityCap="240" coinsPerUnit="3" />
+        <Item prefab="Poteitr" baseQuantity="65" maxTierQuantity="130" grandQuantityCap="260" coinsPerUnit="2" />
+        <Item prefab="PoteitrSeeds" baseQuantity="60" maxTierQuantity="120" grandQuantityCap="240" coinsPerUnit="3" />
+      </Tier>
+      <Tier level="7">
+        <Item prefab="BarleyFlour" baseQuantity="50" maxTierQuantity="50" grandQuantityCap="100" coinsPerUnit="4" />
+        <Item prefab="OatFlour" baseQuantity="40" maxTierQuantity="40" grandQuantityCap="80" coinsPerUnit="6" />
+        <Item prefab="Oat" baseQuantity="90" maxTierQuantity="90" grandQuantityCap="180" coinsPerUnit="2" />
+        <Item prefab="OatSeeds" baseQuantity="65" maxTierQuantity="65" grandQuantityCap="130" coinsPerUnit="3" />
+      </Tier>
+    </Merchant>
+    <Merchant id="Industrial">
+      <Tier level="1">
+        <Item prefab="Wood" baseQuantity="120" maxTierQuantity="480" grandQuantityCap="960" coinsPerUnit="2" />
+        <Item prefab="Stone" baseQuantity="65" maxTierQuantity="100" grandQuantityCap="200" coinsPerUnit="3" />
+        <Item prefab="Flint" baseQuantity="18" maxTierQuantity="31" grandQuantityCap="62" coinsPerUnit="13" />
+        <Item prefab="Resin" baseQuantity="29" maxTierQuantity="50" grandQuantityCap="100" coinsPerUnit="8" />
+        <Item prefab="RoundLog" baseQuantity="60" maxTierQuantity="240" grandQuantityCap="480" coinsPerUnit="4" />
+        <Item prefab="CopperOre" baseQuantity="14" maxTierQuantity="24" grandQuantityCap="48" coinsPerUnit="17" />
+        <Item prefab="TinOre" baseQuantity="19" maxTierQuantity="33" grandQuantityCap="66" coinsPerUnit="13" />
+        <Item prefab="Coal" baseQuantity="50" maxTierQuantity="250" grandQuantityCap="500" coinsPerUnit="4" />
+        <Item prefab="FineWood" baseQuantity="40" maxTierQuantity="160" grandQuantityCap="320" coinsPerUnit="7" />
+        <Item prefab="IronScrap" baseQuantity="13" maxTierQuantity="22" grandQuantityCap="44" coinsPerUnit="18" />
+      </Tier>
+      <Tier level="2">
+        <Item prefab="Copper" baseQuantity="11" maxTierQuantity="18" grandQuantityCap="36" coinsPerUnit="22" />
+        <Item prefab="Tin" baseQuantity="15" maxTierQuantity="24" grandQuantityCap="48" coinsPerUnit="16" />
+        <Item prefab="Bronze" baseQuantity="6" maxTierQuantity="10" grandQuantityCap="20" coinsPerUnit="38" />
+        <Item prefab="BronzeNails" baseQuantity="110" maxTierQuantity="393" grandQuantityCap="786" coinsPerUnit="2" />
+      </Tier>
+      <Tier level="3">
+        <Item prefab="Iron" baseQuantity="10" maxTierQuantity="15" grandQuantityCap="30" coinsPerUnit="25" />
+        <Item prefab="SilverOre" baseQuantity="11" maxTierQuantity="16" grandQuantityCap="32" coinsPerUnit="22" />
+        <Item prefab="Silver" baseQuantity="8" maxTierQuantity="12" grandQuantityCap="24" coinsPerUnit="29" />
+        <Item prefab="Obsidian" baseQuantity="21" maxTierQuantity="31" grandQuantityCap="62" coinsPerUnit="11" />
+        <Item prefab="BlackMetalScrap" baseQuantity="18" maxTierQuantity="27" grandQuantityCap="54" coinsPerUnit="13" />
+        <Item prefab="IronNails" baseQuantity="130" maxTierQuantity="342" grandQuantityCap="684" coinsPerUnit="2" />
+      </Tier>
+      <Tier level="4">
+        <Item prefab="BlackMetal" baseQuantity="14" maxTierQuantity="19" grandQuantityCap="38" coinsPerUnit="18" />
+        <Item prefab="Carapace" baseQuantity="16" maxTierQuantity="22" grandQuantityCap="44" coinsPerUnit="15" />
+        <Item prefab="SurtlingCore" baseQuantity="2" maxTierQuantity="3" grandQuantityCap="6" coinsPerUnit="120" />
+      </Tier>
+      <Tier level="5">
+        <Item prefab="FlametalOreNew" baseQuantity="7" maxTierQuantity="9" grandQuantityCap="18" coinsPerUnit="35" />
+        <Item prefab="FlametalNew" baseQuantity="5" maxTierQuantity="6" grandQuantityCap="12" coinsPerUnit="44" />
+        <Item prefab="Sulfur" baseQuantity="6" maxTierQuantity="7" grandQuantityCap="14" coinsPerUnit="38" />
+        <Item prefab="Ashwood" baseQuantity="35" maxTierQuantity="53" grandQuantityCap="106" coinsPerUnit="8" />
+        <Item prefab="Grausten" baseQuantity="37" maxTierQuantity="46" grandQuantityCap="92" coinsPerUnit="6" />
+      </Tier>
+      <Tier level="6">
+        <Item prefab="Ice" baseQuantity="18" maxTierQuantity="20" grandQuantityCap="40" coinsPerUnit="13" />
+        <Item prefab="Timberwood" baseQuantity="35" maxTierQuantity="43" grandQuantityCap="86" coinsPerUnit="8" />
+        <Item prefab="Tar" baseQuantity="8" maxTierQuantity="9" grandQuantityCap="18" coinsPerUnit="30" />
+      </Tier>
+      <Tier level="7">
+        <Item prefab="BloodGold" baseQuantity="5" maxTierQuantity="5" grandQuantityCap="10" coinsPerUnit="48" />
+        <Item prefab="PetrifiedTissue" baseQuantity="10" maxTierQuantity="10" grandQuantityCap="20" coinsPerUnit="25" />
+        <Item prefab="LiquidFrost" baseQuantity="3" maxTierQuantity="3" grandQuantityCap="6" coinsPerUnit="75" />
+        <Item prefab="FrostCore" baseQuantity="1" maxTierQuantity="1" grandQuantityCap="2" coinsPerUnit="300" />
+      </Tier>
+    </Merchant>
+    <Merchant id="Mountain">
+      <Tier level="1">
+        <Item prefab="Resin" baseQuantity="29" maxTierQuantity="50" grandQuantityCap="100" coinsPerUnit="8" />
+        <Item prefab="Wood" baseQuantity="120" maxTierQuantity="480" grandQuantityCap="960" coinsPerUnit="2" />
+        <Item prefab="NeckTail" baseQuantity="14" maxTierQuantity="24" grandQuantityCap="48" coinsPerUnit="17" />
+        <Item prefab="Flint" baseQuantity="18" maxTierQuantity="31" grandQuantityCap="62" coinsPerUnit="13" />
+        <Item prefab="Stone" baseQuantity="65" maxTierQuantity="100" grandQuantityCap="200" coinsPerUnit="3" />
+      </Tier>
+      <Tier level="2">
+        <Item prefab="Coal" baseQuantity="50" maxTierQuantity="179" grandQuantityCap="358" coinsPerUnit="4" />
+        <Item prefab="BoneFragments" baseQuantity="25" maxTierQuantity="40" grandQuantityCap="80" coinsPerUnit="10" />
+        <Item prefab="TrophyGreydwarf" baseQuantity="1" maxTierQuantity="2" grandQuantityCap="2" coinsPerUnit="200" />
+        <Item prefab="TrophyGreydwarfShaman" baseQuantity="1" maxTierQuantity="2" grandQuantityCap="2" coinsPerUnit="706" />
+        <Item prefab="TrophyGreydwarfBrute" baseQuantity="1" maxTierQuantity="2" grandQuantityCap="2" coinsPerUnit="706" />
+        <Item prefab="TrophyForestTroll" baseQuantity="1" maxTierQuantity="2" grandQuantityCap="2" coinsPerUnit="600" />
+      </Tier>
+      <Tier level="3">
+        <Item prefab="Entrails" baseQuantity="17" maxTierQuantity="25" grandQuantityCap="50" coinsPerUnit="14" />
+        <Item prefab="Chain" baseQuantity="2" maxTierQuantity="3" grandQuantityCap="6" coinsPerUnit="150" />
+        <Item prefab="TrophyHatchling" baseQuantity="1" maxTierQuantity="2" grandQuantityCap="2" coinsPerUnit="522" />
+        <Item prefab="WolfPelt" baseQuantity="25" maxTierQuantity="61" grandQuantityCap="122" coinsPerUnit="10" />
+        <Item prefab="JuteRed" baseQuantity="4" maxTierQuantity="6" grandQuantityCap="12" coinsPerUnit="55" />
+      </Tier>
+      <Tier level="4">
+        <Item prefab="Needle" baseQuantity="19" maxTierQuantity="26" grandQuantityCap="52" coinsPerUnit="13" />
+        <Item prefab="TrophyGoblin" baseQuantity="1" maxTierQuantity="2" grandQuantityCap="2" coinsPerUnit="444" />
+        <Item prefab="Tar" baseQuantity="8" maxTierQuantity="11" grandQuantityCap="22" coinsPerUnit="30" />
+        <Item prefab="JuteBlue" baseQuantity="5" maxTierQuantity="7" grandQuantityCap="14" coinsPerUnit="48" />
+      </Tier>
+      <Tier level="5">
+        <Item prefab="TrophyDvergr" baseQuantity="1" maxTierQuantity="1" grandQuantityCap="1" coinsPerUnit="2182" grandOnly="true" />
+        <Item prefab="HareMeat" baseQuantity="11" maxTierQuantity="14" grandQuantityCap="28" coinsPerUnit="22" />
+        <Item prefab="MorgenHeart" baseQuantity="1" maxTierQuantity="1" grandQuantityCap="2" coinsPerUnit="200" />
+        <Item prefab="MorgenSinew" baseQuantity="1" maxTierQuantity="1" grandQuantityCap="2" coinsPerUnit="200" />
+      </Tier>
+      <Tier level="6">
+        <Item prefab="CharredBone" baseQuantity="19" maxTierQuantity="21" grandQuantityCap="42" coinsPerUnit="13" />
+        <Item prefab="SealBlubber" baseQuantity="10" maxTierQuantity="11" grandQuantityCap="22" coinsPerUnit="25" />
+        <Item prefab="TrophyElaking" baseQuantity="1" maxTierQuantity="1" grandQuantityCap="1" coinsPerUnit="1714" grandOnly="true" />
+      </Tier>
+      <Tier level="7">
+        <Item prefab="TrophyKriegen" baseQuantity="1" maxTierQuantity="1" grandQuantityCap="1" coinsPerUnit="3000" grandOnly="true" />
+        <Item prefab="TrophyHexen" baseQuantity="1" maxTierQuantity="1" grandQuantityCap="1" coinsPerUnit="3000" grandOnly="true" />
+        <Item prefab="ElakingHairBundle" baseQuantity="2" maxTierQuantity="2" grandQuantityCap="4" coinsPerUnit="150" />
+      </Tier>
+    </Merchant>
+    <Merchant id="Beastmaster">
+      <Tier level="1">
+        <Item prefab="LeatherScraps" baseQuantity="45" maxTierQuantity="203" grandQuantityCap="406" coinsPerUnit="6" />
+        <Item prefab="TrophyBoar" baseQuantity="3" maxTierQuantity="5" grandQuantityCap="5" coinsPerUnit="100" />
+        <Item prefab="DeerHide" baseQuantity="17" maxTierQuantity="29" grandQuantityCap="58" coinsPerUnit="14" />
+        <Item prefab="TrophyDeer" baseQuantity="3" maxTierQuantity="5" grandQuantityCap="5" coinsPerUnit="67" />
+        <Item prefab="DeerMeat" baseQuantity="22" maxTierQuantity="38" grandQuantityCap="76" coinsPerUnit="11" />
+        <Item prefab="RawMeat" baseQuantity="35" maxTierQuantity="158" grandQuantityCap="316" coinsPerUnit="6" />
+        <Item prefab="TrophyNeck" baseQuantity="1" maxTierQuantity="2" grandQuantityCap="2" coinsPerUnit="343" />
+      </Tier>
+      <Tier level="2">
+        <Item prefab="BjornHide" baseQuantity="9" maxTierQuantity="14" grandQuantityCap="28" coinsPerUnit="27" />
+        <Item prefab="TrophyBjorn" baseQuantity="1" maxTierQuantity="1" grandQuantityCap="1" coinsPerUnit="1500" grandOnly="true" />
+        <Item prefab="BjornMeat" baseQuantity="9" maxTierQuantity="14" grandQuantityCap="28" coinsPerUnit="27" />
+        <Item prefab="BjornPaw" baseQuantity="4" maxTierQuantity="6" grandQuantityCap="12" coinsPerUnit="67" />
+        <Item prefab="Bloodbag" baseQuantity="13" maxTierQuantity="21" grandQuantityCap="42" coinsPerUnit="18" />
+        <Item prefab="TrophyLeech" baseQuantity="1" maxTierQuantity="2" grandQuantityCap="2" coinsPerUnit="706" />
+      </Tier>
+      <Tier level="3">
+        <Item prefab="WolfPelt" baseQuantity="25" maxTierQuantity="61" grandQuantityCap="122" coinsPerUnit="10" />
+        <Item prefab="WolfFang" baseQuantity="15" maxTierQuantity="36" grandQuantityCap="72" coinsPerUnit="17" />
+        <Item prefab="WolfMeat" baseQuantity="25" maxTierQuantity="61" grandQuantityCap="122" coinsPerUnit="10" />
+        <Item prefab="TrophyWolf" baseQuantity="1" maxTierQuantity="2" grandQuantityCap="2" coinsPerUnit="667" />
+        <Item prefab="LoxPelt" baseQuantity="15" maxTierQuantity="36" grandQuantityCap="72" coinsPerUnit="15" />
+        <Item prefab="LoxMeat" baseQuantity="20" maxTierQuantity="49" grandQuantityCap="98" coinsPerUnit="12" />
+        <Item prefab="TrophyLox" baseQuantity="1" maxTierQuantity="1" grandQuantityCap="1" coinsPerUnit="1333" grandOnly="true" />
+        <Item prefab="SerpentScale" baseQuantity="3" maxTierQuantity="4" grandQuantityCap="8" coinsPerUnit="92" />
+      </Tier>
+      <Tier level="4">
+        <Item prefab="TrophyHare" baseQuantity="1" maxTierQuantity="1" grandQuantityCap="1" coinsPerUnit="1200" grandOnly="true" />
+        <Item prefab="HareMeat" baseQuantity="11" maxTierQuantity="15" grandQuantityCap="30" coinsPerUnit="22" />
+        <Item prefab="ScaleHide" baseQuantity="7" maxTierQuantity="10" grandQuantityCap="20" coinsPerUnit="34" />
+        <Item prefab="Mandible" baseQuantity="3" maxTierQuantity="4" grandQuantityCap="8" coinsPerUnit="75" />
+      </Tier>
+      <Tier level="5">
+        <Item prefab="AskHide" baseQuantity="20" maxTierQuantity="31" grandQuantityCap="62" coinsPerUnit="14" />
+        <Item prefab="TrophyAsksvin" baseQuantity="1" maxTierQuantity="1" grandQuantityCap="1" coinsPerUnit="545" />
+        <Item prefab="VoltureMeat" baseQuantity="16" maxTierQuantity="20" grandQuantityCap="40" coinsPerUnit="15" />
+        <Item prefab="TrophyVolture" baseQuantity="1" maxTierQuantity="1" grandQuantityCap="1" coinsPerUnit="545" />
+        <Item prefab="BonemawSerpentTooth" baseQuantity="2" maxTierQuantity="2" grandQuantityCap="4" coinsPerUnit="120" />
+      </Tier>
+      <Tier level="6">
+        <Item prefab="SealHide" baseQuantity="8" maxTierQuantity="9" grandQuantityCap="18" coinsPerUnit="30" />
+        <Item prefab="SealBlubber" baseQuantity="10" maxTierQuantity="11" grandQuantityCap="22" coinsPerUnit="25" />
+        <Item prefab="TrophySeal" baseQuantity="1" maxTierQuantity="1" grandQuantityCap="1" coinsPerUnit="1333" grandOnly="true" />
+      </Tier>
+      <Tier level="7">
+        <Item prefab="MooseHide" baseQuantity="9" maxTierQuantity="9" grandQuantityCap="18" coinsPerUnit="27" />
+        <Item prefab="TrophyMoose" baseQuantity="1" maxTierQuantity="1" grandQuantityCap="1" coinsPerUnit="1846" grandOnly="true" />
+        <Item prefab="MooseSinew" baseQuantity="4" maxTierQuantity="4" grandQuantityCap="8" coinsPerUnit="67" />
+        <Item prefab="MooseMeat" baseQuantity="12" maxTierQuantity="12" grandQuantityCap="24" coinsPerUnit="20" />
+      </Tier>
+    </Merchant>
+  </Commodities>
+</EconomyTuning>

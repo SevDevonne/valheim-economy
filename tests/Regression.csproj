@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Regression.cs" />
+    <Compile Include="../src/Economy/Menu/MenuNavigation.cs" />
+    <Compile Include="../src/Economy/Tuning.cs" />
+    <Compile Include="../src/Economy/EconomyErrors.cs" />
+    <Compile Include="../src/Economy/EconomyDiagnostics.cs" />
+    <Compile Include="../src/Economy/Networking/Rejections.cs" />
+    <Compile Include="../src/LocationGenerator/LocationErrors.cs" />
+    <Compile Include="../src/LocationGenerator/LocationDiagnostics.cs" />
+    <Compile Include="../src/Economy/Tuning/TuningSections.cs" />
+    <Compile Include="../src/Economy/Tuning/TuningDefinitions.cs" />
+    <Compile Include="../src/Economy/Merchants/Identity.cs" />
+    <Compile Include="../src/Economy/Merchants/Prefabs.cs" />
+    <Compile Include="../src/Economy/Compatibility/Rarity.cs" />
+    <Compile Include="../src/Economy/Networking/Protocol.cs" />
+    <Compile Include="../src/Economy/Networking/Limits.cs" />
+    <Compile Include="../src/Economy/Networking/RequestLimiter.cs" />
+    <Compile Include="../src/Economy/State/PlayerRecords.cs" />
+    <Compile Include="../src/Economy/State/SaveRecords.cs" />
+    <Compile Include="../src/Economy/State/Xml.cs" />
+    <Compile Include="../src/Economy/State/MailState.cs" />
+    <Compile Include="../src/Economy/Mail/MailPresence.cs" />
+    <Compile Include="../src/Economy/State/TransactionState.cs" />
+    <Compile Include="../src/Economy/Networking/PaymentJournal.cs" />
+    <Compile Include="../src/Economy/State/WorldSession.cs" />
+    <Compile Include="../src/Economy/State/WorldNotices.cs" />
+    <Compile Include="../src/Economy/State/RecordIndex.cs" />
+    <Compile Include="../src/Economy/Networking/SnapshotCache.cs" />
+    <Compile Include="../src/Economy/Bounties/BountyOffer.cs" />
+    <Compile Include="../src/Economy/Bounties/BountyValidation.cs" />
+    <EmbeddedResource Include="../src/Economy/Tuning/*.xml" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

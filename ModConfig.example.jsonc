@@ -1,0 +1,31 @@
+{
+  "Mod name": "ValeriusEconomy",
+  "Mod display name": "ValeriusEconomy",
+  "Mod GUID": "ValeriusEconomy",
+  "Mod version": "0.0.1",
+  "Mod package name": "ValeriusEconomy",
+  "Mod description": "Adds a bangin' economy to valheim.",
+  "Mod website": "",
+  "Package dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2351",
+    "ValheimModding-Jotunn-2.30.3"
+  ],
+  "DLL references": [
+    "netstandard.dll",
+    "UnityEngine.InputLegacyModule.dll",
+    "UnityEngine.TextRenderingModule.dll",
+    "assembly_utils.dll",
+    "assembly_guiutils.dll",
+    "UnityEngine.PhysicsModule.dll",
+    "Unity.TextMeshPro.dll",
+    "UnityEngine.ImageConversionModule.dll",
+    "UnityEngine.UIModule.dll",
+    "UnityEngine.UI.dll",
+    "UnityEngine.AnimationModule.dll",
+    "UnityEngine.AssetBundleModule.dll",
+    "Jotunn.dll",
+    "SoftReferenceableAssets.dll"
+  ],
+  "Valheim Path": "",
+  "Mod profile path": ""
+}

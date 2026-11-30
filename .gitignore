@@ -1,16 +1,8 @@
-# Local machine paths and mod identity
+ModConfig.jsonc
+ModConfig.json
 ModConfig.props
-# Output
-*.zip
-*.txt
-*.ps1
-
+ModConfig.generated.props
+.build/
+Releases/
 bin/
 obj/
-
-
-Package/
-Releases/
-# IDE
-.vs/
-*.user

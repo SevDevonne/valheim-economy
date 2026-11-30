@@ -2,18 +2,33 @@ using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
 
-namespace Valerius
+namespace ValeriusEconomy
 {
     [BepInPlugin(ModIdentity.Guid, ModIdentity.Name, ModIdentity.Version)]
-    public class Plugin : BaseUnityPlugin
+    public partial class Plugin : BaseUnityPlugin
     {
+        internal static Plugin Instance;
         internal static ManualLogSource Log;
-
         private void Awake()
         {
+            Instance = this;
             Log = Logger;
+            BindSettings();
+            RegisterEconomyAdminCommands();
+            InitializeNativeMenu();
+            InitializeCatalogs();
             new Harmony(ModIdentity.Guid).PatchAll();
-            Log.LogInfo($"{ModIdentity.Name} {ModIdentity.Version} loaded.");
+        }
+
+        private void Update()
+        {
+            UpdateMerchantNetwork();
+            UpdateGallery();
+            CheckInteractionDistance();
+            if (_show && Player.m_localPlayer != null)
+                PlayerController.SetTakeInputDelay(0.12f);
+            RefreshNativeMenu();
+            UpdateWorld();
         }
     }
 }
