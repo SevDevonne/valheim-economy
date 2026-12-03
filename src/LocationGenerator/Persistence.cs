@@ -57,7 +57,7 @@ namespace ValeriusLocationGenerator
                     if (File.Exists(SitePath))
                         Sites.AddRange(Decode(new ZPackage(File.ReadAllBytes(SitePath))));
                 }
-                catch (Exception ex) { _log.LogWarning(Diagnostics.Message(Diagnostic.TerrainLoadFailed, ex.Message)); }
+                catch (Exception ex) { _log.LogWarning(string.Format("Could not read saved location terrain: {0}", ex.Message)); }
             }
             if (!_sitesDirty)
                 return;
@@ -72,7 +72,7 @@ namespace ValeriusLocationGenerator
                     continue;
                 if (next.Count >= MaxRecords)
                 {
-                    _log.LogError(Diagnostics.Message(Diagnostic.TerrainRecordLimitReached));
+                    _log.LogError("Location terrain record limit reached");
                     break;
                 }
                 Vector3 center = instance.m_position;
@@ -98,7 +98,7 @@ namespace ValeriusLocationGenerator
                     if (proxy != null)
                         center = proxy.GetPosition();
                     else
-                        _log.LogWarning(Diagnostics.Message(Diagnostic.TerrainProxyMissing, definition.Name));
+                        _log.LogWarning(string.Format("Location proxy missing for terrain migration: {0}", definition.Name));
                 }
                 else if (definition.SmoothTerrain)
                 {
@@ -147,7 +147,7 @@ namespace ValeriusLocationGenerator
                 else
                     File.Move(temp, SitePath);
             }
-            catch (Exception ex) { _log.LogError(Diagnostics.Message(Diagnostic.TerrainSaveFailed, ex.Message)); }
+            catch (Exception ex) { _log.LogError(string.Format("Could not save location terrain: {0}", ex.Message)); }
             RefreshTerrain(previous.Concat(Sites));
             TerrainChanged?.Invoke();
         }
@@ -174,10 +174,10 @@ namespace ValeriusLocationGenerator
         private static List<Site> Decode(ZPackage packet)
         {
             if (packet.ReadInt() != TerrainFormat)
-                throw Errors.Data(Failure.UnsupportedTerrainFormat);
+                throw new System.IO.InvalidDataException("Unsupported location terrain format");
             int count = packet.ReadInt();
             if (count < 0 || count > MaxRecords)
-                throw Errors.Data(Failure.InvalidTerrainCount);
+                throw new System.IO.InvalidDataException("Invalid location terrain count");
             var result = new List<Site>(count);
             for (int i = 0; i < count; i++)
             {
@@ -192,10 +192,10 @@ namespace ValeriusLocationGenerator
                 };
                 if (site.Name.Length > 200 || !Finite(site.Center.x) || !Finite(site.Center.y) || !Finite(site.Center.z) ||
                     !(site.Radius > 0f && site.Radius <= 250f) || !(site.Protection >= 0f && site.Protection <= 400f))
-                    throw Errors.Data(Failure.InvalidTerrainFootprint);
+                    throw new System.IO.InvalidDataException("Invalid location terrain footprint");
                 int length = packet.ReadInt();
                 if (site.Smooth ? length < 64 || length > 256 : length != 0)
-                    throw Errors.Data(Failure.InvalidBlendProfileLength);
+                    throw new System.IO.InvalidDataException("Invalid blend profile length");
                 if (site.Smooth)
                 {
                     var widths = new float[length];
@@ -203,7 +203,7 @@ namespace ValeriusLocationGenerator
                     {
                         widths[n] = packet.ReadSingle();
                         if (!(widths[n] > 0f && widths[n] <= 150.01f))
-                            throw Errors.Data(Failure.InvalidBlendWidth);
+                            throw new System.IO.InvalidDataException("Invalid blend width");
                     }
                     site.Profile = new BlendProfile(widths, 0);
                 }
@@ -231,7 +231,7 @@ namespace ValeriusLocationGenerator
         {
             var next = Decode(packet);
             if (packet.GetPos() != packet.Size())
-                throw Errors.Data(Failure.UnexpectedTerrainData);
+                throw new System.IO.InvalidDataException("Unexpected terrain data");
             var previous = Sites.ToArray();
             Sites.Clear();
             Sites.AddRange(next);

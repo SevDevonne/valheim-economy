@@ -6,3 +6,7 @@ ModConfig.generated.props
 Releases/
 bin/
 obj/
+*.html
+*.zip
+*.md
+*.mp4

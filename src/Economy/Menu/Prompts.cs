@@ -25,7 +25,7 @@ namespace ValeriusEconomy
                     BuildContributionPicker(root);
                     break;
                 case MenuDialog.Upgrade:
-                    if (!UpgradeConfirmationCurrent(MenuState.Get(_merchant)))
+                    if (!UpgradeConfirmationCurrent(MenuState.FindMerchant(_merchant)))
                     {
                         _navigation.Set(MenuDialog.Upgrade, false);
                         _tradeMessage = "Merchant development changed. Review the current upgrade.";
@@ -35,8 +35,8 @@ namespace ValeriusEconomy
                     BuildNativeUpgradeConfirmation(root);
                     break;
                 case MenuDialog.Settlement:
-                    // Reject a stale confirmation rather than let it settle a different offer.
-                    if (!GalleryActive && (!BountyOffer.Matches(MenuContract(), BountyOffer.Fingerprint(_confirmedContract)) ||
+                    // Reject outdated confirmations so they cannot settle a different offer.
+                    if (!GalleryActive && (!BountyOffer.SameContract(MenuContract(), _confirmedContract) ||
                         !BountyValidation.HasExactPayment(MenuAssignment(), _confirmedContract, _confirmedAmounts)))
                     {
                         _navigation.Set(MenuDialog.Settlement, false);
@@ -78,13 +78,9 @@ namespace ValeriusEconomy
             }
         }
 
-        // Shared dimensions for read-only accounting confirmations, not the materials editor.
         private const float ConfirmationWidth = 390f;
         private const float ConfirmationContentWidth = ConfirmationWidth - 40f;
         private const float ConfirmationRowWidth = ConfirmationContentWidth - 18f;
-        /// <summary>
-        /// Builds the signed item and coin summary and returns its confirmation button.
-        /// </summary>
         private Button NativeAccountingConfirmation(Transform root, string title,
             IEnumerable<KeyValuePair<string, long>> changes, Action cancel, Action execute,
             bool enabled, bool includePostage = false, bool receivedOnly = false)
@@ -131,12 +127,7 @@ namespace ValeriusEconomy
             float right = upgrade ? NativeUpgradeRightPadding : 9f;
             Transform row = AddItemRow(rows, new Rect(4, 2 + index * 36, ConfirmationRowWidth, 32), prefab, label ?? ItemLabel(prefab), "", leftPadding: left, rightPadding: right);
             if (icon != null)
-            {
-                Image image = AddContainer(row, new Rect(left, 2f, 28f, 28f), false).AddComponent<Image>();
-                image.sprite = icon;
-                image.preserveAspect = true;
-                image.raycastTarget = false;
-            }
+                AddSprite(row, new Rect(left, 2f, 28f, 28f), icon);
             Text amount = AddText(row, new Rect(ConfirmationRowWidth - 136f - right, 0, 136, 32), valueText,
                 17, false, Color.white, TextAnchor.MiddleRight);
             amount.supportRichText = true;
@@ -154,7 +145,7 @@ namespace ValeriusEconomy
                     BountyItem item = contract.Items[i];
                     if (item == null)
                         continue;
-                    // Settlement consumes the already deposited contract requirements. _confirmedAmounts is only the outstanding inventory payment (normally zero).
+                    // Use existing deposits first; confirmed amounts cover unpaid items only.
                     changes.Add(new KeyValuePair<string, long>(item.Prefab, -((long)item.Amount)));
                 }
             foreach (RewardItemSpec reward in BountyOffer.AllRewards(contract))
@@ -166,10 +157,10 @@ namespace ValeriusEconomy
 
         private void BuildNativeUpgradeConfirmation(Transform root)
         {
-            MerchantState merchant = MenuState.Get(_merchant);
+            MerchantState merchant = MenuState.FindMerchant(_merchant);
             int tier = merchant.Level;
             int target = _confirmedUpgradeTarget;
-            bool ready = merchant.Level < Progression.MaximumTier && merchant.ConstructionEndsUtcTicks == 0L && merchant.Level + 1 <= MenuMaxUnlockedTier() &&
+            bool ready = merchant.Level < Progression.MaximumTier && merchant.ConstructionEndsUtcTicks == 0L && merchant.Level + 1 <= MenuHighestUnlockedTier() &&
                 MerchantUpgradeCatalog.HasRequiredMaterials(MenuState, merchant);
 
             var materialEntries = merchant.Contributions.Where(x => x != null && x.Amount > 0)
@@ -204,15 +195,12 @@ namespace ValeriusEconomy
                 addMeta("Thriving Economy", UnlocksThrivingEconomy(tier, target) ? "Unlocked" : "", null, ThrivingEconomyDescription);
             if (Tuning.Progression.HasRemoteTrading(target))
                 addMeta(MailOrderLabel, UnlocksMailOrders(tier, target) ? "Unlocked" : "", null, MailOrdersDescription);
-            addMeta("Construction Time", MenuTestMode ? "Instant" : ConstructionDurationLabel(), null, null);
+            addMeta("Construction Time", ConstructionDurationLabel(), null, null);
             foreach (var entry in materialEntries)
                 NativeConfirmationItem(rows, rowIndex++, entry.Prefab, NativeSignedQuantity(-((long)entry.Amount)), upgrade: true);
             NativeDialogActions(modal, ConfirmationWidth, height, () => _navigation.Set(MenuDialog.Upgrade, false), BeginUpgrade, ready);
         }
 
-        /// <summary>
-        /// Detects inventory changes affecting the open contribution editor.
-        /// </summary>
         private int ContributionInventory()
         {
             unchecked
@@ -229,9 +217,6 @@ namespace ValeriusEconomy
             }
         }
 
-        /// <summary>
-        /// Builds a signed materials editor for either development or a bounty.
-        /// </summary>
         private void BuildContributionPicker(Transform root)
         {
             bool development = IsDevelopment;
@@ -240,13 +225,13 @@ namespace ValeriusEconomy
             AssignedContract assignment = null;
             if (development)
             {
-                merchant = MenuState.Get(_merchant);
+                merchant = MenuState.FindMerchant(_merchant);
                 if (Player.m_localPlayer == null || merchant.Level != _pickerTier || merchant.ConstructionEndsUtcTicks > 0)
                 {
                     _navigation.Set(MenuDialog.Contributions, false);
                     return;
                 }
-                var items = MerchantUpgradeCatalog.AdjustmentItems(MenuState, _merchant,
+                var items = MerchantUpgradeCatalog.AdjustmentItems(MenuState, merchant,
                     Player.m_localPlayer.GetPlayerID(), merchant.Level, MenuTestMode);
                 if (!items.Select(x => x.Prefab).SequenceEqual(_pickerItems.Select(x => x.Prefab)))
                 {
@@ -257,7 +242,7 @@ namespace ValeriusEconomy
             else
             {
                 contract = MenuContract();
-                if (!BountyOffer.Matches(contract, BountyOffer.Fingerprint(_commissionDepositContract)))
+                if (!BountyOffer.SameContract(contract, _commissionDepositContract))
                 {
                     _navigation.Set(MenuDialog.Contributions, false);
                     _staleOfferRefundFailed = false;
@@ -299,7 +284,7 @@ namespace ValeriusEconomy
             }, rebuild: false);
             addAll = AddButton(modal, new Rect(ContributionWidth - 215, 15, 194, 35), "Add All", () =>
             {
-                MerchantState currentMerchant = development ? MenuState?.Get(_merchant) : null;
+                MerchantState currentMerchant = development ? MenuState?.FindMerchant(_merchant) : null;
                 if (development && (!_navigation.Has(MenuDialog.Contributions) || currentMerchant == null))
                     return;
                 AssignedContract currentAssignment = development ? null : MenuAssignment();

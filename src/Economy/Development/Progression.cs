@@ -9,10 +9,7 @@ namespace ValeriusEconomy
         private static readonly Tuning.GateDefinition[] Gates = Tuning.Progression.Gates
             .OrderBy(gate => gate.Tier).ToArray();
 
-        /// <summary>
-        /// Resolves the highest development tier permitted by world progression.
-        /// </summary>
-        internal static int MaxUnlockedTier(bool requiresKey)
+        internal static int HighestUnlockedTier(bool requiresKey)
         {
             if (!requiresKey)
                 return MaximumTier;

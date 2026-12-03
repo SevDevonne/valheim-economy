@@ -10,7 +10,7 @@ namespace ValeriusEconomy
         {
             string[] available = Tuning.Jewelcrafting.Gems.Where(Compatibility.Registered).ToArray();
             if (available.Length == 0)
-                return new RewardItemSpec[0];
+                return System.Array.Empty<RewardItemSpec>();
             var settings = Tuning.Jewelcrafting.ByTier[Math.Max(1, Math.Min(Progression.MaximumTier, tier))];
             int amount = grand ? settings.Grand : settings.Standard;
             var rewards = new Dictionary<string, int>(StringComparer.Ordinal);

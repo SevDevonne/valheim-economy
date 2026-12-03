@@ -1,11 +1,12 @@
-using System;
 using System.Collections.Generic;
-using System.Linq;
-using UnityEngine;
+using System;
 
 namespace ValeriusEconomy
 {
-    // Server owns economy state; the two-phase protocol authorizes client-owned inventory changes but is not anti-cheat attestation.
+    using global::System.Linq;
+    using global::UnityEngine;
+
+    // The server controls the economy, but client inventories are not cheat-proof.
     public partial class Plugin
     {
 
@@ -27,7 +28,7 @@ namespace ValeriusEconomy
         private int _highestAnnouncedRevision;
         private long _lastStockNoticeEpoch;
         private readonly Dictionary<long, PendingMerchantTransaction> _pending = new Dictionary<long, PendingMerchantTransaction>();
-        // Opt-in is client local, but authorization is exclusively checked against Valheim's server admin list.
+        // Clients can opt in, but the server checks Valheim's admin list.
         private readonly HashSet<long> _serverAdminRequested = new HashSet<long>();
 
         private sealed class PendingMerchantTransaction
@@ -106,7 +107,7 @@ namespace ValeriusEconomy
                 {
                     _nextNetworkSync = Time.unscaledTime + (State == null || _forceSnapshot || (AdminTestMode.Value && !_remoteAdminTestAllowed) ? SyncRetrySeconds : SyncCheckSeconds);
                     SendMerchantRequest(State == null || _forceSnapshot ? Request.Sync : Request.Check,
-                        Protocol.AdminPreference(AdminTestMode.Value), "", _clientRevision, null);
+                        "", "", _clientRevision, null);
                 }
             }
             else if (World.IsHost(world) && _pending.Count > 0 && Time.unscaledTime >= _nextPendingCleanup)
@@ -136,33 +137,23 @@ namespace ValeriusEconomy
         {
             if (!RemoteClient || !NetworkReady || WorldUid == 0L)
                 return;
-            var pkg = Packet.Create(action, ++_requestSequence);
-            TrackMailDispatch(action, _requestSequence);
+            long token = ++_requestSequence;
+            TrackMailDispatch(action, token);
+            SendRequestPacket(action, token, merchant, prefab, count, amounts);
+        }
+
+        private void SendCommit(Request action, long token) => SendRequestPacket(action, token, "", "", 0, null);
+
+        private void SendRequestPacket(Request action, long token, string merchant, string prefab, int count, int[] amounts)
+        {
+            var pkg = Packet.Create(action, token);
             pkg.Write(merchant ?? "");
             pkg.Write(prefab ?? "");
             pkg.Write(count);
+            pkg.Write(amounts?.Length ?? 0);
             if (amounts != null)
-            {
-                pkg.Write(amounts.Length);
-                foreach (int n in amounts)
-                    pkg.Write(n);
-            }
-            else
-                pkg.Write(0);
-            // Optional trailing opt-in keeps older request payloads readable.
-            pkg.Write(AdminTestMode.Value);
-            ZRoutedRpc.instance.InvokeRoutedRPC(RequestRpc, pkg);
-        }
-        /// <summary>
-        /// Sends a transaction outcome request for the specified token.
-        /// </summary>
-        private void SendCommit(Request action, long token)
-        {
-            var pkg = Packet.Create(action, token);
-            pkg.Write("");
-            pkg.Write("");
-            pkg.Write(0);
-            pkg.Write(0);
+                foreach (int amount in amounts)
+                    pkg.Write(amount);
             pkg.Write(AdminTestMode.Value);
             ZRoutedRpc.instance.InvokeRoutedRPC(RequestRpc, pkg);
         }
@@ -172,18 +163,15 @@ namespace ValeriusEconomy
             payload?.Invoke(pkg);
             ZRoutedRpc.instance.InvokeRoutedRPC(peer, ReplyRpc, pkg);
         }
-        private void Reject(long peer, long token, Rejection reason) =>
+        private void Reject(long peer, long token, string message, ErrorCode code = ErrorCode.General) =>
             Respond(peer, Reply.Error, token, p =>
             {
-                p.Write(Rejections.Message(reason));
-                p.Write((int)Rejections.WireCode(reason));
+                p.Write(message);
+                p.Write((int)code);
             });
         private void RejectChangedCommission(long peer, long token, string merchant) =>
             Respond(peer, Reply.ContractChanged, token, p => p.Write(merchant));
 
-        /// <summary>
-        /// Sends the recipient's filtered economy state.
-        /// </summary>
         private void SendState(long peer, long token)
         {
             if (!World.IsHost(WorldUid) || World.SavePending)
@@ -211,9 +199,7 @@ namespace ValeriusEconomy
             if (!NetworkReady || RemoteClient)
                 return;
             _snapshotCache.Clear();
-            var pkg = Packet.Create(Reply.Revision, 0L);
-            pkg.Write(World.Revision);
-            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, ReplyRpc, pkg);
+            Respond(ZRoutedRpc.Everybody, Reply.Revision, 0L, p => p.Write(World.Revision));
         }
         private bool ServerAllowsAdminTest(ZNetPeer peer)
         {
@@ -222,29 +208,24 @@ namespace ValeriusEconomy
                 ZNet.instance != null && ZNet.instance.IsServer() &&
                 ZNet.instance.IsAdmin(peer.m_socket.GetHostName());
         }
-        // The refresh epoch deduplicates live notices without sending snapshots or replaying notices to late joiners.
+        // Send each refresh notice once, without replaying it to late joiners.
         private void BroadcastStockRefresh()
         {
             if (!NetworkReady || RemoteClient)
                 return;
-            var packet = Packet.Create(Reply.StockRefreshNotice, 0L);
-            // Use event time rather than the next refresh deadline: changing the interval can move that deadline backwards.
-            packet.Write(DateTime.UtcNow.Ticks);
-            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, ReplyRpc, packet);
+            // Use event time because interval changes can move deadlines backwards.
+            Respond(ZRoutedRpc.Everybody, Reply.StockRefreshNotice, 0L, p => p.Write(DateTime.UtcNow.Ticks));
         }
         private void BroadcastUpgrade(string merchant, int tier)
         {
             if (!NetworkReady || RemoteClient)
                 return;
-            var packet = Packet.Create(Reply.MerchantNotice, 0L);
-            packet.Write(merchant);
-            packet.Write(tier);
-            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, ReplyRpc, packet);
+            Respond(ZRoutedRpc.Everybody, Reply.MerchantNotice, 0L, p =>
+            {
+                p.Write(merchant);
+                p.Write(tier);
+            });
         }
-        // Same commission scope on the host, remote client and dedicated server.
-        /// <summary>
-        /// Resolves the bounty that can restrict a player's purchases.
-        /// </summary>
         private AssignedContract ActivePurchaseCommission(string merchant, long player, long now, bool testMode)
         {
             return State?.ActiveBounty(merchant, player, now, ContractCooldownMinutes.Value, testMode);
@@ -254,7 +235,7 @@ namespace ValeriusEconomy
             AssignedContract assignment = ActivePurchaseCommission(merchant, player, DateTime.UtcNow.Ticks, testMode);
             return BountyCatalog.FromAssignment(assignment)?.Items?.Any(i => i != null && i.Prefab == prefab) == true;
         }
-        // Valheim 1.0.21 may not populate m_playerID; resolve the profile ID from the peer-owned character ZDO, never client input.
+        // Valheim 1.0.21 can leave m_playerID empty; use the character ZDO instead.
         private static long ResolvePeerPlayerID(ZNetPeer peer)
         {
             if (peer == null)
@@ -265,6 +246,58 @@ namespace ValeriusEconomy
                 return 0L;
             ZDO zdo = ZDOMan.instance.GetZDO(peer.m_characterID);
             return zdo == null ? 0L : zdo.GetLong(ZDOVars.s_playerID, 0L);
+        }
+    }
+}
+
+namespace ValeriusEconomy
+{
+    internal sealed class RequestLimiter
+    {
+        internal const int MaximumRequests = 120;
+        internal const long WindowTicks = TimeSpan.TicksPerSecond * 10;
+        private const long ExpiryTicks = WindowTicks * 6;
+        private readonly Dictionary<long, Window> _windows = new Dictionary<long, Window>();
+        private long _nextCleanup;
+
+        private sealed class Window
+        {
+            internal long Started;
+            internal int Count;
+        }
+
+        internal bool Allow(long peer, long now)
+        {
+            if (now >= _nextCleanup)
+            {
+                var expired = new List<long>();
+                foreach (var entry in _windows)
+                    if (now - entry.Value.Started >= ExpiryTicks)
+                        expired.Add(entry.Key);
+                foreach (long key in expired)
+                    _windows.Remove(key);
+                _nextCleanup = now + ExpiryTicks;
+            }
+            if (!_windows.TryGetValue(peer, out Window window))
+            {
+                window = new Window { Started = now };
+                _windows.Add(peer, window);
+            }
+            if (now < window.Started || now - window.Started >= WindowTicks)
+            {
+                window.Started = now;
+                window.Count = 0;
+            }
+            if (window.Count >= MaximumRequests)
+                return false;
+            window.Count++;
+            return true;
+        }
+
+        internal void Clear()
+        {
+            _windows.Clear();
+            _nextCleanup = 0;
         }
     }
 }

@@ -34,7 +34,7 @@ namespace ValeriusEconomy
                     Generator.WriteTerrain(packet);
                 rpc.Invoke(Rpc, packet);
             }
-            catch (Exception ex) { Plugin.Log.LogError(Diagnostics.Message(Diagnostic.HandshakeSendFailed, ex.Message)); }
+            catch (Exception ex) { Plugin.Log.LogError(string.Format("Could not send Economy version handshake: {0}", ex.Message)); }
         }
 
         private static void Receive(ZRpc rpc, ZPackage packet)
@@ -43,20 +43,20 @@ namespace ValeriusEconomy
             try
             {
                 if (packet.Size() > 2 * 1024 * 1024)
-                    throw Errors.Data(Failure.HandshakeTooLarge);
+                    throw new System.IO.InvalidDataException("Oversized version handshake");
                 string remote = packet.ReadString();
                 if (!string.Equals(remote, ModIdentity.Version, StringComparison.Ordinal))
                 {
-                    Plugin.Log.LogWarning(Diagnostics.Message(Diagnostic.VersionMismatch, ModIdentity.Version, remote.Length <= 64 ? remote : "invalid version"));
+                    Plugin.Log.LogWarning(string.Format("Economy version mismatch. Local={0}, remote={1}", ModIdentity.Version, remote.Length <= 64 ? remote : "invalid version"));
                     return;
                 }
                 if (!ZNet.instance.IsServer())
                     Generator.ReadTerrain(packet);
                 if (packet.GetPos() != packet.Size())
-                    throw Errors.Data(Failure.UnexpectedHandshakeData);
+                    throw new System.IO.InvalidDataException("Unexpected version handshake data");
                 Verified.Add(rpc);
             }
-            catch (Exception ex) { Plugin.Log.LogWarning(Diagnostics.Message(Diagnostic.HandshakeFailed, ex.Message)); }
+            catch (Exception ex) { Plugin.Log.LogWarning(string.Format("Economy version handshake failed: {0}", ex.Message)); }
         }
 
         [HarmonyPatch(typeof(ZNet), "OnNewConnection")]
@@ -86,7 +86,7 @@ namespace ValeriusEconomy
             {
                 if (Verified.Contains(rpc))
                     return true;
-                Plugin.Log.LogWarning(Diagnostics.Message(Diagnostic.ConnectionRefused));
+                Plugin.Log.LogWarning("Economy connection refused: missing or incompatible version handshake. Install matching Economy versions on both peers.");
                 if (__instance.IsServer())
                     rpc.Invoke("Error", (int)ZNet.ConnectionStatus.ErrorVersion);
                 else

@@ -32,9 +32,6 @@ namespace ValeriusEconomy
         private void OpenGalleryCommand(Terminal.ConsoleEventArgs args) => OpenGallery(args, false);
         private void OpenGalleryExportCommand(Terminal.ConsoleEventArgs args) => OpenGallery(args, true);
 
-        /// <summary>
-        /// Opens the read-only menu preview or screenshot export session.
-        /// </summary>
         private void OpenGallery(Terminal.ConsoleEventArgs args, bool export)
         {
             if (!AdminTestMode.Value || !TestModeActive)
@@ -154,7 +151,7 @@ namespace ValeriusEconomy
 
         private void ShowGalleryPage(int page)
         {
-            // Deactivate old controls before replacing the fixture or resetting positions.
+            // Disable old controls before replacing the preview or resetting layout.
             if (_nativeBody != null)
                 _nativeBody.SetActive(false);
             ResetNativeMenu();
@@ -194,8 +191,7 @@ namespace ValeriusEconomy
             _galleryState.SetPreviewTier(_merchant, tier);
             if (page >= 16)
                 _galleryState.SetPreviewTier(MerchantIdentity.Agricultural, Progression.MaximumTier);
-            var merchant = _galleryState.Get(_merchant);
-            // A deterministic premium sample, if one is available at this tier.
+            var merchant = _galleryState.FindMerchant(_merchant);
             var premium = MerchantBuyCatalog.All.FirstOrDefault(x => x.Merchant == _merchant && x.Premium &&
                 x.UnlockTier <= merchant.Level && x.BaseStock > 0 && MerchantBuyCatalog.IsRegistered(x));
             if (premium != null)
@@ -223,7 +219,7 @@ namespace ValeriusEconomy
             if (page == 13)
             {
                 _galleryState.SetPreviewTier(_merchant, Tuning.Progression.GrandTier);
-                merchant = _galleryState.Get(_merchant);
+                merchant = _galleryState.FindMerchant(_merchant);
                 offer.Tier = merchant.Level;
                 offer.Grand = true;
                 offer.PreferredPrefab = "Feathers";
@@ -341,7 +337,6 @@ namespace ValeriusEconomy
 
         private static void MakeGalleryReadOnly(GameObject root)
         {
-            // Keep native visual states and scrollbars intact. No submit or edit callback survives.
             foreach (var selectable in root.GetComponentsInChildren<Selectable>(true))
             {
                 var navigation = selectable.navigation;

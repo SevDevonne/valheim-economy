@@ -28,9 +28,7 @@ namespace ValeriusEconomy
             return orders;
         }
 
-        /// <summary>
-        /// Reads selected quantities and totals without allocating orders unless requested.
-        /// </summary>
+        // Reads cart totals without creating orders unless requested.
         private void ReadCart(List<CartOrder> orders, out int count, out long total)
         {
             count = 0;
@@ -76,9 +74,6 @@ namespace ValeriusEconomy
             RefreshShopStock(forceText: true);
         }
 
-        /// <summary>
-        /// Updates cost, balance and purchase availability without rebuilding rows.
-        /// </summary>
         private void RefreshCartFooter()
         {
             if (_nativeCartButton == null || MenuState == null)
@@ -96,9 +91,6 @@ namespace ValeriusEconomy
             _nativeCartSummary?.Set(cost);
         }
 
-        /// <summary>
-        /// Validates the current selection before displaying the quoted cart.
-        /// </summary>
         private void OpenCartConfirmation()
         {
             if (CheckoutBusy || _navigation.Has(MenuDialog.Cart) || (RemoteClient && !NetworkReady))
@@ -174,9 +166,7 @@ namespace ValeriusEconomy
             AdvanceCartCheckout();
         }
 
-        /// <summary>
-        /// Processes cart orders sequentially, waiting for remote outcomes as needed.
-        /// </summary>
+        // Processes one order at a time, waiting for remote replies.
         private void AdvanceCartCheckout()
         {
             while (_cartActive && !_cartAwaiting && _cartIndex < _cartOrders.Count)
@@ -253,9 +243,7 @@ namespace ValeriusEconomy
             _nativeDirty = true;
         }
 
-        /// <summary>
-        /// Cancels further checkout while preserving data for an outstanding reply.
-        /// </summary>
+        // Stops checkout without losing data needed by a pending reply.
         private void CancelCart()
         {
             _navigation.Set(MenuDialog.Cart, false);

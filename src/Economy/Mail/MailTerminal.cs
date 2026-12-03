@@ -1,9 +1,10 @@
-using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 namespace ValeriusEconomy
 {
+    using global::System.Collections.Generic;
+    using global::System.Linq;
+
     public sealed class MailboxTerminal : MonoBehaviour, Hoverable, Interactable
     {
         private const float FlightTimeout = 10f;
@@ -137,7 +138,7 @@ namespace ValeriusEconomy
             var state = _animator.GetCurrentAnimatorStateInfo(0);
             if (!_departureTriggered)
             {
-                // A newly arriving raven must land before starting the native departure transition.
+                // Let the raven land before it can leave.
                 if (!state.IsTag("visible") || _animator.IsInTransition(0))
                     return;
                 if (_pickupArrival)
@@ -170,7 +171,7 @@ namespace ValeriusEconomy
                 if (_birdSource == null && !_missingBird)
                 {
                     _missingBird = true;
-                    Plugin.Log.LogWarning(Diagnostics.Message(Diagnostic.MuninVisualMissing));
+                    Plugin.Log.LogWarning("Munin visual not found in the tutorial raven hierarchy. Mail remains accessible.");
                 }
             }
             GameObject prefab = _birdSource;
@@ -228,5 +229,116 @@ namespace ValeriusEconomy
         }
 
         private void OnDestroy() => OnDisable();
+    }
+}
+
+namespace ValeriusEconomy
+{
+    using global::HarmonyLib;
+    using global::System.Reflection;
+    using global::System;
+
+    internal static class MailboxUnlock
+    {
+        internal const string PrefabName = "ValeriusMailbox";
+        private static readonly MethodInfo Discover = AccessTools.Method(typeof(Player), "AddKnownPiece", new[] { typeof(Piece) });
+        private static readonly MethodInfo Refresh = AccessTools.Method(typeof(Player), "UpdateAvailablePiecesList", Type.EmptyTypes);
+        private static ZNetScene _scene;
+        private static Piece _piece;
+        private static Player _player;
+        private static bool _applied;
+        private static bool _refreshed;
+        private static bool _warned;
+
+        internal static bool Available => Plugin.Instance != null && Plugin.Instance.MailboxAvailable;
+
+        internal static void Update()
+        {
+            if (_scene != ZNetScene.instance || _scene == null)
+            {
+                _scene = ZNetScene.instance;
+                _piece = null;
+                _player = null;
+                _refreshed = false;
+            }
+            if (_scene == null)
+                return;
+            if (_piece == null)
+            {
+                GameObject prefab = _scene.GetPrefab(PrefabName);
+                if (prefab == null)
+                    return;
+                _piece = prefab.GetComponent<Piece>();
+                if (_piece == null)
+                    return;
+                _refreshed = false;
+            }
+            bool unlocked = Available;
+            if (_applied != unlocked || _piece.m_enabled != unlocked)
+            {
+                _piece.m_enabled = unlocked;
+                _applied = unlocked;
+                _refreshed = false;
+            }
+            Player player = Player.m_localPlayer;
+            if (_player != player)
+            {
+                _player = player;
+                _refreshed = false;
+            }
+            if (_refreshed || player == null || Game.instance == null || Hud.instance == null ||
+                Hud.instance.m_buildUi == null || MessageHud.instance == null)
+                return;
+            if (Discover == null || Refresh == null)
+            {
+                if (!_warned)
+                {
+                    _warned = true;
+                    Plugin.Log.LogError("Mailbox discovery methods unavailable in this Valheim assembly.");
+                }
+                _refreshed = true;
+                return;
+            }
+            try
+            {
+                if (unlocked && !player.IsRecipeKnown(_piece.m_name))
+                    Discover.Invoke(player, new object[] { _piece });
+                Refresh.Invoke(player, null);
+                _refreshed = true;
+            }
+            catch (Exception ex)
+            {
+                _refreshed = true;
+                Plugin.Log.LogError(string.Format("Mailbox recipe refresh failed: {0}", ex));
+            }
+        }
+
+        private static bool Locked(Piece piece) => piece != null &&
+            Utils.GetPrefabName(piece.gameObject.name) == PrefabName && !Available;
+
+        // Recipes follow the character, but mail unlocks belong to each world.
+        [HarmonyPatch(typeof(Player), nameof(Player.HaveRequirements), new Type[] { typeof(Piece), typeof(Player.RequirementMode) })]
+        private static class Requirements
+        {
+            private static bool Prefix(Piece piece, ref bool __result)
+            {
+                if (!Locked(piece))
+                    return true;
+                __result = false;
+                return false;
+            }
+        }
+
+        [HarmonyPatch(typeof(Player), nameof(Player.TryPlacePiece), new Type[] { typeof(Piece) })]
+        private static class Placement
+        {
+            private static bool Prefix(Piece piece, ref bool __result)
+            {
+                if (!Locked(piece))
+                    return true;
+                __result = false;
+                return false;
+            }
+        }
     }
 }

@@ -1,8 +1,6 @@
 using Jotunn.Utils;
 using ValeriusLocationGenerator;
 using System;
-using System.Collections.Generic;
-using HarmonyLib;
 using BepInEx.Configuration;
 
 namespace ValeriusEconomy
@@ -24,34 +22,6 @@ namespace ValeriusEconomy
         private static ConfigEntry<int> BuildMinutes;
         private static ConfigEntry<bool> AdminTestMode;
         private static ConfigEntry<bool> RequireWorldKeyForUpgrade;
-
-        private void MigrateSettings()
-        {
-            // BepInEx retains unbound values when saving, so migrate before binding the new section.
-            var property = AccessTools.Property(typeof(ConfigFile), "OrphanedEntries");
-            if (property == null || !(property.GetValue(Config, null) is Dictionary<ConfigDefinition, string> values))
-            {
-                Log.LogWarning(Diagnostics.Message(Diagnostic.ConfigurationMigrationFailed));
-                return;
-            }
-            foreach (ConfigDefinition old in new List<ConfigDefinition>(values.Keys))
-            {
-                bool retained = (old.Section == "Contracts" && (old.Key == SettingNames.Cooldown || old.Key == SettingNames.GrandChance || old.Key == SettingNames.Refresh)) ||
-                    (old.Section == "Scheduling" && old.Key == SettingNames.Construction) ||
-                    (old.Section == "Testing" && old.Key == SettingNames.Admin) ||
-                    (old.Section == "Progression" && old.Key == SettingNames.RequireWorldKey) ||
-                    (old.Section == "Location Generator" && (old.Key == LocationSettings.Gradient || old.Key == LocationSettings.BlendExtent || old.Key == LocationSettings.SuitabilityMargin));
-                if (retained)
-                {
-                    var current = new ConfigDefinition(LocationSettings.General, old.Key);
-                    if (!values.ContainsKey(current))
-                        values[current] = values[old];
-                    values.Remove(old);
-                }
-                else if (old.Section == "Merchant Generation" || old.Section == "Postage")
-                    values.Remove(old);
-            }
-        }
 
         private void BindSettings()
         {

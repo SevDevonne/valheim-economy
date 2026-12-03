@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 
 namespace ValeriusEconomy
 {
@@ -7,39 +8,19 @@ namespace ValeriusEconomy
     public sealed class CommodityMarketEntry
     {
         internal CommodityMarketEntry Copy() => (CommodityMarketEntry)MemberwiseClone();
-        public string Prefab
-        {
-            get; set;
-        }
-        public double LogMultiplier
-        {
-            get; set;
-        }
-        public int Streak
-        {
-            get; set;
-        }
-        public long LastOutcomeUtcTicks
-        {
-            get; set;
-        }
-        public long UpdatedUtcTicks
-        {
-            get; set;
-        }
+        public string Prefab { get; set; }
+        public double LogMultiplier { get; set; }
+        public double PressureStreak { get; set; }
+        public double BountyScale { get; set; } = 1;
+        public double ShopScale { get; set; } = 1;
+        public double Completed { get; set; }
+        public double Expired { get; set; }
+        public double Sold { get; set; }
+        public double NormalSalesRate { get; set; }
     }
 
     public partial class EconomyState
     {
-        private static readonly double MinimumElasticity = Tuning.Market.MinimumElasticity;
-        private static readonly double ReferenceLog = Math.Log(Tuning.Market.ReferenceValue);
-        private static readonly double InitialLowValue = Tuning.Market.InitialLowValue;
-        private static readonly double InitialStep = Tuning.Market.InitialStep;
-        private static readonly double StreakStep = Tuning.Market.StreakStep;
-        private static readonly double RecoveryHours = Tuning.Market.RecoveryHours;
-        private static readonly double InflationStep = Tuning.Market.InflationStep;
-        private static readonly double InflationActivity = Tuning.Market.InflationActivity;
-
         private RecordIndex<string, CommodityMarketEntry> _market =
             new RecordIndex<string, CommodityMarketEntry>(entry => entry.Prefab, StringComparer.OrdinalIgnoreCase);
         public CommodityMarketEntry[] CommodityMarket
@@ -48,127 +29,178 @@ namespace ValeriusEconomy
             set => _market = RecordIndex<string, CommodityMarketEntry>.Import(value,
                 entry => entry.Prefab, entry => entry.Copy(), StringComparer.OrdinalIgnoreCase);
         }
-        public double InflationLog
-        {
-            get; set;
-        }
-        public double IntervalCoinsEarned
-        {
-            get; set;
-        }
-        public double IntervalCoinsSpent
-        {
-            get; set;
-        }
+        public MarketSettings MarketTuning { get; set; } = new MarketSettings();
+        public long MarketUpdatedUtcTicks { get; set; }
+
+        internal bool MarketEnabled(int tier) => MarketTuning.Enabled && Tuning.Progression.HasThrivingEconomy(tier);
+        internal bool MarketEnabled(string merchant) => MarketEnabled(Tier(merchant));
 
         private CommodityMarketEntry MarketEntry(string prefab) => _market.Find(prefab);
-
-        internal static double Elasticity(int baseValue) => MinimumElasticity + (1 - MinimumElasticity) *
-            Math.Log(Math.Max(1, baseValue)) / ReferenceLog;
-
-        private static double Factor(double logarithm) => Math.Exp(Math.Max(-700, Math.Min(700, logarithm)));
-
-        internal double MarketFactor(string prefab) => Factor(MarketEntry(prefab)?.LogMultiplier ?? 0);
-
-        internal double MarketValue(string prefab, int baseValue) =>
-            (baseValue == 1 ? InitialLowValue : baseValue) * MarketFactor(prefab);
-
+        private CommodityMarketEntry EnsureMarketEntry(string prefab)
+        {
+            var entry = MarketEntry(prefab);
+            if (entry != null) return entry;
+            entry = new CommodityMarketEntry { Prefab = prefab };
+            _market.Add(entry);
+            return entry;
+        }
+        private static double Clamp(double x, double lo, double hi) => Math.Max(lo, Math.Min(hi, x));
+        private static double Factor(double x) => Math.Exp(Clamp(x, -700, 700));
+        private static double Decay(double dt, double halfLife) => Math.Pow(.5, dt / halfLife);
+        private static double Weight(double dt, double halfLife) => 1 - Decay(dt, halfLife);
+        private static double Valid(double x, double fallback = 0) => MarketSettings.Finite(x) ? x : fallback;
+        private static double Scale(double x) => Clamp(double.IsNaN(x) ? 1 : x, 1e-9, 1e9);
+        private double InitialMarketValue(int baseValue) => baseValue == 1 ? MarketTuning.InitialLowValue : baseValue;
+        private static int MarketBaseValue(string prefab)
+        {
+            int value = BountyCatalog.BaseUnitValue(prefab);
+            if (value > 0) return value;
+            return MerchantBuyCatalog.CommodityBasePrice(prefab);
+        }
+        internal double MinimumMarketFactor(string prefab)
+        {
+            int value = MarketBaseValue(prefab);
+            return value > 0 ? Math.Max(MarketTuning.MinimumMultiplier, MarketTuning.MinimumUnitValue / InitialMarketValue(value)) : MarketTuning.MinimumMultiplier;
+        }
+        private double ClampMarketLog(string prefab, double log) => Clamp(log, Math.Log(MinimumMarketFactor(prefab)), Math.Log(MarketTuning.MaximumMultiplier));
+        internal double MarketFactor(string prefab, int tier) => MarketEnabled(tier)
+            ? Factor(ClampMarketLog(prefab, MarketEntry(prefab)?.LogMultiplier ?? 0)) : 1;
+        internal double MarketValue(string prefab, int baseValue, int tier) => MarketEnabled(tier)
+            ? Math.Max(MarketTuning.MinimumUnitValue, InitialMarketValue(baseValue) * MarketFactor(prefab, tier)) : baseValue;
         internal static int PositiveInt(double value, int maximum = int.MaxValue) =>
             (int)Math.Max(1, Math.Min(maximum, Math.Round(value, MidpointRounding.AwayFromZero)));
-
-        internal double ShopFactor(string prefab, int level) =>
-            Factor((MarketEntry(prefab)?.LogMultiplier ?? 0) + (Tuning.Progression.HasThrivingEconomy(level) ? InflationLog : 0));
-
-        private static void Recover(CommodityMarketEntry entry, long now)
+        internal int ShopUnitPrice(BuyListing listing, int level)
         {
-            if (entry.UpdatedUtcTicks <= 0)
-                entry.UpdatedUtcTicks = now;
-            if (now <= entry.UpdatedUtcTicks)
-                return;
-            double elapsed = TimeSpan.FromTicks(now - entry.UpdatedUtcTicks).TotalHours;
-            entry.LogMultiplier *= Math.Pow(0.5, elapsed / RecoveryHours);
-            if (entry.LastOutcomeUtcTicks > 0 && now - entry.LastOutcomeUtcTicks >= TimeSpan.FromHours(RecoveryHours).Ticks)
-                entry.Streak = 0;
-            entry.UpdatedUtcTicks = now;
+            double basis = (double)listing.BaseUnitPrice * (100 - Tuning.Progression.PurchaseDiscount(level)) / 100.0 * MarketTuning.ShopPriceFactor;
+            if (!MarketEnabled(level)) return PositiveInt(Math.Ceiling(basis));
+            int start = PositiveInt(Math.Ceiling(basis * Clamp(1, MinimumMarketFactor(listing.Prefab), MarketTuning.MaximumMultiplier)));
+            double low = Math.Min(start, Math.Ceiling(start * MarketTuning.MinimumMultiplier));
+            double high = Math.Max(start, Math.Floor(start * MarketTuning.MaximumMultiplier));
+            return PositiveInt(Clamp(Math.Ceiling(basis * MarketFactor(listing.Prefab, level)), Math.Max(1, low), Math.Min(int.MaxValue, high)));
         }
+        internal double BountyQuantityFactor(string prefab, int tier, int value) => MarketTuning.BountySizeFactor *
+            (MarketEnabled(tier) ? value / InitialMarketValue(value) * (MarketEntry(prefab)?.BountyScale ?? 1) : 1);
 
-        internal void RecordMarketOutcome(AssignedContract assignment, bool success, long now)
+        internal double AdaptiveShopScale(string merchant, string prefab) => MarketEnabled(merchant)
+            ? MarketEntry(prefab)?.ShopScale ?? 1 : 1;
+
+        internal void RecordMarketOutcome(AssignedContract assignment, bool success)
         {
+            if (!MarketEnabled(assignment.Tier) || !MarketEnabled(assignment.Merchant)) return;
             var contract = BountyCatalog.FromAssignment(assignment);
-            if (contract?.Items == null)
-                return;
+            if (contract?.Items == null) return;
             foreach (string prefab in contract.Items.Select(x => x.Prefab).Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                int value = BountyCatalog.BaseUnitValue(prefab);
-                if (value <= 0)
-                    continue;
-                var entry = MarketEntry(prefab);
-                if (entry == null)
-                {
-                    entry = new CommodityMarketEntry { Prefab = prefab, UpdatedUtcTicks = now };
-                    _market.Add(entry);
-                }
-                Recover(entry, now);
-                int direction = success ? -1 : 1;
-                int previous = Math.Sign(entry.Streak) == direction ? Math.Abs(entry.Streak) : 0;
-                int streak = previous == int.MaxValue ? previous : previous + 1;
-                entry.Streak = direction * streak;
-                entry.LogMultiplier += direction * Elasticity(value) * (InitialStep + StreakStep * (streak - 1d));
-                entry.LastOutcomeUtcTicks = now;
+                if (BountyCatalog.BaseUnitValue(prefab) <= 0) continue;
+                var entry = EnsureMarketEntry(prefab);
+                if (success) entry.Completed++; else entry.Expired++;
             }
-            if (success)
-                IntervalCoinsEarned += Math.Max(0, contract.RewardCoins);
         }
-
-        internal void RecordCoinSpend(int amount)
+        // Count committed sales only, never reservations or rejected/unaffordable requests.
+        internal void RecordShopSale(string merchant, string prefab, int amount)
         {
-            if (amount > 0)
-                IntervalCoinsSpent += amount;
+            if (amount > 0 && MarketEnabled(merchant)) EnsureMarketEntry(prefab).Sold += amount;
         }
-
-        private void RecordUpgradeSpend(MerchantState merchant, bool test = false)
+        internal Action MarketSaleCheckpoint(string prefab)
         {
-            // Admin test upgrades must not change the market.
-            if (test)
-                return;
-            foreach (var entry in _contributions.Matches((merchant.Id, merchant.Level, Prefabs.Coins)))
-                RecordCoinSpend(entry.Amount);
+            var previous = MarketEntry(prefab)?.Copy();
+            return () =>
+            {
+                _market.Remove(prefab);
+                if (previous != null) _market.Add(previous);
+            };
+        }
+        internal void InitializeMarketClock(long now, int refreshMinutes)
+        {
+            if (MarketUpdatedUtcTicks <= 0 || MarketUpdatedUtcTicks > now)
+            {
+                long previous = NextGlobalOfferRefreshUtcTicks - TimeSpan.FromMinutes(refreshMinutes).Ticks;
+                MarketUpdatedUtcTicks = NextGlobalOfferRefreshUtcTicks > 0 && previous > 0 ? Math.Min(now, previous) : now;
+            }
+        }
+        internal bool InstallMarketTuning(MarketSettings settings)
+        {
+            settings.Validate();
+            bool reset = MarketTuning.Enabled != settings.Enabled;
+            MarketTuning = settings;
+            if (reset || !settings.Enabled)
+            {
+                _market.Clear();
+                MarketUpdatedUtcTicks = 0;
+            }
+            return reset;
         }
 
         internal void RefreshMarket(long now)
         {
-            foreach (var entry in _market.Records)
-                Recover(entry, now);
-            if (_merchants.Any(x => x != null && Tuning.Progression.HasThrivingEconomy(x.Level)))
-                InflationLog += InflationStep * (IntervalCoinsEarned - IntervalCoinsSpent) /
-                    (InflationActivity + IntervalCoinsEarned + IntervalCoinsSpent);
-            IntervalCoinsEarned = IntervalCoinsSpent = 0;
+            var k = MarketTuning;
+            double dt = Math.Max(1d / 3600, TimeSpan.FromTicks(Math.Max(0, now - MarketUpdatedUtcTicks)).TotalHours);
+            MarketUpdatedUtcTicks = now;
+            if (!k.Enabled) return;
+            // Only merchants with Thriving Economy contribute to the shared market.
+            var shopGroups = MerchantBuyCatalog.All.Where(x => MarketEnabled(x.Merchant) && x.UnlockTier <= Tier(x.Merchant) && MerchantBuyCatalog.IsRegistered(x))
+                .GroupBy(x => x.Prefab, StringComparer.OrdinalIgnoreCase).ToDictionary(x => x.Key, x => x.ToArray(), StringComparer.OrdinalIgnoreCase);
+            foreach (var prefab in shopGroups.Keys) EnsureMarketEntry(prefab);
+            var bountyPrefabs = new HashSet<string>(BountyCatalog.MarketPrefabs(this), StringComparer.OrdinalIgnoreCase);
+            foreach (var prefab in bountyPrefabs) EnsureMarketEntry(prefab);
+            foreach (var x in _market.Records)
+            {
+                double exposure = x.Completed + x.Expired;
+                bool bounty = bountyPrefabs.Contains(x.Prefab);
+                bool shop = shopGroups.TryGetValue(x.Prefab, out var rows);
+                double offered = 0, offeredBase = 0;
+                if (shop)
+                    foreach (var row in rows)
+                    {
+                        if (row.Premium && !IsPremiumOffered(row.Merchant, row.Prefab)) continue;
+                        offered += StockCapacity(row.Merchant, row.Prefab, row.BaseStock);
+                        offeredBase += row.BaseStock * k.ShopStockFactor;
+                    }
+                double bountyPressure = bounty && exposure > 0 ? (x.Expired - x.Completed) / exposure * k.ContractPressure : 0;
+                double shopPressure = shop && offered > 0 && x.Sold > 0 ? (x.Sold - x.NormalSalesRate * dt) / Math.Max(1, offered) : 0;
+                x.NormalSalesRate += Weight(dt, k.RecoveryHours) * (x.Sold / dt - x.NormalSalesRate);
+                double change = (bountyPressure + shopPressure) / Math.Max(1, (bounty ? 1 : 0) + (shop ? 1 : 0));
+                // Use the bounded market signal directly, with a bounded repetition bonus.
+                change = Clamp(change, -dt, dt);
+                int sign = Math.Sign(change);
+                double prior = sign == Math.Sign(x.PressureStreak) ? Math.Abs(x.PressureStreak) : 0;
+                double impulse = change * (k.InitialStep + k.StreakStep * Math.Min(1, prior));
+                x.LogMultiplier = ClampMarketLog(x.Prefab, x.LogMultiplier * Decay(dt, k.RecoveryHours) + k.Sensitivity(x.Prefab, MarketBaseValue(x.Prefab)) * impulse);
+                x.PressureStreak = sign * Math.Min(1, prior + Math.Abs(change));
+                double m = Factor(x.LogMultiplier);
+                Func<double, double, double> adapt = (old, goal) => Scale(old + (goal - old) * Weight(dt, Math.Max(.01, k.RecoveryHours * (goal >= old ? k.CapacityExpansion : 1))));
+                double bountyGoal = Scale(Math.Pow(Math.Max(1e-6, 1 / m), k.BountyCapacityResponse));
+                // Runtime cannot observe unfulfilled purchase requests. Use committed sales
+                // relative to the base capacity of listings actually offered this interval.
+                double demandGoal = offeredBase > 0 ? x.Sold / (.75 * offeredBase) : 1;
+                x.BountyScale = adapt(x.BountyScale, bountyGoal);
+                x.ShopScale = adapt(x.ShopScale, Clamp(Math.Max(1, demandGoal), 1, 4));
+                x.Completed = x.Expired = x.Sold = 0;
+            }
         }
 
         internal void NormalizeMarket()
         {
-            _market.RemoveAll(x => x == null || string.IsNullOrEmpty(x.Prefab) ||
-                double.IsNaN(x.LogMultiplier) || double.IsInfinity(x.LogMultiplier) || x.Streak == int.MinValue);
-            if (double.IsNaN(InflationLog) || double.IsInfinity(InflationLog))
-                InflationLog = 0;
-            if (double.IsNaN(IntervalCoinsEarned) || double.IsInfinity(IntervalCoinsEarned) || IntervalCoinsEarned < 0)
-                IntervalCoinsEarned = 0;
-            if (double.IsNaN(IntervalCoinsSpent) || double.IsInfinity(IntervalCoinsSpent) || IntervalCoinsSpent < 0)
-                IntervalCoinsSpent = 0;
+            _market.RemoveAll(x => string.IsNullOrEmpty(x.Prefab));
+            foreach (var x in _market.Records)
+            {
+                x.LogMultiplier = ClampMarketLog(x.Prefab, Valid(x.LogMultiplier));
+                x.PressureStreak = Valid(x.PressureStreak);
+                x.BountyScale = Scale(x.BountyScale); x.ShopScale = Clamp(Valid(x.ShopScale, 1), 1, 4);
+                x.Completed = Math.Max(0, Valid(x.Completed)); x.Expired = Math.Max(0, Valid(x.Expired)); x.Sold = Math.Max(0, Valid(x.Sold));
+                x.NormalSalesRate = Math.Max(0, Valid(x.NormalSalesRate));
+            }
         }
 
         internal void RecordExpiredOffer(AssignedContract offer, long now)
         {
-            if (offer != null && offer.MarketViewed && !offer.HasDeposits && offer.ExpiresUtcTicks > 0 && offer.ExpiresUtcTicks <= now &&
-                !BountyCatalog.HasUnavailableOptionalContent(offer))
-                RecordMarketOutcome(offer, false, now);
+            if (offer != null && offer.MarketViewed && !offer.HasDeposits && offer.ExpiresUtcTicks > 0 && offer.ExpiresUtcTicks <= now && !BountyCatalog.HasUnavailableOptionalContent(offer))
+                RecordMarketOutcome(offer, false);
         }
-
         internal bool MarkMarketViewed(string merchant, long player, string contractId, long now)
         {
             var offer = FindAssignment(merchant, player);
-            if (offer == null || offer.MarketViewed || offer.ContractId != contractId || offer.ExpiresUtcTicks <= now)
-                return false;
+            if (offer == null || offer.MarketViewed || offer.ContractId != contractId || offer.ExpiresUtcTicks <= now) return false;
             offer.MarketViewed = true;
             return true;
         }

@@ -58,7 +58,7 @@ namespace ValeriusEconomy
             {
                 AssignedContract assignment = MenuAssignment();
                 _confirmedAmounts = _confirmedContract.Items.Select(x =>
-                    Math.Max(0, x.Amount - (assignment?.Deposited(x.Prefab) ?? 0))).ToArray();
+                    BountyValidation.Outstanding(x, assignment)).ToArray();
             }
         }
 
@@ -71,13 +71,10 @@ namespace ValeriusEconomy
                 return null;
             long player = Player.m_localPlayer.GetPlayerID();
             long now = DateTime.UtcNow.Ticks;
-            if (!RemoteClient && BountyOffers.Ensure(State, _merchant, player, ContractCooldownMinutes.Value, now, requireRefreshSchedule: true))
+            if (!RemoteClient && BountyOffers.RefreshOffer(State, _merchant, player, ContractCooldownMinutes.Value, now, requireRefreshSchedule: true))
                 Save();
             return BountyCatalog.FromAssignment(ActivePurchaseCommission(_merchant, player, now, TestModeActive));
         }
-        /// <summary>
-        /// Checks settlement readiness, required prefabs and postage.
-        /// </summary>
         private TradeCheck CheckTrade()
         {
             if (SettlementBusy)
@@ -94,29 +91,20 @@ namespace ValeriusEconomy
                 return new TradeCheck(TradeStatus.Cooldown, remaining);
             foreach (BountyItem item in _contract.Items)
             {
-                if (!HasTradePrefab(item.Prefab))
+                if (!Compatibility.Registered(item.Prefab))
                     return new TradeCheck(TradeStatus.MissingItem, prefab: item.Prefab);
                 if (assignment.Deposited(item.Prefab) < item.Amount)
                     return new TradeCheck(TradeStatus.Incomplete);
             }
-            if (!HasTradePrefab(Prefabs.Coins))
+            if (!Compatibility.Registered(Prefabs.Coins))
                 return new TradeCheck(TradeStatus.MissingReward, prefab: Prefabs.Coins);
             if (_contract.RewardItems != null)
                 foreach (RewardItemSpec reward in _contract.RewardItems)
-                    if (!HasTradePrefab(reward.Prefab))
+                    if (!Compatibility.Registered(reward.Prefab))
                         return new TradeCheck(TradeStatus.MissingReward, prefab: reward.Prefab);
             return new TradeCheck(CanPayPostage ? TradeStatus.Ready : TradeStatus.Postage);
         }
 
-        private static bool HasTradePrefab(string name)
-        {
-            GameObject prefab = ObjectDB.instance == null ? null : ObjectDB.instance.GetItemPrefab(name);
-            return prefab != null && prefab.GetComponent<ItemDrop>() != null;
-        }
-
-        /// <summary>
-        /// Settles the confirmed bounty after checking that the offer is still current.
-        /// </summary>
         private void ExecuteTrade()
         {
             if (GalleryActive || !_navigation.Has(MenuDialog.Settlement) || _settlementToken != 0)
@@ -132,7 +120,7 @@ namespace ValeriusEconomy
                 return;
             }
             BountySpec currentOffer = State == null ? null : CurrentContract();
-            if (State == null || !BountyOffer.Matches(currentOffer, BountyOffer.Fingerprint(_confirmedContract)))
+            if (State == null || !BountyOffer.SameContract(currentOffer, _confirmedContract))
             {
                 _confirmedContract = null;
                 _contract = currentOffer;
@@ -150,14 +138,7 @@ namespace ValeriusEconomy
             AssignedContract assignment = CurrentAssignment();
             if (assignment == null)
                 return;
-            var amounts = new int[_contract.Items.Length];
-            // Snapshot exactly the player-owned stacks that will be consumed.
-            for (int i = 0; i < _contract.Items.Length; ++i)
-            {
-                BountyItem required = _contract.Items[i];
-                int outstanding = Math.Max(0, required.Amount - assignment.Deposited(required.Prefab));
-                amounts[i] = outstanding;
-            }
+            var amounts = _contract.Items.Select(item => BountyValidation.Outstanding(item, assignment)).ToArray();
             if (_confirmedAmounts == null || !_confirmedAmounts.SequenceEqual(amounts))
             {
                 _tradeMessage = "Inventory or progress changed. Review and confirm again.";
@@ -189,8 +170,6 @@ namespace ValeriusEconomy
             {
                 if (MailMode)
                 {
-                    if (!TestModeActive)
-                        State.RecordCoinSpend(fee);
                     QueueMail(player.GetPlayerID(), BountyOffer.AllRewards(payout), TestModeActive);
                 }
                 State.SettleBounty(assignment, payout, player.GetPlayerName(), TestModeActive, DateTime.UtcNow.Ticks);
@@ -209,11 +188,11 @@ namespace ValeriusEconomy
                     {
                         if (DeliverReward(player, reward))
                             continue;
-                        Log.LogError(Diagnostics.Message(Diagnostic.BountyRewardUnavailable, reward.Prefab));
+                        Log.LogError(string.Format("Cannot deliver reward {0}. Contract retained for recovery.", reward.Prefab));
                     }
                     catch (Exception ex)
                     {
-                        Log.LogError(Diagnostics.Message(Diagnostic.BountyRewardInterrupted, ex));
+                        Log.LogError(string.Format("Reward delivery interrupted: {0}", ex));
                     }
                     _tradeMessage = "REWARD ERROR: Contact admin; do not resubmit.";
                     return;
@@ -230,7 +209,6 @@ namespace ValeriusEconomy
             return string.Format("{0:00}:{1:00}:{2:00}", (int)span.TotalHours, span.Minutes, span.Seconds);
         }
 
-        // One layout for confirmations and receipts; each row is 42 px and text is clipped within its own tile. Does not reuse the large body font.
 
     }
 }

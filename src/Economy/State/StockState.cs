@@ -6,7 +6,7 @@ namespace ValeriusEconomy
     public partial class EconomyState
     {
         public bool IsPremiumOffered(string merchant, string prefab) =>
-            _stocks.Matches((merchant, prefab)).Any(entry => entry.PremiumOffered);
+            FindStock(merchant, prefab)?.PremiumOffered == true;
         private MerchantStockEntry FindStock(string merchant, string prefab) =>
             _stocks.Find((merchant, prefab));
 
@@ -14,38 +14,62 @@ namespace ValeriusEconomy
         {
             var entry = FindStock(merchant, prefab);
             if (entry != null)
-                return entry.Capacity > 0 ? entry.Capacity : Math.Max(0, baseCap);
-            return DynamicCapacity(prefab, baseCap);
+                return BoundedCapacity(merchant, prefab, baseCap, entry);
+            return DynamicCapacity(merchant, prefab, baseCap);
         }
 
-        private int DynamicCapacity(string prefab, int baseCap) => baseCap <= 0 ? 0 :
-            PositiveInt(baseCap / MarketFactor(prefab));
+        private double StockMultiplierLimit(string merchant, string prefab) =>
+            !MarketEnabled(merchant) ? 1d : MerchantBuyCatalog.Find(merchant, prefab)?.Premium == true
+                ? MarketTuning.MaximumPremiumStockMultiplier : 4d;
 
-        /// <summary>
-        /// Reads available stock without creating a stock record.
-        /// </summary>
+        private int MaximumStockCapacity(string merchant, string prefab, int baseCap) => baseCap <= 0 ? 0 :
+            PositiveInt(baseCap * MarketTuning.ShopStockFactor * StockMultiplierLimit(merchant, prefab));
+
+        private int DynamicCapacity(string merchant, string prefab, int baseCap) => baseCap <= 0 ? 0 :
+            PositiveInt(Math.Min(baseCap * MarketTuning.ShopStockFactor * AdaptiveShopScale(merchant, prefab), MaximumStockCapacity(merchant, prefab, baseCap)));
+
+        private int BoundedCapacity(string merchant, string prefab, int baseCap, MerchantStockEntry entry) =>
+            Math.Min(entry.Capacity > 0 ? entry.Capacity : Math.Max(0, baseCap), MaximumStockCapacity(merchant, prefab, baseCap));
+
+        internal bool NormalizeStockLimits(bool resetMarketCapacity = false)
+        {
+            bool changed = false;
+            foreach (var entry in _stocks.Records)
+            {
+                var listing = MerchantBuyCatalog.Find(entry.Merchant, entry.Prefab);
+                if (listing == null) continue;
+                int capacity = BoundedCapacity(entry.Merchant, entry.Prefab, listing.BaseStock, entry);
+                if (resetMarketCapacity) capacity = Math.Min(capacity, DynamicCapacity(entry.Merchant, entry.Prefab, listing.BaseStock));
+                int remaining = Math.Max(0, Math.Min(capacity, entry.Remaining));
+                if (capacity != entry.Capacity || remaining != entry.Remaining)
+                {
+                    entry.Capacity = capacity;
+                    entry.Remaining = remaining;
+                    changed = true;
+                }
+            }
+            return changed;
+        }
+
         internal int AvailableStock(string merchant, string prefab, int cap)
         {
             var entry = FindStock(merchant, prefab);
             if (entry == null)
-                return DynamicCapacity(prefab, cap);
-            int limit = entry.Capacity > 0 ? entry.Capacity : Math.Max(0, cap);
+                return DynamicCapacity(merchant, prefab, cap);
+            int limit = BoundedCapacity(merchant, prefab, cap, entry);
             return Math.Max(0, Math.Min(limit, entry.Remaining));
         }
 
-        /// <summary>
-        /// Creates missing stock records and clamps existing quantities to capacity.
-        /// </summary>
         public int Stock(string merchant, string prefab, int cap)
         {
             var stock = FindStock(merchant, prefab);
             if (stock == null)
             {
-                int capacity = DynamicCapacity(prefab, cap);
+                int capacity = DynamicCapacity(merchant, prefab, cap);
                 stock = new MerchantStockEntry { Merchant = merchant, Prefab = prefab, Capacity = capacity, Remaining = capacity };
                 _stocks.Add(stock);
             }
-            int limit = stock.Capacity > 0 ? stock.Capacity : Math.Max(0, cap);
+            int limit = BoundedCapacity(merchant, prefab, cap, stock);
             stock.Remaining = Math.Max(0, Math.Min(limit, stock.Remaining));
             return stock.Remaining;
         }
@@ -66,37 +90,30 @@ namespace ValeriusEconomy
             return entry;
         }
 
-        // Direct purchases only change one stock record and interval spending.
-        /// <summary>
-        /// Captures one stock record and interval spending for purchase rollback.
-        /// </summary>
         internal Action PurchaseCheckpoint(string merchant, string prefab)
         {
             MerchantStockEntry entry = FindStock(merchant, prefab);
             int remaining = entry?.Remaining ?? 0;
-            double spent = IntervalCoinsSpent;
+            Action restoreMarket = MarketSaleCheckpoint(prefab);
             return () =>
             {
                 if (entry == null)
-                    _stocks.RemoveAll(record => record != null && record.Merchant == merchant && record.Prefab == prefab);
+                    _stocks.Remove((merchant, prefab));
                 else
                     entry.Remaining = remaining;
-                IntervalCoinsSpent = spent;
+                restoreMarket();
             };
         }
 
         private MerchantStockEntry Restock(BuyListing listing)
         {
-            int capacity = DynamicCapacity(listing.Prefab, listing.BaseStock);
+            int capacity = DynamicCapacity(listing.Merchant, listing.Prefab, listing.BaseStock);
             var entry = EnsureStock(listing.Merchant, listing.Prefab);
             entry.Capacity = capacity;
             entry.Remaining = capacity;
             return entry;
         }
-        // Called once when an older world save first acquires premium stock. Never refills existing normal listings in the middle of a rotation.
-        /// <summary>
-        /// Initializes premium offers for older saves without refilling ordinary stock.
-        /// </summary>
+        // Initializes premium offers without refilling ordinary stock.
         public bool EnsurePremiumOffers()
         {
             if (PremiumOfferSerial != 0)
@@ -137,9 +154,6 @@ namespace ValeriusEconomy
             PremiumOfferSerial = PremiumOfferSerial == int.MaxValue ? 1 : PremiumOfferSerial + 1;
         }
 
-        /// <summary>
-        /// Refills ordinary listings and rotates the premium selection.
-        /// </summary>
         public void RefillBuyStock()
         {
             foreach (var item in MerchantBuyCatalog.All.Where(x => !x.Premium))

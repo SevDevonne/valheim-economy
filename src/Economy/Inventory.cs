@@ -6,12 +6,11 @@ namespace ValeriusEconomy
 {
     public partial class Plugin
     {
-        // Use the same inventory and ground delivery path for trade rewards, purchases, refunds and mail.
-        /// <summary>
-        /// Delivers a reward using the player's inventory or the existing drop fallback.
-        /// </summary>
         private static bool DeliverReward(Player player, RewardItemSpec reward) =>
-            reward != null && reward.Amount > 0 && DeliverItems(player, reward.Prefab, reward.Amount) == reward.Amount;
+            reward != null && DeliverReward(player, reward.Prefab, reward.Amount);
+
+        private static bool DeliverReward(Player player, string prefab, int amount) =>
+            amount > 0 && DeliverItems(player, prefab, amount) == amount;
 
         private static int DeliverItems(Player player, string prefabName, int amount)
         {
@@ -31,18 +30,16 @@ namespace ValeriusEconomy
             int maximumStackSize = Math.Max(1, template.m_shared.m_maxStackSize);
             while (remaining > 0)
             {
-                // Inventory change callbacks may alter capacity after each stack.
                 long capacity = GetInventoryCapacity(inventory, template, maximumStackSize);
                 int quantity = (int)Math.Min(capacity, Math.Min(remaining, maximumStackSize));
-                // Respect additional inventory restrictions imposed by other mods.
                 if (quantity == 0 || !inventory.CanAddItem(template, quantity))
                     break;
 
                 ItemDrop.ItemData stack = template.Clone();
                 stack.m_stack = quantity;
-                // A failed AddItem may already have added some items, so never retry or drop that stack.
+                // A failed AddItem may still add items. Do not retry.
                 if (!inventory.AddItem(stack))
-                    throw Errors.Operation(Failure.InventoryDeliveryInterrupted);
+                    throw new System.InvalidOperationException("Inventory changed during item delivery.");
                 remaining -= quantity;
             }
             while (remaining > 0)
@@ -52,7 +49,7 @@ namespace ValeriusEconomy
                 ItemDrop spawned = ItemDrop.DropItem(template, quantity, position, Quaternion.identity);
                 ZNetView view = spawned == null ? null : spawned.GetComponent<ZNetView>();
                 if (view == null || !view.IsValid() || !view.IsOwner())
-                    throw Errors.Operation(Failure.ItemDropFailed, prefabName);
+                    throw new System.InvalidOperationException(string.Format("World item drop failed: {0}", prefabName));
                 remaining -= quantity;
             }
             return amount - remaining;
@@ -64,7 +61,7 @@ namespace ValeriusEconomy
             if (maximumStackSize == 1)
                 return capacity;
 
-            // CanAddItem ignores item quality, but AddItem requires matching quality and world level.
+            // CanAddItem ignores quality; AddItem checks quality and world level.
             foreach (ItemDrop.ItemData existing in inventory.GetAllItems())
             {
                 if (existing.m_shared.m_name != template.m_shared.m_name ||
@@ -85,7 +82,7 @@ namespace ValeriusEconomy
             return CountLocal(player.GetInventory(), item.m_itemData.m_shared.m_name);
         }
 
-        // Read the actual character inventory list, never container-aware CountItems hooks.
+        // Exclude nearby containers from payment checks.
         private static int CountLocal(Inventory inventory, string sharedName)
         {
             if (inventory == null)
@@ -97,7 +94,7 @@ namespace ValeriusEconomy
             return amount;
         }
 
-        // Remove concrete player-owned stacks rather than using the container-aware RemoveItem(string, amount) overload potentially modified by inventory mods.
+        // Bypass modded removal methods that can take items from nearby containers.
         private static bool ConsumeLocal(Inventory inventory, string sharedName, int amount)
         {
             if (CountLocal(inventory, sharedName) < amount)
@@ -110,17 +107,14 @@ namespace ValeriusEconomy
                     break;
                 int take = Math.Min(amount, stack.m_stack);
                 if (!inventory.RemoveItem(stack, take))
-                    throw Errors.Operation(Failure.InventoryPaymentInterrupted, sharedName);
+                    throw new System.InvalidOperationException(string.Format("Inventory payment was interrupted: {0}.", sharedName));
                 amount -= take;
             }
             if (amount != 0)
-                throw Errors.Operation(Failure.InventoryPaymentInterrupted, sharedName);
+                throw new System.InvalidOperationException(string.Format("Inventory payment was interrupted: {0}.", sharedName));
             return true;
         }
 
-        /// <summary>
-        /// Validates and consumes the requested local payment items.
-        /// </summary>
         private bool ConsumeNetworkItems(string[] prefabs, int[] amounts)
         {
             Player player = Player.m_localPlayer;
@@ -143,25 +137,22 @@ namespace ValeriusEconomy
                 {
                     for (int j = 0; j < i; j++)
                         if (amounts[j] > 0)
-                            if (!DeliverReward(player, new RewardItemSpec { Prefab = prefabs[j], Amount = amounts[j] }))
-                                throw Errors.Operation(Failure.InventoryPaymentInterrupted, prefabs[j]);
+                            if (!DeliverReward(player, prefabs[j], amounts[j]))
+                                throw new System.InvalidOperationException(string.Format("Inventory payment was interrupted: {0}.", prefabs[j]));
                     return false;
                 }
             return true;
         }
-        /// <summary>
-        /// Attempts to return all previously consumed payment items.
-        /// </summary>
         private bool ReturnNetworkItems(string[] prefabs, int[] amounts)
         {
             bool delivered = true;
             for (int i = 0; i < prefabs.Length; i++)
                 if (amounts[i] > 0)
                 {
-                    if (!DeliverReward(Player.m_localPlayer, new RewardItemSpec { Prefab = prefabs[i], Amount = amounts[i] }))
+                    if (!DeliverReward(Player.m_localPlayer, prefabs[i], amounts[i]))
                     {
                         delivered = false;
-                        Log.LogError(Diagnostics.Message(Diagnostic.RefundDeliveryFailed, prefabs[i], amounts[i]));
+                        Log.LogError(string.Format("REFUND DELIVERY FAILURE: {0} x {1}", prefabs[i], amounts[i]));
                     }
                 }
             return delivered;

@@ -46,7 +46,7 @@ namespace ValeriusLocationGenerator
         public static bool Register(Definition definition, Action<GameObject> populate)
         {
             if (_log == null)
-                throw Errors.Operation(Failure.GeneratorNotInitialized);
+                throw new System.InvalidOperationException("Initialize the location generator before registration.");
             if (definition == null)
                 throw new ArgumentNullException(nameof(definition));
             if (populate == null)
@@ -59,8 +59,7 @@ namespace ValeriusLocationGenerator
             float radius = definition.PlacementRadius;
 
             definition.Config.ExteriorRadius = radius;
-            // The native clear area uses the exterior radius and a square boundary.
-            // Our vegetation patch uses only the circular platform.
+            // Native clearing is square; our vegetation patch clears only the circular platform.
             definition.Config.ClearArea = false;
             var custom = new CustomLocation(container, false, definition.Config);
             custom.Location.m_noBuild = false; // Persistent footprint protection is independent of the proxy.
@@ -73,7 +72,6 @@ namespace ValeriusLocationGenerator
 
         private static GameObject AddTerrainModifier(GameObject container, float platformRadius)
         {
-            // Location proxies recreate this static modifier on each peer.
             GameObject ground = new GameObject("LocationTerrain");
             ground.SetActive(false);
             ground.transform.SetParent(container.transform, false);
@@ -87,8 +85,7 @@ namespace ValeriusLocationGenerator
             modifier.m_levelRadius = platformRadius;
             modifier.m_levelOffset = 0f;
             modifier.m_square = false;
-            // Advertise the maximum possible radius before Awake so native heightmap
-            // rebuild scheduling includes every intersecting zone. ApplyModifier uses the actual profile.
+            // Set maximum radius before Awake so all affected heightmaps update.
             modifier.m_smooth = true;
             modifier.m_smoothRadius = platformRadius + terrain.MaximumBlendWidth;
             modifier.m_smoothPower = 3f;

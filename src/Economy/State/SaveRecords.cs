@@ -4,97 +4,54 @@ using System.Linq;
 
 namespace ValeriusEconomy
 {
+    internal static class StateRecords
+    {
+        internal static List<T> CopyList<T>(IEnumerable<T> records, Func<T, T> copy) where T : class =>
+            records?.Where(record => record != null).Select(copy).ToList() ?? new List<T>();
+    }
+
     [Serializable]
     public class MerchantState
     {
         internal MerchantState Copy()
         {
             var copy = (MerchantState)MemberwiseClone();
-            copy.Contributions = Contributions?.Select(entry => entry?.Copy()).ToList();
+            copy.Contributions = StateRecords.CopyList(Contributions, entry => entry.Copy());
             return copy;
         }
 
-        public string Id
-        {
-            get; set;
-        }
+        public string Id { get; set; }
         public int Level { get; set; } = 1;
-        public long ConstructionEndsUtcTicks
-        {
-            get; set;
-        }
-        public long ConstructionStartedUtcTicks
-        {
-            get; set;
-        }
-        public int ConstructionTargetLevel
-        {
-            get; set;
-        }
-        public bool GuaranteeNextGrandCommission
-        {
-            get; set;
-        }
+        public long ConstructionEndsUtcTicks { get; set; }
+        public long ConstructionStartedUtcTicks { get; set; }
+        public int ConstructionTargetLevel { get; set; }
+        public bool GuaranteeNextGrandCommission { get; set; }
         public List<Contribution> Contributions { get; set; } = new List<Contribution>();
     }
     [Serializable]
     public class Contribution
     {
         internal Contribution Copy() => (Contribution)MemberwiseClone();
-        public string Prefab
-        {
-            get; set;
-        }
-        public int Amount
-        {
-            get; set;
-        }
+        public string Prefab { get; set; }
+        public int Amount { get; set; }
     }
     [Serializable]
     public class OwnedMerchantContribution
     {
         internal OwnedMerchantContribution Copy() => (OwnedMerchantContribution)MemberwiseClone();
-        public string Merchant
-        {
-            get; set;
-        }
-        public string Prefab
-        {
-            get; set;
-        }
-        public long Player
-        {
-            get; set;
-        }
-        public int Tier
-        {
-            get; set;
-        }
-        public int Amount
-        {
-            get; set;
-        }
+        public string Merchant { get; set; }
+        public string Prefab { get; set; }
+        public long Player { get; set; }
+        public int Tier { get; set; }
+        public int Amount { get; set; }
     }
     [Serializable]
     public class CompletedTrade
     {
         internal CompletedTrade Copy() => (CompletedTrade)MemberwiseClone();
-        public string Merchant
-        {
-            get; set;
-        }
-        public long Player
-        {
-            get; set;
-        }
-        public long Rotation
-        {
-            get; set;
-        } // Legacy save compatibility.
-        public long CompletedUtcTicks
-        {
-            get; set;
-        }
+        public string Merchant { get; set; }
+        public long Player { get; set; }
+        public long CompletedUtcTicks { get; set; }
     }
     [Serializable]
     public class AssignedContract
@@ -102,71 +59,30 @@ namespace ValeriusEconomy
         internal AssignedContract Copy()
         {
             var copy = (AssignedContract)MemberwiseClone();
-            copy.Deposits = Deposits?.Select(entry => entry?.Copy()).ToList();
+            copy.Deposits = StateRecords.CopyList(Deposits, entry => entry.Copy());
             return copy;
         }
-        public string Merchant
-        {
-            get; set;
-        }
-        public long Player
-        {
-            get; set;
-        }
-        public string ContractId
-        {
-            get; set;
-        }
-        public string RequirementsSnapshot
-        {
-            get; set;
-        }
-        public int RewardSnapshot
-        {
-            get; set;
-        }
-        public bool Grand
-        {
-            get; set;
-        }
-        public int Tier
-        {
-            get; set;
-        }
-        public long AssignedUtcTicks
-        {
-            get; set;
-        }
-        public long ExpiresUtcTicks
-        {
-            get; set;
-        }
-        public string PreferredPrefab
-        {
-            get; set;
-        }
-        // Frozen reward payload: changes to configuration cannot silently change an open offer.
-        public string ItemRewardsSnapshot
-        {
-            get; set;
-        }
-        public string CommodityValuesSnapshot
-        {
-            get; set;
-        }
-        public bool MarketViewed
-        {
-            get; set;
-        }
+        public string Merchant { get; set; }
+        public long Player { get; set; }
+        public string ContractId { get; set; }
+        public string RequirementsSnapshot { get; set; }
+        public int RewardSnapshot { get; set; }
+        public bool Grand { get; set; }
+        public int Tier { get; set; }
+        public long AssignedUtcTicks { get; set; }
+        public long ExpiresUtcTicks { get; set; }
+        public string PreferredPrefab { get; set; }
+        // Freeze rewards so config changes cannot alter an open offer.
+        public string ItemRewardsSnapshot { get; set; }
+        public string CommodityValuesSnapshot { get; set; }
+        public bool MarketViewed { get; set; }
         // Deposits are private to this player's assigned contract, not communal.
         public List<ContractDeposit> Deposits { get; set; } = new List<ContractDeposit>();
         public int Deposited(string prefab)
         {
-            if (Deposits == null)
-                return 0;
             int total = 0;
             foreach (var entry in Deposits)
-                if (entry != null && entry.Prefab == prefab)
+                if (entry.Prefab == prefab)
                     total = checked(total + entry.Amount);
             return total;
         }
@@ -174,9 +90,7 @@ namespace ValeriusEconomy
         {
             if (amount <= 0)
                 return;
-            if (Deposits == null)
-                Deposits = new List<ContractDeposit>();
-            var existing = Deposits.FirstOrDefault(x => x != null && x.Prefab == prefab);
+            var existing = Deposits.FirstOrDefault(x => x.Prefab == prefab);
             if (existing == null)
             {
                 existing = new ContractDeposit { Prefab = prefab };
@@ -188,15 +102,13 @@ namespace ValeriusEconomy
             else if (test)
                 existing.TestAmount += amount;
         }
-        // Legacy deposits may settle contracts but are not refundable as physical inventory.
+        // Old deposits may settle contracts but are not refundable as physical inventory.
         public int WithdrawableDeposit(string prefab, bool test)
         {
-            if (Deposits == null)
-                return 0;
             int total = 0;
             foreach (var entry in Deposits)
             {
-                if (entry == null || entry.Prefab != prefab)
+                if (entry.Prefab != prefab)
                     continue;
                 int refundable = Math.Max(0, entry.RefundableAmount) + (test ? Math.Max(0, entry.TestAmount) : 0);
                 total = checked(total + Math.Min(Math.Max(0, entry.Amount), refundable));
@@ -206,9 +118,9 @@ namespace ValeriusEconomy
         public int WithdrawDeposit(string prefab, int amount, bool test)
         {
             if (amount <= 0 || amount > WithdrawableDeposit(prefab, test))
-                throw Errors.Operation(Failure.InvalidBountyWithdrawal);
+                throw new System.InvalidOperationException("Invalid bounty withdrawal.");
             int left = amount, refund = 0;
-            foreach (var entry in Deposits.Where(x => x != null && x.Prefab == prefab))
+            foreach (var entry in Deposits.Where(x => x.Prefab == prefab))
             {
                 if (left == 0)
                     break;
@@ -222,44 +134,26 @@ namespace ValeriusEconomy
                 left -= paid;
                 refund += paid;
             }
-            Deposits.RemoveAll(x => x == null || x.Amount <= 0);
+            Deposits.RemoveAll(x => x.Amount <= 0);
             return refund;
         }
-        public bool HasDeposits => Deposits != null && Deposits.Any(x => x != null && x.Amount > 0);
+        public bool HasDeposits => Deposits.Any(x => x.Amount > 0);
     }
     [Serializable]
     public class ContractDeposit
     {
         internal ContractDeposit Copy() => (ContractDeposit)MemberwiseClone();
-        public string Prefab
-        {
-            get; set;
-        }
-        public int Amount
-        {
-            get; set;
-        }
-        public int RefundableAmount
-        {
-            get; set;
-        }
-        public int TestAmount
-        {
-            get; set;
-        }
+        public string Prefab { get; set; }
+        public int Amount { get; set; }
+        public int RefundableAmount { get; set; }
+        public int TestAmount { get; set; }
     }
     [Serializable]
     public class TradedCommodityCounter
     {
         internal TradedCommodityCounter Copy() => (TradedCommodityCounter)MemberwiseClone();
-        public string Prefab
-        {
-            get; set;
-        }
-        public long Amount
-        {
-            get; set;
-        }
+        public string Prefab { get; set; }
+        public long Amount { get; set; }
     }
     [Serializable]
     public class MerchantLeaderboardEntry
@@ -267,45 +161,22 @@ namespace ValeriusEconomy
         internal MerchantLeaderboardEntry Copy()
         {
             var copy = (MerchantLeaderboardEntry)MemberwiseClone();
-            copy.TradedCommodities = TradedCommodities?.Select(entry => entry?.Copy()).ToList();
+            copy.TradedCommodities = StateRecords.CopyList(TradedCommodities, entry => entry.Copy());
             return copy;
         }
-        public string Merchant
-        {
-            get; set;
-        }
-        public long Player
-        {
-            get; set;
-        }
-        public string PlayerName
-        {
-            get; set;
-        }
-        public long CoinsEarned
-        {
-            get; set;
-        }
-        public int Trades
-        {
-            get; set;
-        }
-        public int UpgradesStarted
-        {
-            get; set;
-        }
-        public long TradedItems
-        {
-            get; set;
-        }
+        public string Merchant { get; set; }
+        public long Player { get; set; }
+        public string PlayerName { get; set; }
+        public long CoinsEarned { get; set; }
+        public int Trades { get; set; }
+        public int UpgradesStarted { get; set; }
+        public long TradedItems { get; set; }
         public List<TradedCommodityCounter> TradedCommodities { get; set; } = new List<TradedCommodityCounter>();
         public long TradedCommodityAmount(string prefab)
         {
-            if (TradedCommodities == null)
-                return 0L;
             long total = 0L;
             foreach (var entry in TradedCommodities)
-                if (entry != null && entry.Prefab == prefab)
+                if (entry.Prefab == prefab)
                     total = checked(total + entry.Amount);
             return total;
         }
@@ -313,9 +184,7 @@ namespace ValeriusEconomy
         {
             if (amount <= 0 || string.IsNullOrEmpty(prefab))
                 return;
-            if (TradedCommodities == null)
-                TradedCommodities = new List<TradedCommodityCounter>();
-            var item = TradedCommodities.FirstOrDefault(x => x != null && x.Prefab == prefab);
+            var item = TradedCommodities.FirstOrDefault(x => x.Prefab == prefab);
             if (item == null)
             {
                 item = new TradedCommodityCounter { Prefab = prefab };
@@ -326,10 +195,10 @@ namespace ValeriusEconomy
         }
         public void RemoveTradedCommodity(string prefab, int amount)
         {
-            if (amount <= 0 || TradedCommodities == null)
+            if (amount <= 0)
                 return;
             long removed = 0;
-            foreach (var item in TradedCommodities.Where(x => x != null && x.Prefab == prefab))
+            foreach (var item in TradedCommodities.Where(x => x.Prefab == prefab))
             {
                 long n = Math.Min(Math.Max(0L, item.Amount), amount - removed);
                 item.Amount -= n;
@@ -338,33 +207,18 @@ namespace ValeriusEconomy
                     break;
             }
             TradedItems = Math.Max(0L, TradedItems - removed);
-            TradedCommodities.RemoveAll(x => x == null || x.Amount <= 0);
+            TradedCommodities.RemoveAll(x => x.Amount <= 0);
         }
     }
     [Serializable]
     public class MerchantStockEntry
     {
         internal MerchantStockEntry Copy() => (MerchantStockEntry)MemberwiseClone();
-        public string Merchant
-        {
-            get; set;
-        }
-        public string Prefab
-        {
-            get; set;
-        }
-        public int Remaining
-        {
-            get; set;
-        }
-        public int Capacity
-        {
-            get; set;
-        }
-        // Persist selection independently of remaining stock (sold-out offers remain visible).
-        public bool PremiumOffered
-        {
-            get; set;
-        }
+        public string Merchant { get; set; }
+        public string Prefab { get; set; }
+        public int Remaining { get; set; }
+        public int Capacity { get; set; }
+        // Keep sold-out offers visible by saving selection separately from stock.
+        public bool PremiumOffered { get; set; }
     }
 }

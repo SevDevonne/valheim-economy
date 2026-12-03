@@ -90,8 +90,8 @@ namespace ValeriusEconomy
             _contract = _confirmedContract = null;
             _confirmedAmounts = null;
             _confirmedUpgradeTarget = 0;
-            _selectedUpgradeAmounts = new int[0];
-            _pickerItems = new MerchantUpgradeResource[0];
+            _selectedUpgradeAmounts = System.Array.Empty<int>();
+            _pickerItems = System.Array.Empty<MerchantUpgradeResource>();
             _tradeMessage = null;
             _shopAmounts.Clear();
             _nativeAvailabilityFingerprint = 0;
@@ -126,7 +126,7 @@ namespace ValeriusEconomy
                     args.Context.AddString("Economy connection is not ready.");
                     return;
                 }
-                // The server validates the requesting peer against its admin list. No open merchant menu or merchant identifier is required.
+                // Only server admins can use this, even without an open merchant menu.
                 _resetRequestToken = _requestSequence + 1;
                 SendMerchantRequest(Request.ResetUpgrades, "", "", 0, null);
                 args.Context.AddString("Merchant reset requested.");
@@ -141,7 +141,7 @@ namespace ValeriusEconomy
             }
             if (!TryPersist(State.ResetMerchantUpgrades))
             {
-                args.Context.AddString(Rejections.Message(Rejection.ResetSaveFailed));
+                args.Context.AddString("Reset could not be saved. No changes committed. Check server log.");
                 return;
             }
             RefreshAfterMerchantReset();

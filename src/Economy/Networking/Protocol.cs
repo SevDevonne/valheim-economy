@@ -1,9 +1,9 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-
 namespace ValeriusEconomy
 {
+    using global::System.Collections.Generic;
+    using global::System.Linq;
+    using global::System;
+
     internal enum Request
     {
         Unknown,
@@ -25,9 +25,7 @@ namespace ValeriusEconomy
         Buy,
         DepositCommission,
         Trade,
-        Contribute,
         AdjustUpgrade,
-        Withdraw,
         Upgrade
     }
 
@@ -61,12 +59,6 @@ namespace ValeriusEconomy
 
     internal static class Protocol
     {
-        // Older sync requests put the admin preference in the merchant field.
-        private const string AdminEnabled = "ADMIN_TEST_ON";
-        private const string AdminDisabled = "ADMIN_TEST_OFF";
-        internal static string AdminPreference(bool enabled) => enabled ? AdminEnabled : AdminDisabled;
-        internal static bool ReadAdminPreference(string value) => value == AdminEnabled;
-
         private static readonly Dictionary<Request, string> RequestNames = new Dictionary<Request, string>
         {
             { Request.Sync, "SYNC" },
@@ -87,9 +79,7 @@ namespace ValeriusEconomy
             { Request.Buy, "BUY" },
             { Request.DepositCommission, "DEPOSIT_COMMISSION" },
             { Request.Trade, "TRADE" },
-            { Request.Contribute, "CONTRIBUTE" },
             { Request.AdjustUpgrade, "ADJUST_UPGRADE" },
-            { Request.Withdraw, "WITHDRAW" },
             { Request.Upgrade, "UPGRADE" },
         };
 
@@ -135,5 +125,65 @@ namespace ValeriusEconomy
         internal static string Name(Reply value) => ReplyNames.TryGetValue(value, out string name)
             ? name : throw new ArgumentOutOfRangeException(nameof(value));
 
+    }
+}
+
+namespace ValeriusEconomy
+{
+    internal static class Packet
+    {
+        internal static void WriteAmounts(ZPackage pkg, string[] names, int[] amounts)
+        {
+            pkg.Write(names == null ? 0 : names.Length);
+            if (names == null)
+                return;
+            for (int i = 0; i < names.Length; i++)
+            {
+                pkg.Write(names[i]);
+                pkg.Write(amounts[i]);
+            }
+        }
+        internal static void ReadAmounts(ZPackage pkg, out string[] names, out int[] amounts, int maxItems = TransferLimits.MaximumItemTypes, int maxAmount = TransferLimits.MaximumItemAmount)
+        {
+            int length = pkg.ReadInt();
+            if (length < 0 || length > maxItems)
+                throw new System.IO.InvalidDataException("Invalid item count");
+            names = new string[length];
+            amounts = new int[length];
+            for (int i = 0; i < length; i++)
+            {
+                names[i] = pkg.ReadString();
+                amounts[i] = pkg.ReadInt();
+                if (names[i].Length > 100 || amounts[i] < 0 || amounts[i] > maxAmount)
+                    throw new System.IO.InvalidDataException("Invalid item amount");
+            }
+        }
+        internal static ZPackage Create(Request request, long token) => Create(Protocol.Name(request), token);
+        internal static ZPackage Create(Reply reply, long token) => Create(Protocol.Name(reply), token);
+
+        private static ZPackage Create(string name, long token)
+        {
+            var packet = new ZPackage();
+            packet.Write(name);
+            packet.Write(token);
+            return packet;
+        }
+    }
+
+    internal static class TransferLimits
+    {
+        internal const int MaximumRequestBytes = 1024 * 1024;
+        internal const int MaximumItemAmount = 1000000;
+        internal const int MaximumItemTypes = 24;
+        internal const int MaximumCartQuantity = 10000;
+    }
+
+    internal static class ShopLimits
+    {
+        internal const int MaximumUnitPrice = 1000000;
+        internal const int MaximumBaseStock = 10000;
+
+        internal static bool Valid(int price, int stock) =>
+            price > 0 && price <= MaximumUnitPrice && stock >= 0 && stock <= MaximumBaseStock;
     }
 }

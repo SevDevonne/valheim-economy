@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <EconomyTuning>
-  <!-- Recovery time is in hours. Inflation and elasticity adjust the market, not the base commodity definitions. -->
-  <Market minimumElasticity="0.005" referenceValue="3000" initialLowValue="1.25" initialStep="0.08" streakStep="0.04" recoveryHours="48" inflationStep="0.05" inflationActivity="10000" />
+  <Market initialLowValue="1.25" initialStep="0.08" streakStep="0.04" recoveryHours="48" minimumMultiplier="0.25" maximumMultiplier="4" minimumUnitValue="1" maximumPremiumStockMultiplier="2" sensitivityLow="0" sensitivityMid="1.25" sensitivityHigh="2.5" contractPressure="0.25" capacityExpansion="0.04" bountyCapacityResponse="2.5" shopPriceFactor="1" bountyPayoutFactor="1" bountySizeFactor="1" shopStockFactor="1.15" enabled="true" />
+  <ItemSensitivityOverrides />
 </EconomyTuning>

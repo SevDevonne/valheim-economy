@@ -1,10 +1,11 @@
 using System;
-using System.IO;
-using System.Xml.Serialization;
-using UnityEngine;
 
 namespace ValeriusEconomy
 {
+    using global::System.IO;
+    using global::System.Xml.Serialization;
+    using global::UnityEngine;
+
     public partial class Plugin
     {
         private const float PaymentRecoverySeconds = 5f;
@@ -32,14 +33,11 @@ namespace ValeriusEconomy
             catch (Exception ex)
             {
                 blocked = true;
-                Log.LogError(Diagnostics.Message(Diagnostic.PaymentJournalSaveFailed, ex));
+                Log.LogError(string.Format("Payment journal could not be saved: {0}", ex));
                 return false;
             }
         }
 
-        /// <summary>
-        /// Processes pending payment recovery for the current session.
-        /// </summary>
         private void UpdatePaymentRecovery()
         {
             if (!RemoteClient)
@@ -58,25 +56,23 @@ namespace ValeriusEconomy
                         _paymentJournal = XmlFiles.Read<PaymentJournal>(PaymentPath, PaymentXml);
                     _paymentBlocked = _paymentJournal != null && _paymentJournal.Status != PaymentStage.Paid && _paymentJournal.Status != PaymentStage.Applied;
                     if (_paymentBlocked)
-                        Log.LogWarning(Diagnostics.Message(Diagnostic.PaymentReconciliationRequired, PaymentPath));
+                        Log.LogWarning(string.Format("Interrupted inventory mutation requires reconciliation: {0}", PaymentPath));
                 }
-                catch (Exception ex) { _paymentBlocked = true; Log.LogError(Diagnostics.Message(Diagnostic.PaymentJournalUnreadable, ex)); }
+                catch (Exception ex) { _paymentBlocked = true; Log.LogError(string.Format("Payment journal unreadable: {0}", ex)); }
             }
             if (_paymentBlocked || _paymentJournal == null || Time.unscaledTime < _nextPaymentRecovery)
                 return;
             if (_paymentJournal.Status != PaymentStage.Paid && _paymentJournal.Status != PaymentStage.Applied)
             {
                 _paymentBlocked = true;
-                Log.LogError(Diagnostics.Message(Diagnostic.InventoryMutationInterrupted, PaymentPath));
+                Log.LogError(string.Format("Inventory mutation did not complete. Retained journal {0}", PaymentPath));
                 return;
             }
             _nextPaymentRecovery = Time.unscaledTime + PaymentRecoverySeconds;
             SendCommit(_paymentJournal.Status == PaymentStage.Applied ? Request.TxAck : Request.TxRecover, _paymentJournal.Token);
         }
 
-        /// <summary>
-        /// Persists payment intent before changing the local inventory.
-        /// </summary>
+        // Saves the planned payment before changing the local inventory.
         private bool PreparePayment(long token, string[] items, int[] amounts)
         {
             if (!_paymentLoaded)
@@ -111,7 +107,7 @@ namespace ValeriusEconomy
             if (payment == PaymentResult.Interrupted)
             {
                 _paymentBlocked = true;
-                Log.LogError(Diagnostics.Message(Diagnostic.InventoryMutationInterrupted, PaymentPath));
+                Log.LogError(string.Format("Inventory mutation did not complete. Retained journal {0}", PaymentPath));
                 SendCommit(Request.Abort, token);
                 BuyFeedback(PaymentInterrupted);
                 return false;
@@ -131,9 +127,7 @@ namespace ValeriusEconomy
             return true;
         }
 
-        /// <summary>
-        /// Records that a received transaction outcome is about to affect inventory.
-        /// </summary>
+        // Records that a received transaction result is about to affect inventory.
         private bool BeginPaymentOutcome(long token)
         {
             if (_paymentJournal == null || _paymentJournal.Token != token || _paymentBlocked)
@@ -149,9 +143,6 @@ namespace ValeriusEconomy
             return SavePayment(PaymentPath, _paymentJournal, ref _paymentBlocked);
         }
 
-        /// <summary>
-        /// Records completion of the local inventory outcome.
-        /// </summary>
         private void CompletePaymentOutcome(long token, bool succeeded)
         {
             if (_paymentJournal == null || _paymentJournal.Token != token)
@@ -159,7 +150,7 @@ namespace ValeriusEconomy
             if (!succeeded)
             {
                 _paymentBlocked = true;
-                Log.LogError(Diagnostics.Message(Diagnostic.TransactionRecoveryFailed, PaymentPath));
+                Log.LogError(string.Format("Transaction payout/refund failed; retained journal {0}", PaymentPath));
                 return;
             }
             _paymentJournal.Status = PaymentStage.Applied;
@@ -189,7 +180,7 @@ namespace ValeriusEconomy
             catch (Exception ex)
             {
                 blocked = true;
-                Log.LogError(Diagnostics.Message(Diagnostic.PaymentJournalCleanupFailed, ex));
+                Log.LogError(string.Format("Payment journal cleanup failed: {0}", ex));
                 return false;
             }
         }
@@ -206,6 +197,78 @@ namespace ValeriusEconomy
             if (resume && _cartActive)
                 AdvanceCartCheckout();
             _nativeDirty = true;
+        }
+    }
+}
+
+namespace ValeriusEconomy
+{
+    internal enum PaymentStage
+    {
+        Unknown, TakingPayment, Paid, ApplyingOutcome, Applied
+    }
+
+    public sealed class PaymentJournal
+    {
+        private const string TakingPaymentName = "TakingPayment";
+        private const string PaidName = "Paid";
+        private const string ApplyingOutcomeName = "ApplyingOutcome";
+        private const string AppliedName = "Applied";
+
+        public long Token
+        {
+            get; set;
+        }
+        public string Stage
+        {
+            get; set;
+        }
+        internal PaymentStage Status
+        {
+            get
+            {
+                switch (Stage)
+                {
+                    case TakingPaymentName:
+                        return PaymentStage.TakingPayment;
+                    case PaidName:
+                        return PaymentStage.Paid;
+                    case ApplyingOutcomeName:
+                        return PaymentStage.ApplyingOutcome;
+                    case AppliedName:
+                        return PaymentStage.Applied;
+                    default:
+                        return PaymentStage.Unknown;
+                }
+            }
+            set
+            {
+                switch (value)
+                {
+                    case PaymentStage.TakingPayment:
+                        Stage = TakingPaymentName;
+                        break;
+                    case PaymentStage.Paid:
+                        Stage = PaidName;
+                        break;
+                    case PaymentStage.ApplyingOutcome:
+                        Stage = ApplyingOutcomeName;
+                        break;
+                    case PaymentStage.Applied:
+                        Stage = AppliedName;
+                        break;
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(value));
+                }
+            }
+        }
+        public string[] Prefabs
+        {
+            get; set;
+        }
+        public int[] Amounts
+        {
+            get; set;
         }
     }
 }

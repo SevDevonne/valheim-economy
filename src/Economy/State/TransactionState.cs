@@ -75,54 +75,55 @@ namespace ValeriusEconomy
         internal StockReservation Copy()
         {
             var copy = (StockReservation)MemberwiseClone();
-            copy.Items = Items?.Select(item => item?.Copy()).ToList();
+            copy.Items = Items?.Where(item => item != null).Select(item => item.Copy()).ToList() ?? new List<MailItem>();
             return copy;
         }
     }
 
     public partial class EconomyState
     {
-        private List<TransactionReceipt> _receipts = new List<TransactionReceipt>();
-        private List<StockReservation> _reservations = new List<StockReservation>();
+        private RecordIndex<(long Player, long Token), TransactionReceipt> _receipts =
+            new RecordIndex<(long Player, long Token), TransactionReceipt>(entry => (entry.Player, entry.Token));
+        private RecordIndex<(long Player, long Token), StockReservation> _reservations =
+            new RecordIndex<(long Player, long Token), StockReservation>(entry => (entry.Player, entry.Token));
 
         public TransactionReceipt[] TransactionReceipts
         {
-            get => _receipts.Select(record => record?.Copy()).ToArray();
-            set => _receipts = value?.Select(record => record?.Copy()).ToList() ?? new List<TransactionReceipt>();
+            get => _receipts.Export(entry => entry.Copy());
+            set => _receipts = RecordIndex<(long Player, long Token), TransactionReceipt>.Import(value,
+                entry => (entry.Player, entry.Token), entry => entry.Copy());
         }
 
         public StockReservation[] StockReservations
         {
-            get => _reservations.Select(record => record?.Copy()).ToArray();
-            set => _reservations = value?.Select(record => record?.Copy()).ToList() ?? new List<StockReservation>();
+            get => _reservations.Export(entry => entry.Copy());
+            set => _reservations = RecordIndex<(long Player, long Token), StockReservation>.Import(value,
+                entry => (entry.Player, entry.Token), entry => entry.Copy());
         }
 
         internal TransactionReceipt Receipt(long player, long token) =>
-            _receipts.Find(record => record != null && record.Player == player && record.Token == token)?.Copy();
+            _receipts.Find((player, token));
 
         internal void AddReceipt(TransactionReceipt receipt) => _receipts.Add(receipt.Copy());
 
         internal void RemoveReceipt(long player, long token) =>
-            _receipts.RemoveAll(record => record != null && record.Player == player && record.Token == token);
+            _receipts.Remove((player, token));
 
         internal StockReservation Reservation(long player, long token) =>
-            _reservations.Find(record => record != null && record.Player == player && record.Token == token)?.Copy();
+            _reservations.Find((player, token));
 
         internal void AddReservation(StockReservation reservation) => _reservations.Add(reservation.Copy());
 
         internal void RemoveReservation(long player, long token) =>
-            _reservations.RemoveAll(record => record != null && record.Player == player && record.Token == token);
+            _reservations.Remove((player, token));
 
         internal void ClearReservations() => _reservations.Clear();
 
-        // Receipt operations replace whole records, so a shallow list copy preserves the original order and contents.
-        /// <summary>
-        /// Captures receipt, reservation and spending state for rollback.
-        /// </summary>
+        // A shallow copy is safe because receipt records are replaced, not edited.
         internal Action ReceiptCheckpoint()
         {
-            var receipts = new List<TransactionReceipt>(_receipts);
-            var reservations = new List<StockReservation>(_reservations);
+            var receipts = _receipts.Copy(entry => entry);
+            var reservations = _reservations.Copy(entry => entry);
             return () =>
             {
                 _receipts = receipts;

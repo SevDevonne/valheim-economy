@@ -1,110 +1,117 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ValeriusEconomy
 {
-    // Keeps save order while providing direct lookup. Duplicate legacy records remain readable.
-    internal sealed class RecordIndex<TKey, TRecord> where TRecord : class
+    // Contributions share a key across players.
+    internal sealed class GroupedRecordIndex<TKey, TRecord> where TRecord : class
     {
-        private readonly List<TRecord> _records = new List<TRecord>();
         private readonly Dictionary<TKey, List<TRecord>> _entries;
         private readonly Func<TRecord, TKey> _key;
+        internal IEnumerable<TRecord> Records => _entries.Values.SelectMany(records => records);
 
-        internal RecordIndex(Func<TRecord, TKey> key, IEqualityComparer<TKey> comparer = null)
+        internal GroupedRecordIndex(Func<TRecord, TKey> key)
         {
             _key = key;
-            _entries = new Dictionary<TKey, List<TRecord>>(comparer);
+            _entries = new Dictionary<TKey, List<TRecord>>();
         }
 
-        internal IEnumerable<TRecord> Records
-        {
-            get
-            {
-                foreach (TRecord record in _records)
-                    yield return record;
-            }
-        }
-
-        internal IReadOnlyList<TRecord> Matches(TKey key) =>
-            !ReferenceEquals(key, null) && _entries.TryGetValue(key, out List<TRecord> records)
-                ? (IReadOnlyList<TRecord>)records : Array.Empty<TRecord>();
-
-        internal TRecord Find(TKey key)
-        {
-            var records = Matches(key);
-            return records.Count == 0 ? null : records[0];
-        }
+        internal IReadOnlyList<TRecord> Matches(TKey key) => _entries.TryGetValue(key, out var records)
+            ? (IReadOnlyList<TRecord>)records : Array.Empty<TRecord>();
 
         internal void Add(TRecord record)
         {
-            _records.Add(record);
-            Index(record);
-        }
-
-        private void Index(TRecord record)
-        {
-            if (record == null)
-                return;
             TKey key = _key(record);
-            if (ReferenceEquals(key, null))
-                return;
-            if (!_entries.TryGetValue(key, out List<TRecord> records))
-            {
-                records = new List<TRecord>();
-                _entries.Add(key, records);
-            }
+            if (!_entries.TryGetValue(key, out var records))
+                _entries.Add(key, records = new List<TRecord>());
             records.Add(record);
         }
 
-        internal int RemoveAll(Predicate<TRecord> match)
+        internal void Remove(TRecord record)
         {
-            if (match == null)
-                throw new ArgumentNullException(nameof(match));
-            return _records.RemoveAll(record =>
-            {
-                if (!match(record))
-                    return false;
-                RemoveIndex(record);
-                return true;
-            });
-        }
-
-        private void RemoveIndex(TRecord record)
-        {
-            if (record == null)
-                return;
             TKey key = _key(record);
-            if (ReferenceEquals(key, null) || !_entries.TryGetValue(key, out var records))
-                return;
+            var records = _entries[key];
             records.Remove(record);
             if (records.Count == 0)
                 _entries.Remove(key);
         }
 
-        internal void Clear()
+        internal void RemoveAll(Predicate<TRecord> match)
         {
-            _records.Clear();
-            _entries.Clear();
+            foreach (var records in _entries.Values)
+                records.RemoveAll(match);
+            foreach (var key in _entries.Where(pair => pair.Value.Count == 0).Select(pair => pair.Key).ToArray())
+                _entries.Remove(key);
         }
 
-        internal RecordIndex<TKey, TRecord> Copy(Func<TRecord, TRecord> copy) =>
-            Import(_records, _key, copy, _entries.Comparer);
-
-        internal TRecord[] Export(Func<TRecord, TRecord> copy)
+        internal void Clear() => _entries.Clear();
+        internal GroupedRecordIndex<TKey, TRecord> Copy(Func<TRecord, TRecord> copy)
         {
-            var result = new TRecord[_records.Count];
-            for (int i = 0; i < result.Length; i++)
-                result[i] = _records[i] == null ? null : copy(_records[i]);
-            return result;
+            var index = new GroupedRecordIndex<TKey, TRecord>(_key);
+            foreach (var pair in _entries)
+                index._entries.Add(pair.Key, pair.Value.Select(copy).ToList());
+            return index;
         }
+        internal TRecord[] Export(Func<TRecord, TRecord> copy) => Records.Select(copy).ToArray();
+
+        internal static GroupedRecordIndex<TKey, TRecord> Import(IEnumerable<TRecord> records,
+            Func<TRecord, TKey> key, Func<TRecord, TRecord> copy)
+        {
+            var index = new GroupedRecordIndex<TKey, TRecord>(key);
+            if (records != null)
+                foreach (var record in records)
+                    if (record != null)
+                        index.Add(copy(record));
+            return index;
+        }
+    }
+
+    // Stock, completed trades, assignments and market entries have unique keys.
+    internal sealed class RecordIndex<TKey, TRecord> where TRecord : class
+    {
+        private readonly Dictionary<TKey, TRecord> _entries;
+        private readonly Func<TRecord, TKey> _key;
+        internal IEnumerable<TRecord> Records => _entries.Values;
+
+        internal RecordIndex(Func<TRecord, TKey> key, IEqualityComparer<TKey> comparer = null)
+        {
+            _key = key;
+            _entries = new Dictionary<TKey, TRecord>(comparer);
+        }
+
+        internal TRecord Find(TKey key) => _entries.TryGetValue(key, out var record) ? record : null;
+        internal void Add(TRecord record) => _entries.Add(_key(record), record);
+        internal void Set(TRecord record) => _entries[_key(record)] = record;
+        internal void Remove(TKey key) => _entries.Remove(key);
+        internal void Clear() => _entries.Clear();
+
+        internal int RemoveAll(Predicate<TRecord> match)
+        {
+            var keys = _entries.Where(pair => match(pair.Value)).Select(pair => pair.Key).ToArray();
+            foreach (var key in keys)
+                _entries.Remove(key);
+            return keys.Length;
+        }
+
+        internal RecordIndex<TKey, TRecord> Copy(Func<TRecord, TRecord> copy)
+        {
+            var index = new RecordIndex<TKey, TRecord>(_key, _entries.Comparer);
+            foreach (var pair in _entries)
+                index._entries.Add(pair.Key, copy(pair.Value));
+            return index;
+        }
+
+        internal TRecord[] Export(Func<TRecord, TRecord> copy) => Records.Select(copy).ToArray();
 
         internal static RecordIndex<TKey, TRecord> Import(IEnumerable<TRecord> records,
             Func<TRecord, TKey> key, Func<TRecord, TRecord> copy, IEqualityComparer<TKey> comparer = null)
         {
             var index = new RecordIndex<TKey, TRecord>(key, comparer);
             if (records != null)
-                foreach (TRecord record in records)
-                    index.Add(record == null ? null : copy(record));
+                foreach (var record in records)
+                    if (record != null)
+                        index.Add(copy(record));
             return index;
         }
     }

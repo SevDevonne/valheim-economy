@@ -99,7 +99,7 @@ namespace ValeriusEconomy
             {
                 if (!NetworkReady || WorldUid == 0L)
                 {
-                    _mailMessage = Rejections.Message(Rejection.EconomyLoading);
+                    _mailMessage = "World economy is still loading; retrying.";
                     _nativeDirty = true;
                     return;
                 }
@@ -112,23 +112,20 @@ namespace ValeriusEconomy
             }
             if (Player.m_localPlayer == null)
             {
-                _mailMessage = Rejections.Message(Rejection.WaitingForCharacter);
+                _mailMessage = "Economy: waiting for player character initialization.";
                 _nativeDirty = true;
                 return;
             }
-            Rejection? failure = QuotePostage(merchant, Player.m_localPlayer.transform.position, out float km, out int fee);
-            if (failure.HasValue)
+            string failure = QuotePostage(merchant, Player.m_localPlayer.transform.position, out float km, out int fee);
+            if (failure != null)
             {
-                _mailMessage = Rejections.Message(failure.Value);
+                _mailMessage = failure;
                 _nativeDirty = true;
                 return;
             }
             EnterMailMerchant(merchant, km, fee);
         }
 
-        /// <summary>
-        /// Opens remote trading and retains the quote for postal purchases or settlements.
-        /// </summary>
         private void EnterMailMerchant(string merchant, float km, int fee)
         {
             Transform anchor = _interactionAnchor;
@@ -210,7 +207,7 @@ namespace ValeriusEconomy
         {
             if (RemoteClient && NetworkReady)
             {
-                SendMerchantRequest(Request.Sync, Protocol.AdminPreference(AdminTestMode.Value), "", _clientRevision, null);
+                SendMerchantRequest(Request.Sync, "", "", _clientRevision, null);
                 _nextNetworkSync = Time.unscaledTime + SyncCheckSeconds;
             }
             _nativeDirty = true;
@@ -264,9 +261,6 @@ namespace ValeriusEconomy
                 _mailMessage = "Mail changed or collection is pending. Review the mailbox.";
         }
 
-        /// <summary>
-        /// Requests collection of the selected mail items.
-        /// </summary>
         private void CollectSelected()
         {
             string[] selected = VisibleMail().Where(item => _mailSelected.Contains(item.Prefab))

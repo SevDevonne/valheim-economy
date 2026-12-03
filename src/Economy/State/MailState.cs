@@ -6,124 +6,105 @@ namespace ValeriusEconomy
 {
     public sealed class MailItem
     {
-        public string Prefab
-        {
-            get; set;
-        }
-        public int Amount
-        {
-            get; set;
-        }
+        public string Prefab { get; set; }
+        public int Amount { get; set; }
         internal MailItem Copy() => (MailItem)MemberwiseClone();
     }
 
     public sealed class MailParcel
     {
-        public long Player
-        {
-            get; set;
-        }
-        public long Arrives
-        {
-            get; set;
-        }
+        public long Player { get; set; }
+        public long Arrives { get; set; }
         public List<MailItem> Items { get; set; } = new List<MailItem>();
 
         internal MailParcel Copy()
         {
             var copy = (MailParcel)MemberwiseClone();
-            copy.Items = Items?.Select(item => item?.Copy()).ToList();
+            copy.Items = StateRecords.CopyList(Items, item => item.Copy());
             return copy;
         }
     }
 
     public sealed class MailClaim
     {
-        public long Player
-        {
-            get; set;
-        }
-        public string Id
-        {
-            get; set;
-        }
-        public string Selected
-        {
-            get; set;
-        }
+        public long Player { get; set; }
+        public string Id { get; set; }
+        public string Selected { get; set; }
         public List<MailItem> Items { get; set; } = new List<MailItem>();
 
         internal MailClaim Copy()
         {
             var copy = (MailClaim)MemberwiseClone();
-            copy.Items = Items?.Select(item => item?.Copy()).ToList();
+            copy.Items = StateRecords.CopyList(Items, item => item.Copy());
             return copy;
         }
     }
 
     public sealed class MailAcknowledgement
     {
-        public long Player
-        {
-            get; set;
-        }
-        public string Id
-        {
-            get; set;
-        }
+        public long Player { get; set; }
+        public string Id { get; set; }
         internal MailAcknowledgement Copy() => (MailAcknowledgement)MemberwiseClone();
     }
 
     public partial class EconomyState
     {
         private List<MailParcel> _mail = new List<MailParcel>();
-        private List<MailClaim> _claims = new List<MailClaim>();
-        private List<MailAcknowledgement> _acknowledgements = new List<MailAcknowledgement>();
+        private RecordIndex<long, MailClaim> _claims =
+            new RecordIndex<long, MailClaim>(entry => entry.Player);
+        private RecordIndex<long, MailAcknowledgement> _acknowledgements =
+            new RecordIndex<long, MailAcknowledgement>(entry => entry.Player);
 
         public MailParcel[] Mail
         {
-            get => _mail.Select(record => record?.Copy()).ToArray();
-            set => _mail = value?.Select(record => record?.Copy()).ToList() ?? new List<MailParcel>();
+            get => _mail.Select(record => record.Copy()).ToArray();
+            set => _mail = StateRecords.CopyList(value, record => record.Copy());
         }
 
         public MailClaim[] MailClaims
         {
-            get => _claims.Select(record => record?.Copy()).ToArray();
-            set => _claims = value?.Select(record => record?.Copy()).ToList() ?? new List<MailClaim>();
+            get => _claims.Export(entry => entry.Copy());
+            set => _claims = RecordIndex<long, MailClaim>.Import(value, entry => entry.Player, entry => entry.Copy());
         }
 
         public MailAcknowledgement[] MailAcknowledgements
         {
-            get => _acknowledgements.Select(record => record?.Copy()).ToArray();
-            set => _acknowledgements = value?.Select(record => record?.Copy()).ToList() ?? new List<MailAcknowledgement>();
+            get => _acknowledgements.Export(entry => entry.Copy());
+            set => _acknowledgements = RecordIndex<long, MailAcknowledgement>.Import(value, entry => entry.Player, entry => entry.Copy());
         }
 
         internal IEnumerable<MailParcel> Parcels(long player) =>
-            _mail.Where(record => record != null && record.Player == player).Select(record => record.Copy());
+            _mail.Where(record => record.Player == player);
 
         internal int CountParcels(long player, long latestArrival = long.MaxValue) =>
-            _mail.Count(record => record != null && record.Player == player && record.Arrives <= latestArrival);
+            _mail.Count(record => record.Player == player && record.Arrives <= latestArrival);
 
-        internal void AddParcel(MailParcel parcel) => _mail.Add(parcel.Copy());
+        internal void AddParcel(MailParcel parcel) => _mail.Add(parcel);
 
-        internal bool HasClaim(long player) => _claims.Any(record => record != null && record.Player == player);
+        internal bool HasClaim(long player) => _claims.Find(player) != null;
 
-        internal MailClaim Claim(long player, string id = null) =>
-            _claims.Find(record => record != null && record.Player == player && (id == null || record.Id == id))?.Copy();
+        internal MailClaim Claim(long player, string id = null)
+        {
+            var claim = _claims.Find(player);
+            return id == null || claim?.Id == id ? claim : null;
+        }
 
-        internal void AddClaim(MailClaim claim) => _claims.Add(claim.Copy());
+        internal void AddClaim(MailClaim claim) => _claims.Add(claim);
 
-        internal void RemoveClaim(long player, string id) =>
-            _claims.RemoveAll(record => record != null && record.Player == player && record.Id == id);
+        internal void RemoveClaim(long player, string id)
+        {
+            if (Claim(player, id) != null)
+                _claims.Remove(player);
+        }
 
         internal bool HasAcknowledgement(long player, string id) =>
-            _acknowledgements.Any(record => record != null && record.Player == player && record.Id == id);
+            _acknowledgements.Find(player)?.Id == id;
 
-        internal bool HasPendingMail(long now) => _mail.Any(record => record != null && record.Arrives > now);
+        internal bool HasPendingMail(long now) => _mail.Any(record => record.Arrives > now);
 
         internal bool ExpediteMail(HashSet<long> players, long now, Func<bool> save, out HashSet<long> notified)
         {
-            var pending = _mail.Where(record => record != null && players.Contains(record.Player) && record.Arrives > now).ToArray();
+            var pending = _mail.Where(record => players.Contains(record.Player) && record.Arrives > now).ToArray();
             notified = new HashSet<long>(pending.Select(record => record.Player));
             if (pending.Length == 0)
                 return false;
@@ -143,17 +124,20 @@ namespace ValeriusEconomy
             Func<bool> save, string claimId = null)
         {
             if (requested == null || requested.Any(entry => string.IsNullOrEmpty(entry.Key) || entry.Value < 0) ||
-                (claimId != null && !_claims.Any(record => record != null && record.Player == player && record.Id == claimId)))
+                (claimId != null && Claim(player, claimId) == null))
                 return false;
-            var parcels = _mail.Where(record => record != null && record.Player == player &&
-                record.Arrives <= now && record.Items != null && (claimId != null ||
-                record.Items.Any(item => item != null && item.Prefab != null && requested.ContainsKey(item.Prefab) && item.Amount > 0))).ToArray();
-            var removed = new HashSet<MailParcel>(parcels);
-            var replacements = parcels.Select(record => record.Copy()).ToArray();
+            var retained = new List<MailParcel>(_mail.Count);
+            var replacements = new List<MailParcel>();
             var remaining = new Dictionary<string, int>(requested, StringComparer.Ordinal);
-            foreach (var parcel in replacements)
+            foreach (var record in _mail)
             {
-                parcel.Items.RemoveAll(item => item == null);
+                if (record.Player != player || record.Arrives > now || (claimId == null &&
+                    !record.Items.Any(item => item.Prefab != null && requested.ContainsKey(item.Prefab) && item.Amount > 0)))
+                {
+                    retained.Add(record);
+                    continue;
+                }
+                var parcel = record.Copy();
                 foreach (var item in parcel.Items)
                 {
                     if (item.Prefab == null || item.Amount <= 0 ||
@@ -161,9 +145,11 @@ namespace ValeriusEconomy
                         continue;
                     int take = Math.Min(quantity, item.Amount);
                     item.Amount -= take;
-                    remaining[item.Prefab] -= take;
+                    remaining[item.Prefab] = quantity - take;
                 }
                 parcel.Items.RemoveAll(item => item.Amount <= 0);
+                if (parcel.Items.Count > 0)
+                    replacements.Add(parcel);
             }
             if (remaining.Values.Any(quantity => quantity != 0))
                 return false;
@@ -172,13 +158,14 @@ namespace ValeriusEconomy
             var originalAcks = _acknowledgements;
             return XmlFiles.Commit(() =>
             {
-                _mail = originalMail.Where(record => !removed.Contains(record))
-                    .Concat(replacements.Where(record => record.Items.Count > 0)).ToList();
+                retained.AddRange(replacements);
+                _mail = retained;
                 if (claimId == null)
                     return;
-                _claims = originalClaims.Where(record => record == null || record.Player != player || record.Id != claimId).ToList();
-                _acknowledgements = originalAcks.Where(record => record != null && record.Player != player).ToList();
-                _acknowledgements.Add(new MailAcknowledgement { Player = player, Id = claimId });
+                _claims = originalClaims.Copy(entry => entry);
+                _claims.Remove(player);
+                _acknowledgements = originalAcks.Copy(entry => entry);
+                _acknowledgements.Set(new MailAcknowledgement { Player = player, Id = claimId });
             }, save, () =>
             {
                 _mail = originalMail;

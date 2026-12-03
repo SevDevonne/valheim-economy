@@ -1,5 +1,6 @@
-using System;
 using System.Linq;
+using System.Collections.Generic;
+using System;
 
 namespace ValeriusEconomy
 {
@@ -24,10 +25,15 @@ namespace ValeriusEconomy
                 m.Prefab, m.Name, m.Amount)).ToArray()).ToArray();
 
         internal static MerchantUpgradeResource[] ForLevel(int currentTier) =>
-            Stages[Math.Max(0, Math.Min(Stages.Length - 1, currentTier - 1))];
+            currentTier == Progression.MaximumTier
+                ? Array.Empty<MerchantUpgradeResource>() : Stages[currentTier - 1];
+
+        private static readonly Dictionary<string, MerchantUpgradeResource>[] Requirements = Stages
+            .Select(stage => stage.ToDictionary(resource => resource.Prefab, StringComparer.Ordinal)).ToArray();
 
         internal static int RequiredAmount(int tier, string prefab) =>
-            ForLevel(tier).FirstOrDefault(resource => resource.Prefab == prefab)?.Amount ?? 0;
+            tier < Progression.MaximumTier && Requirements[tier - 1].TryGetValue(prefab, out var resource)
+                ? resource.Amount : 0;
 
         internal static int RemainingAmount(EconomyState state, MerchantState merchant, string prefab)
         {
@@ -36,33 +42,68 @@ namespace ValeriusEconomy
         }
 
         internal static bool HasRequiredMaterials(EconomyState state, MerchantState merchant) =>
-            ForLevel(merchant.Level).All(resource => state.Contributed(merchant, resource.Prefab) >= resource.Amount);
+            merchant.Level < Progression.MaximumTier && ForLevel(merchant.Level).All(resource => state.Contributed(merchant, resource.Prefab) >= resource.Amount);
 
-        /// <summary>
-        /// Builds the list of materials the player can contribute or withdraw.
-        /// </summary>
-        internal static MerchantUpgradeResource[] AdjustmentItems(EconomyState state, string merchant, long player, int tier, bool test)
+        internal static MerchantUpgradeResource[] AdjustmentItems(EconomyState state, MerchantState merchant, long player, int tier, bool test)
         {
             var required = ForLevel(tier);
-            return required.Concat(WithdrawalItems(state, merchant, player, tier, test)
-                .Where(x => !required.Any(r => r.Prefab == x.Prefab))).ToArray();
+            var extra = merchant.Contributions.Select(x => x.Prefab).Distinct(StringComparer.Ordinal)
+                .Where(prefab => RequiredAmount(tier, prefab) == 0 &&
+                    state.AvailableContribution(merchant, player, prefab, test) > 0)
+                .OrderBy(prefab => prefab, StringComparer.Ordinal)
+                .Select(prefab => new MerchantUpgradeResource(prefab, prefab, 0));
+            return required.Concat(extra).ToArray();
+        }
+    }
+
+    internal static class UpgradeContributions
+    {
+        internal static bool Validate(EconomyState state, MerchantState merchant, long player, int tier,
+            string[] names, int[] amounts, bool test)
+        {
+            if (merchant == null || merchant.Level != tier || tier < 1 || tier >= Progression.MaximumTier ||
+                merchant.ConstructionEndsUtcTicks != 0L || names == null || amounts == null ||
+                names.Length != amounts.Length || names.Length == 0 || names.Length > TransferLimits.MaximumItemTypes ||
+                !amounts.Any(n => n != 0))
+                return false;
+            var expected = MerchantUpgradeCatalog.AdjustmentItems(state, merchant, player, tier, test);
+            if (!names.SequenceEqual(expected.Select(x => x.Prefab)))
+                return false;
+            for (int i = 0; i < names.Length; i++)
+            {
+                int n = amounts[i];
+                if (n < -TransferLimits.MaximumItemAmount || n > TransferLimits.MaximumItemAmount)
+                    return false;
+                if ((n > 0 && n > Math.Max(0, expected[i].Amount - state.Contributed(merchant, names[i]))) ||
+                    (n < 0 && -n > state.AvailableContribution(merchant, player, names[i], test)))
+                    return false;
+            }
+            return true;
         }
 
-        // Include legacy owned deposits so contributors can withdraw materials removed from newer requirements.
-        internal static MerchantUpgradeResource[] WithdrawalItems(EconomyState state, string merchant, long player, int currentTier,
-            bool includeUnowned = false)
+        // Runs on the main thread after validation, with no duplicate prefabs.
+        internal static int[] Apply(EconomyState state, MerchantState merchant, long player,
+            string[] names, int[] amounts, bool test)
         {
-            if (state == null)
-                return new MerchantUpgradeResource[0];
-            MerchantState m = state.Get(merchant);
-            if (m.Level != currentTier || m.Contributions == null)
-                return new MerchantUpgradeResource[0];
-            return m.Contributions.Where(x => x != null && !string.IsNullOrEmpty(x.Prefab) &&
-                    state.WithdrawableAmount(m, player, x.Prefab, includeUnowned) > 0)
-                .Select(x => x.Prefab).Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal)
-                .Select(prefab => new MerchantUpgradeResource(prefab,
-                    ForLevel(currentTier).FirstOrDefault(x => x.Prefab == prefab)?.Name ?? prefab, 0))
-                .ToArray();
+            var refunds = new int[names.Length];
+            for (int i = 0; i < names.Length; i++)
+            {
+                int n = amounts[i];
+                if (n < 0)
+                {
+                    WithdrawalResult result = state.Withdraw(merchant, player, names[i], -n, test);
+                    if (!result.Success)
+                        throw new System.InvalidOperationException(string.Format("Validated withdrawal failed: {0}", names[i]));
+                    refunds[i] = result.RefundQuantity;
+                }
+                else if (n > 0)
+                {
+                    state.AddContribution(merchant, names[i], n);
+                    if (!test)
+                        state.RecordOwnedContribution(merchant.Id, player, merchant.Level, names[i], n);
+                }
+            }
+            return refunds;
         }
     }
 }

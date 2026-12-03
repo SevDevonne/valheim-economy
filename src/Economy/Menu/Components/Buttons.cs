@@ -1,12 +1,13 @@
-using System;
-using System.Linq;
-using Jotunn.Managers;
-using UnityEngine;
-using UnityEngine.UI;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using UnityEngine;
 
 namespace ValeriusEconomy
 {
+    using global::Jotunn.Managers;
+    using global::System.Linq;
+    using global::System;
+
     public partial class Plugin
     {
         private enum ButtonKind
@@ -29,9 +30,6 @@ namespace ValeriusEconomy
             }
         }
 
-        /// <summary>
-        /// Creates a native-styled button with optional repeat and rebuild behaviour.
-        /// </summary>
         private Button AddButton(Transform parent, Rect rect, string caption, Action handler, bool enabled = true, bool rebuild = true, ButtonKind kind = ButtonKind.Normal)
         {
             GameObject go = GUIManager.Instance.CreateButton(caption ?? "", parent,
@@ -41,7 +39,7 @@ namespace ValeriusEconomy
             Button button = go.GetComponent<Button>();
             if (button == null)
                 return null;
-            // CreateButton already applies Jötunn's ValheimButtonColorBlock. Keep its native background transitions; caption colours are deliberate.
+            // Keep Jötunn’s native button transitions; caption colours are intentional.
             SetNativeButtonState(button, enabled, kind, force: true);
             bool stepRepeat = kind != ButtonKind.Normal;
             if (stepRepeat)
@@ -113,7 +111,6 @@ namespace ValeriusEconomy
             caption.raycastTarget = false;
 
             var visual = button.gameObject.AddComponent<NativeInfoButtonVisual>();
-            visual.Button = button;
             visual.Face = disc;
             visual.Caption = caption;
             return button;
@@ -152,7 +149,7 @@ namespace ValeriusEconomy
             return cached;
         }
 
-        // Use the existing Valheim refresh sprite, with a text fallback if it is not loaded.
+        // Fall back to text if the native refresh sprite is missing.
         private Button NativeResetButton(Transform parent, Rect rect, Action reset, bool enabled = true, bool rebuild = true, bool refresh = false)
         {
             Sprite sprite = NativeSprite("refresh_icon", ref _refreshSprite);
@@ -162,11 +159,8 @@ namespace ValeriusEconomy
             if (button != null && sprite != null)
             {
                 float size = Mathf.Min(8f, Mathf.Min(rect.width, rect.height) - 20f);
-                Image icon = AddContainer(button.transform, new Rect((rect.width - size) / 2f, (rect.height - size) / 2f, size, size), false).AddComponent<Image>();
-                icon.sprite = sprite;
+                Image icon = AddSprite(button.transform, new Rect((rect.width - size) / 2f, (rect.height - size) / 2f, size, size), sprite);
                 icon.color = NativeResetTint;
-                icon.preserveAspect = true;
-                icon.raycastTarget = false;
             }
             if (button != null)
                 NativeHoverLabel(button, rect, label);
@@ -254,7 +248,6 @@ namespace ValeriusEconomy
 
     internal sealed class NativeInfoButtonVisual : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
-        internal Button Button;
         internal NativeTierDiscGraphic Face;
         internal Text Caption;
 
@@ -286,5 +279,90 @@ namespace ValeriusEconomy
         public void OnPointerExit(PointerEventData eventData) => Apply(false);
         private void OnDisable() => Apply(false);
         private void Start() => Apply(false);
+    }
+}
+
+namespace ValeriusEconomy
+{
+    public partial class Plugin
+    {
+        // Reuse the tooltip without callbacks or cross-world caching.
+        private static bool TryNativeTooltip(GameObject target, string caption)
+        {
+            if (target == null || InventoryGui.instance == null)
+                return false;
+            Button craftButton = InventoryGui.instance.m_craftButton;
+            UITooltip source = craftButton == null ? null : craftButton.GetComponent<UITooltip>();
+            if (source == null || source.m_tooltipPrefab == null)
+                return false;
+
+            UITooltip tooltip = target.GetComponent<UITooltip>();
+            if (tooltip == null)
+                tooltip = target.AddComponent<UITooltip>();
+            tooltip.m_tooltipPrefab = source.m_tooltipPrefab;
+            tooltip.Set("", caption ?? "", null, Vector2.zero);
+            tooltip.enabled = true;
+            return true;
+        }
+
+        private static void NativeFallbackTooltip(GameObject target, Transform panel, Rect rect,
+            string caption, RectTransform anchor = null)
+        {
+            GameObject tip = AddContainer(panel, rect);
+            tip.GetComponent<Image>().color = NativeTooltipColor;
+            Text label = AddText(tip.transform, new Rect(3, 0, rect.width - 6, rect.height),
+                caption, 14, false, Color.white, TextAnchor.MiddleCenter);
+            label.supportRichText = false;
+            tip.SetActive(false);
+            var hint = target.AddComponent<NativeHoverHint>();
+            hint.Tip = tip;
+            hint.Anchor = anchor;
+        }
+    }
+
+    internal sealed class NativeHoverHint : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        internal GameObject Tip;
+        internal RectTransform Anchor;
+
+        // Place tooltips outside the scroll mask.
+        private void PositionTip()
+        {
+            if (Anchor == null || Tip == null)
+                return;
+            var tip = Tip.GetComponent<RectTransform>();
+            var panel = tip.parent as RectTransform;
+            if (panel == null)
+                return;
+            Vector3 local = panel.InverseTransformPoint(Anchor.TransformPoint(Vector3.zero));
+            float x = Mathf.Clamp(local.x, 8f, Mathf.Max(8f, panel.rect.width - tip.rect.width - 8f));
+            float y = Mathf.Clamp(local.y + 3f + tip.rect.height, -panel.rect.height + tip.rect.height, 0f);
+            tip.anchoredPosition = new Vector2(x, y);
+        }
+
+        private void LateUpdate()
+        {
+            if (Tip != null && Tip.activeSelf)
+                PositionTip();
+        }
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            if (Tip != null)
+            {
+                PositionTip();
+                Tip.transform.SetAsLastSibling();
+                Tip.SetActive(true);
+            }
+        }
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            if (Tip != null)
+                Tip.SetActive(false);
+        }
+        private void OnDisable()
+        {
+            if (Tip != null)
+                Tip.SetActive(false);
+        }
     }
 }

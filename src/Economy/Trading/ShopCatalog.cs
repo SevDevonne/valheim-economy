@@ -98,12 +98,6 @@ namespace ValeriusEconomy
         private static readonly HashSet<string> Warned = new HashSet<string>();
         private static readonly HashSet<string> RemoteListings = new HashSet<string>(StringComparer.Ordinal);
 
-        private static void SetRemoteListings(IEnumerable<string> keys)
-        {
-            RemoteListings.Clear();
-            RemoteListings.UnionWith(keys);
-        }
-
         internal static void WriteSnapshot(ZPackage packet)
         {
             var listings = All.ToArray();
@@ -156,16 +150,13 @@ namespace ValeriusEconomy
         {
             int count = packet.ReadInt();
             if (count < 0 || count > MaximumListings)
-                throw Errors.Data(Failure.InvalidCatalogSize);
+                throw new System.IO.InvalidDataException("Invalid buy catalog size");
             var listings = new ListingSnapshot[count];
             for (int i = 0; i < count; i++)
                 listings[i] = new ListingSnapshot(packet);
             return listings;
         }
 
-        /// <summary>
-        /// Applies validated server shop definitions.
-        /// </summary>
         internal static void ApplySnapshot(IEnumerable<ListingSnapshot> listings)
         {
             var remoteListings = new HashSet<string>(StringComparer.Ordinal);
@@ -178,7 +169,8 @@ namespace ValeriusEconomy
                     listing.ApplyServerValues(entry.PrefabOverride, entry.UnlockTier, entry.BaseUnitPrice, entry.BaseStock);
             }
             IndexPrefabs();
-            SetRemoteListings(remoteListings);
+            RemoteListings.Clear();
+            RemoteListings.UnionWith(remoteListings);
         }
 
         private static bool OfferedByServer(BuyListing listing) => !listing.Optional ||
@@ -188,10 +180,6 @@ namespace ValeriusEconomy
         internal static BuyListing Listing(string merchant, string prefab, int tier, int price, int stock, bool premium = false, bool optional = false) =>
             new BuyListing(merchant, prefab, tier, price, stock, premium, optional);
 
-        private static BuyListing[] CreateListings() => Tuning.Shop.Items
-            .Select(x => Listing(MerchantIdentity.Name(x.Merchant), x.Prefab, x.UnlockTier,
-                x.BaseUnitPrice, x.BaseStock, x.Premium)).ToArray();
-
         private static readonly HashSet<string> PremiumExcludedFromOrdinary = new HashSet<string>(
             Tuning.Shop.OrdinaryExclusions, StringComparer.OrdinalIgnoreCase);
 
@@ -200,7 +188,9 @@ namespace ValeriusEconomy
         {
             RemoteListings.Clear();
             Items.Clear();
-            Items.AddRange(CreateListings().Where(x => x.Premium || !PremiumExcludedFromOrdinary.Contains(x.Prefab)));
+            Items.AddRange(Tuning.Shop.Items.Select(x => Listing(MerchantIdentity.Name(x.Merchant), x.Prefab,
+                x.UnlockTier, x.BaseUnitPrice, x.BaseStock, x.Premium))
+                .Where(x => x.Premium || !PremiumExcludedFromOrdinary.Contains(x.Prefab)));
             Items.AddRange(Monstrum.Listings());
             ByDefault.Clear();
             ByMerchant.Clear();
@@ -215,9 +205,17 @@ namespace ValeriusEconomy
             IndexPrefabs();
         }
 
+        private static readonly Dictionary<string, BuyListing> ByCommodity = new Dictionary<string, BuyListing>(StringComparer.OrdinalIgnoreCase);
+
+        internal static int CommodityBasePrice(string prefab) => ByCommodity.TryGetValue(prefab, out var row)
+            ? row.BaseUnitPrice : 0;
+
         private static void IndexPrefabs()
         {
             ByPrefab.Clear();
+            ByCommodity.Clear();
+            foreach (var group in Items.GroupBy(x => x.Prefab, StringComparer.OrdinalIgnoreCase))
+                ByCommodity.Add(group.Key, group.First());
             // Keep the original first-match order if an override introduces a duplicate.
             foreach (var listing in Items)
                 if (!ByPrefab.ContainsKey(listing.Key))
@@ -230,7 +228,7 @@ namespace ValeriusEconomy
                 return false;
             bool valid = Compatibility.Registered(listing.Prefab);
             if (!valid && !listing.Optional && Warned.Add(listing.Key) && Plugin.Log != null)
-                Plugin.Log.LogWarning(Diagnostics.Message(Diagnostic.ShopItemUnavailable, listing.Key));
+                Plugin.Log.LogWarning(string.Format("Buy item unavailable in ObjectDB: {0}; skipping listing.", listing.Key));
             return valid;
         }
 
@@ -249,11 +247,8 @@ namespace ValeriusEconomy
                     IsOffered(x, state) && IsRegistered(x))
                 : Enumerable.Empty<BuyListing>();
 
-        /// <summary>
-        /// Calculates the current market-adjusted and tier-discounted unit price.
-        /// </summary>
         internal static int DiscountedUnitPrice(BuyListing listing, int merchantLevel, EconomyState state) =>
-            EconomyState.PositiveInt(Math.Ceiling((double)listing.BaseUnitPrice * (100 - Tuning.Progression.PurchaseDiscount(merchantLevel)) / 100.0 *
-                (state?.ShopFactor(listing.Prefab, merchantLevel) ?? 1)));
+            state != null ? state.ShopUnitPrice(listing, merchantLevel) :
+                EconomyState.PositiveInt(Math.Ceiling((double)listing.BaseUnitPrice * (100 - Tuning.Progression.PurchaseDiscount(merchantLevel)) / 100.0));
     }
 }

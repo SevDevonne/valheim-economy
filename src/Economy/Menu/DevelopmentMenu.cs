@@ -2,38 +2,38 @@ using System;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using System.Collections.Generic;
 
 namespace ValeriusEconomy
 {
     public partial class Plugin
     {
-        internal static int MaxUnlockedTier()
+        internal static int HighestUnlockedTier()
         {
             bool requiresKey = Instance != null && Instance.RemoteClient
                 ? Instance._remoteRequireWorldKey : RequireWorldKeyForUpgrade?.Value ?? true;
-            return Progression.MaxUnlockedTier(requiresKey);
+            return Progression.HighestUnlockedTier(requiresKey);
         }
         private string ConstructionDurationLabel()
         {
             if (MenuTestMode)
                 return "Instant";
-            int minutes = MenuState != null && MenuState.ConstructionMinutes > 0
-                ? MenuState.ConstructionMinutes : Math.Max(1, BuildMinutes.Value);
+            int minutes = MenuState.ConstructionMinutes;
             return minutes + (minutes == 1 ? " minute" : " minutes");
         }
 
         private int _pickerTier;
-        private int[] _selectedUpgradeAmounts = new int[0];
-        private MerchantUpgradeResource[] _pickerItems = new MerchantUpgradeResource[0];
+        private int[] _selectedUpgradeAmounts = System.Array.Empty<int>();
+        private MerchantUpgradeResource[] _pickerItems = System.Array.Empty<MerchantUpgradeResource>();
 
         private void OpenContributionPicker()
         {
             if (MenuState == null || Player.m_localPlayer == null)
                 return;
-            var merchant = MenuState.Get(_merchant);
+            var merchant = MenuState.FindMerchant(_merchant);
             _pickerTier = merchant.Level;
             _navigation.Set(MenuDialog.Contributions, true);
-            _pickerItems = MerchantUpgradeCatalog.AdjustmentItems(MenuState, _merchant,
+            _pickerItems = MerchantUpgradeCatalog.AdjustmentItems(MenuState, merchant,
                 Player.m_localPlayer.GetPlayerID(), merchant.Level, MenuTestMode);
             _selectedUpgradeAmounts = new int[_pickerItems.Length];
         }
@@ -46,11 +46,8 @@ namespace ValeriusEconomy
         }
 
         private int UpgradeWithdrawalLimit(MerchantState merchant, int i) =>
-            MenuState.WithdrawableAmount(merchant, Player.m_localPlayer.GetPlayerID(), _pickerItems[i].Prefab, MenuTestMode);
+            MenuState.AvailableContribution(merchant, Player.m_localPlayer.GetPlayerID(), _pickerItems[i].Prefab, MenuTestMode);
 
-        /// <summary>
-        /// Validates and submits signed development contributions.
-        /// </summary>
         private void SubmitMaterialAdjustments()
         {
             if (GalleryActive)
@@ -58,7 +55,7 @@ namespace ValeriusEconomy
             if (State == null || Player.m_localPlayer == null || ZNet.instance == null)
                 return;
             var player = Player.m_localPlayer;
-            var merchant = State.Get(_merchant);
+            var merchant = State.FindMerchant(_merchant);
             string[] names = _pickerItems.Select(x => x.Prefab).ToArray();
             int[] amounts = (int[])_selectedUpgradeAmounts.Clone();
             if (!UpgradeContributions.Validate(State, merchant, player.GetPlayerID(), _pickerTier, names, amounts, TestModeActive))
@@ -89,9 +86,8 @@ namespace ValeriusEconomy
                 _tradeMessage = TestModeActive ? SaveRejected : ReturnPayment(paymentNames, paymentAmounts);
                 return;
             }
-            for (int i = 0; i < names.Length; i++)
-                if (refunds[i] > 0 && !DeliverReward(player, new RewardItemSpec { Prefab = names[i], Amount = refunds[i] }))
-                    Log.LogError(Diagnostics.Message(Diagnostic.WithdrawalDeliveryFailed, names[i]));
+            DeliverTransactionRewards(player, names.Select((name, i) => new RewardItemSpec { Prefab = name, Amount = refunds[i] }),
+                "WITHDRAWAL DELIVERY FAILURE: {0}");
             _tradeMessage = null;
         }
 
@@ -101,7 +97,7 @@ namespace ValeriusEconomy
         {
             if (MenuState == null)
                 return;
-            MerchantState merchant = MenuState.Get(_merchant);
+            MerchantState merchant = MenuState.FindMerchant(_merchant);
             if (merchant.Level >= Progression.MaximumTier || merchant.ConstructionEndsUtcTicks > 0)
                 return;
             _confirmedUpgradeTarget = merchant.Level + 1;
@@ -112,9 +108,6 @@ namespace ValeriusEconomy
             _confirmedUpgradeTarget >= 2 && _confirmedUpgradeTarget <= Progression.MaximumTier &&
             merchant.Level + 1 == _confirmedUpgradeTarget && merchant.ConstructionEndsUtcTicks == 0L;
 
-        /// <summary>
-        /// Starts construction for the previously confirmed development tier.
-        /// </summary>
         private void BeginUpgrade()
         {
             if (GalleryActive)
@@ -122,7 +115,7 @@ namespace ValeriusEconomy
             _navigation.Set(MenuDialog.Upgrade, false);
             if (State == null || ZNet.instance == null)
                 return;
-            MerchantState merchant = State.Get(_merchant);
+            MerchantState merchant = State.FindMerchant(_merchant);
             if (!UpgradeConfirmationCurrent(merchant))
             {
                 _tradeMessage = "Merchant development changed. Review the current upgrade.";
@@ -136,7 +129,7 @@ namespace ValeriusEconomy
             }
             if (!ZNet.instance.IsServer())
                 return;
-            if (merchant.Level + 1 > MaxUnlockedTier())
+            if (merchant.Level + 1 > HighestUnlockedTier())
             {
                 _tradeMessage = "Upgrade locked: requires " + Progression.GateLabel(merchant.Level + 1);
                 return;
@@ -154,9 +147,6 @@ namespace ValeriusEconomy
         private float ConstructionFraction(MerchantState merchant)
         {
             long start = merchant.ConstructionStartedUtcTicks;
-            if (start <= 0)
-                start = merchant.ConstructionEndsUtcTicks - TimeSpan.FromMinutes(
-                Math.Max(1, MenuState.ConstructionMinutes > 0 ? MenuState.ConstructionMinutes : BuildMinutes.Value)).Ticks;
             long duration = merchant.ConstructionEndsUtcTicks - start;
             return duration <= 0 ? 1f : Mathf.Clamp01((float)((DateTime.UtcNow.Ticks - start) / (double)duration));
         }
@@ -190,7 +180,9 @@ namespace ValeriusEconomy
         private static bool UnlocksMailOrders(int tier, int target) => !Tuning.Progression.HasRemoteTrading(tier) && Tuning.Progression.HasRemoteTrading(target);
 
         private const string GrandBountiesDescription = "Occasional larger bounties with better rewards.";
-        private const string ThrivingEconomyDescription = "Prices depend on what players earn and spend. Spending keeps prices low.";
+        private string ThrivingEconomyDescription => MenuState?.MarketTuning?.Enabled == false
+            ? "Dynamic economy disabled by server configuration."
+            : "Prices and quantities adapt to player supply and demand.";
         private const string MailOrdersDescription = "Buy goods and complete bounties remotely through a mailbox.";
 
         private void BuildDevelopment(Transform root, MerchantState merchant)
@@ -238,7 +230,7 @@ namespace ValeriusEconomy
             else
             {
                 bool complete = true;
-                bool gated = target > MenuMaxUnlockedTier();
+                bool gated = target > MenuHighestUnlockedTier();
                 float fraction = 0f;
                 var resources = MerchantUpgradeCatalog.ForLevel(tier);
                 int[] order = Enumerable.Range(0, resources.Length).OrderBy(i => resources[i].Prefab == Prefabs.Coins ? 0 : 1).ToArray();
@@ -286,5 +278,97 @@ namespace ValeriusEconomy
             }
         }
 
+        private BountySpec _commissionDepositContract;
+        private int[] _commissionDepositAmounts = System.Array.Empty<int>();
+        private long _commissionDepositToken;
+
+
+        private int CommissionDepositLimit(BountyItem item, AssignedContract assignment)
+        {
+            int remaining = BountyValidation.Outstanding(item, assignment);
+            return MenuTestMode ? remaining : Math.Min(remaining, MenuInventoryAmount(item.Prefab));
+        }
+
+        private void OpenCommissionContributionPicker()
+        {
+            if (_commissionDepositToken != 0 || SettlementBusy || MenuAssignment() == null)
+                return;
+            _commissionDepositContract = BountyOffer.Copy(MenuContract());
+            if (_commissionDepositContract == null)
+                return;
+            _commissionDepositAmounts = new int[_commissionDepositContract.Items.Length];
+            _navigation.Set(MenuDialog.DepositReview, false);
+            _tradeMessage = _buyFeedback = null;
+            _navigation.Set(MenuDialog.Contributions, true);
+        }
+
+        private void SubmitCommissionDeposit()
+        {
+            if (GalleryActive || _commissionDepositToken != 0 || SettlementBusy || State == null || Player.m_localPlayer == null)
+                return;
+            var contract = CurrentContract();
+            var assignment = CurrentAssignment();
+            var amounts = (int[])_commissionDepositAmounts.Clone();
+            if (!BountyOffer.SameContract(contract, _commissionDepositContract) || !BountyValidation.CanAdjustDeposit(assignment, contract, amounts, TestModeActive))
+            {
+                _navigation.Set(MenuDialog.Contributions, false);
+                _staleOfferRefundFailed = false;
+                _navigation.Set(MenuDialog.StaleOffer, true);
+                return;
+            }
+            if (Enumerable.Range(0, amounts.Length).Any(i => amounts[i] > CommissionDepositLimit(contract.Items[i], assignment)))
+            {
+                _tradeMessage = "Materials changed. Review your contribution.";
+                return;
+            }
+            _navigation.Set(MenuDialog.DepositReview, false);
+            _navigation.Set(MenuDialog.Contributions, false);
+            if (RemoteClient)
+            {
+                if (!NetworkReady)
+                    return;
+                SendMerchantRequest(MailMode ? Request.MailDepositCommission : Request.DepositCommission, _merchant, BountyOffer.Fingerprint(_commissionDepositContract), 0, amounts);
+                _commissionDepositToken = _requestSequence;
+                return;
+            }
+            if (ZNet.instance == null || !ZNet.instance.IsServer())
+                return;
+            if (MailMode)
+            {
+                string failure = MailLocations.CheckAccess(State, _merchant, Player.m_localPlayer.transform.position, out _, out _);
+                if (failure != null)
+                {
+                    _tradeMessage = failure;
+                    _nativeDirty = true;
+                    return;
+                }
+            }
+            var tx = new PendingMerchantTransaction { Kind = Request.DepositCommission, Items = contract.Items.Select(x => x.Prefab).ToArray(), Amounts = amounts, Free = TestModeActive };
+            TransactionPayment(tx, out var paymentNames, out var paymentAmounts);
+            PaymentResult payment = TakePayment(paymentNames, paymentAmounts);
+            _tradeMessage = PaymentMessage(payment);
+            if (payment != PaymentResult.Paid)
+                return;
+            int[] refunds = null;
+            if (!TryPersist(() => refunds = State.AdjustDeposit(assignment, contract, amounts, Player.m_localPlayer.GetPlayerName(), TestModeActive)))
+            {
+                _tradeMessage = ReturnPayment(paymentNames, paymentAmounts);
+                return;
+            }
+            DeliverTransactionRewards(Player.m_localPlayer, refunds.Select((amount, i) => new RewardItemSpec { Prefab = contract.Items[i].Prefab, Amount = amount }),
+                "BOUNTY WITHDRAWAL DELIVERY FAILURE: {0}");
+            _tradeMessage = _buyFeedback = null;
+            _nativeDirty = true;
+        }
+
+        private void BuildNativeCommissionDepositConfirmation(Transform root, BountySpec contract)
+        {
+            var changes = contract.Items.Select((item, i) =>
+                new KeyValuePair<string, long>(item.Prefab, -((long)_commissionDepositAmounts[i])));
+            NativeAccountingConfirmation(root, "Confirm Contributions", changes,
+                () => _navigation.Set(MenuDialog.DepositReview, false), SubmitCommissionDeposit,
+                _commissionDepositAmounts.Any(n => n != 0) && _commissionDepositToken == 0,
+                includePostage: false);
+        }
     }
 }

@@ -1,9 +1,10 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace ValeriusEconomy
 {
+    using global::System.Collections.Generic;
+    using global::System.Linq;
+
     internal static class EpicLoot
     {
         private const string Dust = "Dust";
@@ -35,11 +36,11 @@ namespace ValeriusEconomy
             return result.ToArray();
         }
 
-        // Standard slots grant one enchanting/augmenting credit, the Grand preferred slot two; floor materials at recipe costs (5 each for enchanting, 1 for augmenting).
+        // Grand preferred slots earn double credit. Respect minimum recipe costs.
         private static RewardItemSpec[] ScaleEnchantingRewards(RewardItemSpec[] baseline, int units, Random rng)
         {
-            if (baseline == null || baseline.Length == 0)
-                return new RewardItemSpec[0];
+            if (baseline.Length == 0)
+                return System.Array.Empty<RewardItemSpec>();
             units = Math.Max(1, Math.Min(16, units));
             string rarity = baseline[0].Prefab.StartsWith(Dust, StringComparison.Ordinal)
                 ? baseline[0].Prefab.Substring(Dust.Length) : "";
@@ -79,6 +80,59 @@ namespace ValeriusEconomy
                     Amount = shardCount
                 });
             return result.ToArray();
+        }
+    }
+}
+
+namespace ValeriusEconomy
+{
+    internal enum EpicRarity
+    {
+        Magic, Rare, Epic, Legendary, Mythic, Ancient
+    }
+
+    internal static class EpicRarityNames
+    {
+        internal static EpicRarity Parse(string name)
+        {
+            switch (name)
+            {
+                case "Magic":
+                    return EpicRarity.Magic;
+                case "Rare":
+                    return EpicRarity.Rare;
+                case "Epic":
+                    return EpicRarity.Epic;
+                case "Legendary":
+                    return EpicRarity.Legendary;
+                case "Mythic":
+                    return EpicRarity.Mythic;
+                case "Ancient":
+                    return EpicRarity.Ancient;
+                default:
+                    throw new System.FormatException(string.Format("Unknown Epic Loot rarity: {0}", name));
+            }
+        }
+
+        internal static string Suffix(EpicRarity rarity)
+        {
+            switch (rarity)
+            {
+                case EpicRarity.Magic:
+                    return "Magic";
+                case EpicRarity.Rare:
+                    return "Rare";
+                case EpicRarity.Epic:
+                    return "Epic";
+                case EpicRarity.Legendary:
+                    return "Legendary";
+                case EpicRarity.Mythic:
+                    return "Mythic";
+                case EpicRarity.Ancient:
+                    return "Ancient";
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(rarity));
+            }
         }
     }
 }

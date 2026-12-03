@@ -18,15 +18,11 @@ namespace ValeriusEconomy
         {
             get; private set;
         }
-        /// <summary>
-        /// Initializes tuning, configuration, registrations and Harmony patches in dependency order.
-        /// </summary>
         private void Awake()
         {
             Instance = this;
             Log = Logger;
             Tuning.Check(Progression.MaximumTier);
-            MigrateSettings();
             BindSettings();
             ValeriusLocationGenerator.Generator.Initialize(Logger, Config);
             MerchantGeneration.Initialize();
@@ -37,9 +33,6 @@ namespace ValeriusEconomy
             new Harmony(ModIdentity.Guid).PatchAll();
         }
 
-        /// <summary>
-        /// Coordinates local recovery, menu input and authoritative world updates.
-        /// </summary>
         private void Update()
         {
             UpdateMail();

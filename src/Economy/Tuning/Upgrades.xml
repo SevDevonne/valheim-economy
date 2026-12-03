@@ -51,7 +51,7 @@
     </Stage>
   </Upgrades>
   <!-- The completed merchant tier determines these benefits. -->
-  <Progression grandTier="4" inflationTier="6" mailTier="7">
+  <Progression grandTier="4" thrivingEconomyTier="6" mailTier="7">
     <Tier level="1" discount="0" />
     <Tier level="2" discount="5" />
     <Tier level="3" discount="10" />

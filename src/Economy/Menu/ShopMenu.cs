@@ -16,7 +16,7 @@ namespace ValeriusEconomy
                 return;
             }
             string merchantName = MerchantIdentity.DisplayName(_merchant) ?? "Merchant";
-            MerchantState merchant = !IsLeaderboard && MenuState != null ? MenuState.Get(_merchant) : null;
+            MerchantState merchant = !IsLeaderboard && MenuState != null ? MenuState.FindMerchant(_merchant) : null;
             bool maxDevelopment = IsDevelopment && merchant != null && merchant.Level >= Progression.MaximumTier;
             float titleX = IsDevelopment ? (maxDevelopment ? 205f : 83f) : 17f;
             AddText(root, IsLeaderboard ? new Rect(78, 6, 704, 48) : new Rect(titleX, 6, 500, 48),
@@ -59,9 +59,7 @@ namespace ValeriusEconomy
             BuildPrompt(root);
         }
 
-        /// <summary>
-        /// Updates feedback without rebuilding the shop or disturbing quantity input.
-        /// </summary>
+        // Updates feedback without rebuilding the shop or disturbing quantity input.
         private void RefreshPurchaseFeedback()
         {
             if (_purchaseFeedback == null)
@@ -111,9 +109,6 @@ namespace ValeriusEconomy
         private const float ShopFooterX = 12f, ShopFooterWidth = 214f, ShopFooterY = 498f, ShopFooterHeight = 43f;
         private const float ShopMinusX = 304f, ShopStepperWidth = 128f;
 
-        /// <summary>
-        /// Builds the bounty and shop sections for the selected merchant.
-        /// </summary>
         private void BuildTrading(Transform root, MerchantState merchant)
         {
             if (!GalleryActive)
@@ -154,13 +149,13 @@ namespace ValeriusEconomy
             {
                 int count = contract.Items.Length;
                 RewardItemSpec[] rewardItems = contract.RewardItems == null
-                    ? new RewardItemSpec[0] : contract.RewardItems.Where(x => x != null && x.Amount > 0).ToArray();
+                    ? System.Array.Empty<RewardItemSpec>() : contract.RewardItems.Where(x => x != null && x.Amount > 0).ToArray();
                 const float needsY = 63f, rewardHeaderHeight = 30f, gap = 8f, actionHeight = 43f;
                 const float listsBottom = 488f;
                 float listBudget = listsBottom - needsY - rewardHeaderHeight - actionHeight - 2f * gap;
                 float rewardContent = (rewardItems.Length + 1) * 36f + 4f;
                 float needsContent = count * 36f + 4f;
-                // Prioritize requirements, but reserve enough space for up to two reward rows.
+                // Reserve space for up to two reward rows.
                 float needsHeight = Mathf.Min(needsContent, listBudget - Mathf.Min(rewardContent, 76f));
                 float rewardViewport = Mathf.Min(rewardContent, listBudget - needsHeight);
                 Transform needs = AddScroll(left, new Rect(11, needsY, 318, needsHeight),
@@ -266,9 +261,6 @@ namespace ValeriusEconomy
         private static int StockLimit(int stock, int unit) =>
             Math.Max(0, Math.Min(Math.Min(stock, TransferLimits.MaximumCartQuantity), int.MaxValue / Math.Max(1, unit)));
 
-        /// <summary>
-        /// Updates existing rows from current stock, pricing and eligibility.
-        /// </summary>
         private void RefreshShopStock(bool forceText = false)
         {
             if (MenuState == null || IsDevelopment || IsLeaderboard)
@@ -355,7 +347,6 @@ namespace ValeriusEconomy
             Transform row = container.transform;
             Image rowIcon = AddIcon(row, new Rect(7, 4, 28, 28), listing.Prefab);
             Text rowName = AddText(row, new Rect(ShopNameX, 0, ShopNameWidth, ShopRowHeight), ItemLabel(listing.Prefab), 16);
-            // Premium items keep a distinct typographic treatment without competing with the price, stock or selected-quantity colours.
             if (listing.Premium)
                 rowName.fontStyle = FontStyle.Italic;
             NativeFitShopName(rowName, panel);

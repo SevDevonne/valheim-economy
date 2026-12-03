@@ -7,7 +7,6 @@ using BlueprintPiece = ValeriusEconomy.StallBlueprints.BlueprintPiece;
 
 namespace ValeriusEconomy
 {
-    // A persistent stall root owns its terminals and the lifecycle of the original blueprint pieces.
     public sealed class MerchantStallController : MonoBehaviour
     {
         public string MerchantId;
@@ -63,7 +62,7 @@ namespace ValeriusEconomy
             if (_view == null || !_view.IsValid())
                 return; // No blueprint on placement ghosts.
 
-            MerchantState merchant = Plugin.State.Get(MerchantId);
+            MerchantState merchant = Plugin.State.FindMerchant(MerchantId);
             int tier = Mathf.Clamp(merchant.Level, 1, Progression.MaximumTier);
             if (merchant.ConstructionEndsUtcTicks > 0L && merchant.ConstructionTargetLevel > tier)
             {
@@ -79,11 +78,10 @@ namespace ValeriusEconomy
                     }
                 }
                 else
-                    WarnOnce(Diagnostics.Message(Diagnostic.ConstructionBlueprintMissing, next));
+                    WarnOnce(string.Format("Skipping construction model: missing {0}", next));
             }
 
-            // An absent tier model must never leave the temporary construction site in place.
-            // Pick the highest available completed tier, including after a reload or reset.
+            // If a tier model is missing, show the highest available completed tier.
             for (int state = tier; state >= 1; state--)
                 if (TryLoad(state))
                 {
@@ -112,9 +110,6 @@ namespace ValeriusEconomy
                 renderer.enabled = true;
         }
 
-        /// <summary>
-        /// Reconciles managed interaction objects with the current stall state.
-        /// </summary>
         private void ReconcileFunctions()
         {
             if (!_view.IsOwner())
@@ -135,7 +130,7 @@ namespace ValeriusEconomy
             {
                 StallInteractables.Reconcile(_view, _functions, _blueprintStamp);
             }
-            catch (Exception ex) { WarnOnce(Diagnostics.Message(Diagnostic.StallPlacementFailed, MerchantId, ex)); }
+            catch (Exception ex) { WarnOnce(string.Format("Stall blueprint placement failed for {0}: {1}", MerchantId, ex)); }
             ReconcilePaint();
         }
 
@@ -150,20 +145,17 @@ namespace ValeriusEconomy
             }
             catch (Exception ex)
             {
-                WarnOnce(Diagnostics.Message(Diagnostic.StallPaintFailed, MerchantId, ex));
+                WarnOnce(string.Format("Stall terrain paint failed for {0}: {1}", MerchantId, ex));
             }
         }
 
-        /// <summary>
-        /// Loads the blueprint for the current merchant appearance.
-        /// </summary>
         private bool TryLoad(int state)
         {
             string file = StallBlueprints.ForState(MerchantId, state);
             string path = StallBlueprints.Resolve(file);
             if (path == null)
             {
-                WarnOnce(Diagnostics.Message(Diagnostic.StallBlueprintMissing, file));
+                WarnOnce(string.Format("Stall blueprint not found: {0} (searched ValeriusEconomy/Stalls, PlanBuild/blueprints and assets/Stalls)", file));
                 return false;
             }
             float correction = StallHeight.Offset(this, file);
@@ -177,19 +169,18 @@ namespace ValeriusEconomy
                 pieces = StallBlueprints.Parse(path);
                 stamp = Convert.ToBase64String(StallBlueprints.Hash(path));
             }
-            catch (Exception ex) { WarnOnce(Diagnostics.Message(Diagnostic.StallBlueprintInvalid, path, ex.Message)); return false; }
+            catch (Exception ex) { WarnOnce(string.Format("Invalid stall blueprint '{0}': {1}", path, ex.Message)); return false; }
             if (pieces.Count == 0)
             {
-                WarnOnce(Diagnostics.Message(Diagnostic.StallStructureMissing, path));
+                WarnOnce(string.Format("Stall blueprint has no usable structure: {0}", path));
                 return false;
             }
             var layout = new BlueprintLayout(pieces, MerchantId, state);
             if (layout.Development == null)
-                WarnOnce(Diagnostics.Message(Diagnostic.StallDevelopmentMarkerMissing, file));
+                WarnOnce(string.Format("No development station marker for automatic elevation in {0}", file));
             float automaticElevation = layout.AutomaticElevation;
             float elevation = automaticElevation + correction;
 
-            // Native networked pieces are recreated from their saved ZDO fields, not cloned variants.
             GameObject holder = new GameObject("StallBlueprint_" + Path.GetFileNameWithoutExtension(path));
             holder.SetActive(false);
             holder.transform.SetParent(transform, false);
@@ -250,7 +241,7 @@ namespace ValeriusEconomy
                 if (loaded == 0)
                 {
                     Destroy(holder);
-                    WarnOnce(Diagnostics.Message(Diagnostic.StallPrefabsUnavailable, file, firstMissing));
+                    WarnOnce(string.Format("No registered prefabs found for blueprint '{0}'; first missing prefab: {1}", file, firstMissing));
                     return false;
                 }
                 holder.SetActive(true);
@@ -258,7 +249,7 @@ namespace ValeriusEconomy
             catch (Exception ex)
             {
                 Destroy(holder);
-                WarnOnce(Diagnostics.Message(Diagnostic.StallConstructionFailed, file, ex));
+                WarnOnce(string.Format("Failed to construct stall '{0}': {1}", file, ex));
                 return false;
             }
             if (_structure != null)
@@ -278,13 +269,12 @@ namespace ValeriusEconomy
             }
             catch (Exception ex)
             {
-                WarnOnce(Diagnostics.Message(Diagnostic.StallPaintFailed, file, ex));
+                WarnOnce(string.Format("Stall terrain paint failed for {0}: {1}", file, ex));
             }
-            // Include the resolved count so newly installed prefab dependencies can be picked up after reload.
+            // Include resolved prefab count so newly installed dependencies trigger updates.
             _blueprintStamp = "native:" + stamp + ":" + functions.Count + ":" + loaded;
-            // Reconcile native pieces when the effective blueprint elevation changes.
             _blueprintStamp += elevationStamp;
-            // Reconcile construction pieces saved at their old, uncentered positions.
+            // Correct construction pieces saved before footprint centring.
             if (state == 0)
                 _blueprintStamp += ":centered";
             _elevation = elevation;
@@ -296,8 +286,7 @@ namespace ValeriusEconomy
             _loadedBlueprint = path;
             _loadedState = state;
             if (missing > 0)
-                WarnOnce(Diagnostics.Message(Diagnostic.StallPrefabsMissing, file, missing, firstMissing));
-            // Hide only the anchor sign mesh, never the two child interaction terminals.
+                WarnOnce(string.Format("Stall blueprint '{0}' has {1} missing prefabs; first: {2}", file, missing, firstMissing));
             foreach (Renderer renderer in GetComponents<Renderer>())
                 renderer.enabled = false;
             return true;
@@ -338,9 +327,6 @@ namespace ValeriusEconomy
             }
         }
 
-        /// <summary>
-        /// Positions interaction terminals using the loaded blueprint markers.
-        /// </summary>
         private void ApplyTerminalMarkers(BlueprintLayout layout, float correction)
         {
             _trader = null;

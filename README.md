@@ -19,7 +19,7 @@ Defeat world bosses to unlock upgrades up to Tier VII at each merchant's develop
 | | |
 | :--- | :--- |
 | <img src="https://raw.githubusercontent.com/SevDevonne/REPOSITORY/main/docs/images/thumbnail-grand-bounties.png" alt="Grand Bounties" width="150"> | <strong>Grand Bounties <i>(Tier IV)</i></strong><br> 25% chance of a more demanding bounty with larger rewards.<br> |
-| <img src="https://raw.githubusercontent.com/SevDevonne/REPOSITORY/main/docs/images/thumbnail-thriving-economy.png" alt="Thriving Economy" width="150"> | <strong>Thriving Economy <i>(Tier VI)</i></strong><br>Trading activity drives shop price inflation. Spending coins slows inflation and can even cause prices to fall. |
+| <img src="https://raw.githubusercontent.com/SevDevonne/REPOSITORY/main/docs/images/thumbnail-thriving-economy.png" alt="Thriving Economy" width="150"> | <strong>Thriving Economy <i>(Tier VI)</i></strong><br>Trading activity drives shop prices and bounty quantity offered. |
 | <img src="https://raw.githubusercontent.com/SevDevonne/REPOSITORY/main/docs/images/thumbnail-mailbox.png" alt="Munin Mailbox" width="150"> | <strong>Munin Mailbox <i>(Tier VII)</i></strong><br> Build a Munin Mailbox to complete bounties and order goods without leaving your base, subject to a postage fee and delivery time. |
 
 <details>
@@ -47,115 +47,10 @@ Defeat world bosses to unlock upgrades up to Tier VII at each merchant's develop
 | <img src="https://raw.githubusercontent.com/SevDevonne/REPOSITORY/main/docs/images/thumbnail-shop.png" alt="Shop menu" width="150"> | <strong>Global Shops</strong><br>Spend your earnings on goods from the merchants. Stock is shared between players and replenishes periodically. |
 | <img src="https://raw.githubusercontent.com/SevDevonne/REPOSITORY/main/docs/images/thumbnail-leaderboard.png" alt="Leaderboard menu" width="150"> | <strong>Leaderboard</strong><br>See who leads in earnings, resource contributions, completed bounties, and investment in merchant development.|
 
-## How does the economy work?
-
-#### 1. Market Elasticity
-
-Everyday materials maintain relatively stable values, while valuable items fluctuate more. Sensitivity depends on the initial catalogue value, and repeated matching bounty outcomes amplify changes.
-
-| Sensitivity to bounty outcomes | Size of resource value change |
-| :---: | :---: |
-| $\displaystyle s = L+(1-L)\frac{\log(\max(1,v_{\mathrm{initial}}))}{\log(R)}$ | $\displaystyle \delta = s[F+X(n-1)]$ |
-
-![Market elasticity equations](https://raw.githubusercontent.com/SevDevonne/REPOSITORY/main/docs/images/equations-elasticity.png)
-
-<details>
-<summary>Variables and constants</summary>
-
-| Variable | Value | Meaning |
-| :--- | :--- | :--- |
-| $v$ | Variable | Resource *value* per item |
-| $s$ | Variable | *Sensitivity* to bounty outcomes |
-| $\delta$ | Variable | Size of resource value change |
-| $n$ | Variable | *Number* of consecutive matching outcomes |
-| $L$ | 0.005 | *Lowest* possible resource sensitivity |
-| $R$ | 3,000 | *Resource* value corresponding to full sensitivity |
-| $F$ | 0.08 | Value change from the *first* outcome, before sensitivity scaling |
-| $X$ | 0.04 | *Extra* value change per repeated outcome, before sensitivity scaling |
-
-</details>
-
-#### 2. Supply and Demand
+## Supply and Demand
 
 Across merchants, bounty outcomes drive resource values, influencing demand (bounties) and supply (shops). Completed bounties lower values, while viewed bounties replaced without contributions raise them and make resources more likely to be requested again. Changes compound, but values gradually return to normal without further bounty outcomes.
 
-| Resource value multiplier |
-| :---: |
-| $\displaystyle M_{\mathrm{next}} = M_{\mathrm{current}}^{\,2^{-\Delta t/H}}e^{\sigma\delta}$ |
-
-![Supply and demand equations](https://raw.githubusercontent.com/SevDevonne/REPOSITORY/main/docs/images/equations-supply-demand.png)
-
-<details>
-<summary>Variables and constants</summary>
-
-| Variable | Value | Meaning |
-| :--- | :--- | :--- |
-| $M$ | Variable | Resource value *multiplier* |
-| $\sigma$ (Bounty outcome) | −1<br>+1<br>0 | Completed<br>Viewed and replaced without contributions<br>Otherwise |
-| $\Delta t$ | Variable | Elapsed *time* in hours |
-| $H$ | 48 hours | Recovery *half-life*: time for the logarithmic change in value to halve without further bounty outcomes |
-| $e$ | ≈ 2.718 | Mathematical constant used for exponential growth and decay |
-
-</details>
-
-Merchants request and stock more of cheaper resources and less of valuable ones.
-
-| Bounty and shop quantities |
-| :---: |
-| $\displaystyle q_{\mathrm{current}} = \frac{q_{\mathrm{initial}}}{M_{\mathrm{current}}}$ |
-
-![Bounty and shop quantities equation](https://raw.githubusercontent.com/SevDevonne/REPOSITORY/main/docs/images/equations-quantities.png)
-
-<details>
-<summary>Variables and constants</summary>
-
-| Variable | Value | Meaning |
-| :--- | :--- | :--- |
-| $q$ | Variable | *Quantity* requested in a bounty or maximum shop stock |
-
-</details>
-
-Bounty values and shop prices follow the resource value multiplier. Shop prices also account for discounts and inflation.
-
-| Bounty value per item | Shop price per item |
-| :---: | :---: |
-| $\displaystyle v_{\mathrm{current}} = v_{\mathrm{initial}}M_{\mathrm{current}}$ | $\displaystyle p_{\mathrm{current}} = p_{\mathrm{initial}}(1-d)M_{\mathrm{current}}I_{\mathrm{current}}$ |
-
-![Bounty quantities and shop prices equations](https://raw.githubusercontent.com/SevDevonne/REPOSITORY/main/docs/images/equations-prices-stock.png)
-
-<details>
-<summary>Variables and constants</summary>
-
-| Variable | Value | Meaning |
-| :--- | :--- | :--- |
-| $p$ | Variable | Shop *price* per item |
-| $d$ | Variable | Merchant *discount* |
-| $I$ | Variable | *Inflation* multiplier |
-
-</details>
-
-#### 3. Inflation (Thriving Economy)
-
-At Tier VI and above, inflation depends on coins earned through bounties versus coins spent on shop purchases, postage, and merchant upgrades. Inflation compounds rather than adding a fixed amount to prices.
-
-| Inflation multiplier |
-| :---: |
-| $\displaystyle I_{\mathrm{next}} = I_{\mathrm{current}}e^{U\frac{G-C}{B+G+C}}$ |
-
-![Inflation equations](https://raw.githubusercontent.com/SevDevonne/REPOSITORY/main/docs/images/equations-inflation.png)
-
-<details>
-<summary>Variables and constants</summary>
-
-| Variable | Value | Meaning |
-| :--- | :--- | :--- |
-| $G$ | Variable | Coins *gained* |
-| $C$ | Variable | *Coins* spent |
-| $U$ | 0.05 | *Upper* limit on inflation change per refresh (about 5%) |
-| $B$ | 10,000 | Coin activity *buffer*: coins needed for half-strength inflation when only earning or spending |
-| $e$ | ≈ 2.718 | Mathematical constant used to calculate exponential growth and decay |
-
-</details>
 
 ## Upcoming Changes
 
