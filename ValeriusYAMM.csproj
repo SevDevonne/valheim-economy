@@ -675,21 +675,26 @@ try {
     <Error Condition="!Exists('$(MSBuildProjectDirectory)/README.md') Or !Exists('$(MSBuildProjectDirectory)/icon.png')"
            Text="README.md and icon.png are required for Release packaging." />
     <RemoveDir Directories="$(PackageDirectory)" Condition="Exists('$(PackageDirectory)')" />
-    <MakeDir Directories="$(PackageDirectory)/plugins/$(ModName);$(ReleaseDirectory)" />
+    <MakeDir Directories="$(PackageDirectory);$(ReleaseDirectory)" />
     <ItemGroup>
       <ReleaseMetadata Include="$(MSBuildProjectDirectory)/README.md" />
       <ReleaseMetadata Include="$(MSBuildProjectDirectory)/icon.png" />
       <ReleaseMetadata Include="$(IntermediateOutputPath)manifest.json" />
       <ReleaseMetadata Include="$(MSBuildProjectDirectory)/CHANGELOG.md"
                        Condition="Exists('$(MSBuildProjectDirectory)/CHANGELOG.md')" />
+      <ReleaseImages Include="$(MSBuildProjectDirectory)/images/**/*"
+                     Condition="Exists('$(MSBuildProjectDirectory)/images')" />
       <ReleaseAssets Include="$(RuntimeAssetRoot)/**/*"
                      Exclude="$(RuntimeAssetRoot)/**/ModConfig.props;$(RuntimeAssetRoot)/**/ModConfig.jsonc;$(RuntimeAssetRoot)/**/ModConfig.json;$(RuntimeAssetRoot)/**/ModConfig.generated.props;$(ModConfigFile)"
                      Condition="Exists('$(RuntimeAssetRoot)')" />
     </ItemGroup>
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(PackageDirectory)/plugins/$(ModName)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(PackageDirectory)" />
     <Copy SourceFiles="@(ReleaseMetadata)" DestinationFolder="$(PackageDirectory)" />
+    <Copy SourceFiles="@(ReleaseImages)"
+          DestinationFiles="@(ReleaseImages->'$(PackageDirectory)/images/%(RecursiveDir)%(Filename)%(Extension)')"
+          Condition="'@(ReleaseImages)' != ''" />
     <Copy SourceFiles="@(ReleaseAssets)"
-          DestinationFiles="@(ReleaseAssets->'$(PackageDirectory)/plugins/$(ModName)/assets/%(RecursiveDir)%(Filename)%(Extension)')"
+          DestinationFiles="@(ReleaseAssets->'$(PackageDirectory)/assets/%(RecursiveDir)%(Filename)%(Extension)')"
           Condition="'@(ReleaseAssets)' != ''" />
     <ZipDirectory SourceDirectory="$(PackageDirectory)"
                   DestinationFile="$(ReleaseDirectory)/$(ModPackageName)-$(ModVersion).zip" Overwrite="true" />

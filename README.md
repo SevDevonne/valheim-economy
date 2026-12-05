@@ -7,11 +7,11 @@ Discover the Woodland, Agricultural, Beastmaster, Mountaineer, and Industrial me
 
 | | |
 | :--- | :--- |
-| <img height="350" alt="Bounties and shops" src="images/shopMenu.webp"> | **Bounties & Shops**<br>Fulfil personal bounties to earn coins and additional rewards, and spend your earnings on merchant goods. Bounties are unique to each player, while shop stock is shared and replenishes periodically. |
-| <img height="350" alt="Leaderboard" src="images/leaderboardMenu.webp"> | **Leaderboard**<br>See who leads in earnings, resource contributions, completed bounties, and investment in merchant development. |
-| <img height="350" alt="Grand Bounties" src="images/grandBountiesMenu.webp"> | **Grand Bounties *(Tier IV)***<br>25% chance of a more demanding bounty with larger rewards. |
-| <img height="350" alt="Thriving Economy" src="images/thrivingEconomyMenu.webp"> | **Thriving Economy *(Tier VI)***<br>Player trading activity dynamically influences shop prices, stock availability, and bounty requirements. |
-| <img height="250" alt="Munin Mailbox" src="images/muninMailbox.webp"> | **Munin Mailbox *(Tier VII)***<br>Build a Munin Mailbox to complete bounties and order goods without leaving your base, subject to a postage fee and delivery time. |
+| <img alt="Bounties and shops" src="images/shopMenu.webp"> | **Bounties & Shops**<br>Fulfil personal bounties to earn coins and additional rewards, and spend your earnings on merchant goods. Bounties are unique to each player, while shop stock is shared and replenishes periodically. |
+| <img alt="Leaderboard" src="images/leaderboardMenu.webp"> | **Leaderboard**<br>See who leads in earnings, resource contributions, completed bounties, and investment in merchant development. |
+| <img  alt="Grand Bounties" src="images/grandBountiesMenu.webp"> | **Grand Bounties *(Tier IV)***<br>25% chance of a more demanding bounty with larger rewards. |
+| <img alt="Thriving Economy" src="images/thrivingEconomyMenu.webp"> | **Thriving Economy *(Tier VI)***<br>Player trading activity dynamically influences shop prices, stock availability, and bounty requirements. |
+| <img width="750" alt="Munin Mailbox" src="images/muninMailbox.webp"> | **Munin Mailbox *(Tier VII)***<br>Build a Munin Mailbox to complete bounties and order goods without leaving your base, subject to a postage fee and delivery time. |
 
 <details>
 <summary>How do I find or place merchants?</summary>
