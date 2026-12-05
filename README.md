@@ -14,10 +14,10 @@ Discover the Woodland, Agricultural, Beastmaster, Mountaineer, and Industrial me
 
 | | |
 | :--- | :--- |
-| <img height="250" alt="Bounties and shops" src="https://github.com/user-attachments/assets/41e11bb1-ab54-4aea-93e3-58b23a430c50"> | **Bounties & Shops**<br>Fulfil personal bounties to earn coins and additional rewards, and spend your earnings on merchant goods. Bounties are unique to each player, while shop stock is shared and replenishes periodically. |
-| <img height="250" alt="Leaderboard" src="https://github.com/user-attachments/assets/17a6312c-14bb-4ec9-b8c3-94d2716108a9"> | **Leaderboard**<br>See who leads in earnings, resource contributions, completed bounties, and investment in merchant development. |
-| <img height="250" alt="Grand Bounties" src="https://github.com/user-attachments/assets/c27e45ea-85dd-4269-9af8-0e9744a90a21"> | **Grand Bounties *(Tier IV)***<br>25% chance of a more demanding bounty with larger rewards. |
-| <img height="250" alt="Thriving Economy" src="https://github.com/user-attachments/assets/24976ddb-ae68-48b2-9b11-dec0f6afaa02"> | **Thriving Economy *(Tier VI)***<br>Player trading activity dynamically influences shop prices, stock availability, and bounty requirements. |
+| <img height="350" alt="Bounties and shops" src="https://github.com/user-attachments/assets/41e11bb1-ab54-4aea-93e3-58b23a430c50"> | **Bounties & Shops**<br>Fulfil personal bounties to earn coins and additional rewards, and spend your earnings on merchant goods. Bounties are unique to each player, while shop stock is shared and replenishes periodically. |
+| <img height="350" alt="Leaderboard" src="https://github.com/user-attachments/assets/17a6312c-14bb-4ec9-b8c3-94d2716108a9"> | **Leaderboard**<br>See who leads in earnings, resource contributions, completed bounties, and investment in merchant development. |
+| <img height="350" alt="Grand Bounties" src="https://github.com/user-attachments/assets/c27e45ea-85dd-4269-9af8-0e9744a90a21"> | **Grand Bounties *(Tier IV)***<br>25% chance of a more demanding bounty with larger rewards. |
+| <img height="350" alt="Thriving Economy" src="https://github.com/user-attachments/assets/24976ddb-ae68-48b2-9b11-dec0f6afaa02"> | **Thriving Economy *(Tier VI)***<br>Player trading activity dynamically influences shop prices, stock availability, and bounty requirements. |
 | <img height="250" alt="Munin Mailbox" src="https://github.com/user-attachments/assets/7a250571-1576-486f-bbe3-fbd15605f332"> | **Munin Mailbox *(Tier VII)***<br>Build a Munin Mailbox to complete bounties and order goods without leaving your base, subject to a postage fee and delivery time. |
 
 <details>
