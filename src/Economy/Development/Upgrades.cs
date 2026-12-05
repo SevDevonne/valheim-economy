@@ -2,7 +2,7 @@ using System.Linq;
 using System.Collections.Generic;
 using System;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     internal sealed class MerchantUpgradeResource
     {
@@ -65,18 +65,31 @@ namespace valeriusYAMM
                 merchant.ConstructionEndsUtcTicks != 0L || names == null || amounts == null ||
                 names.Length != amounts.Length || names.Length == 0 || names.Length > TransferLimits.MaximumItemTypes ||
                 !amounts.Any(n => n != 0))
+            {
                 return false;
+            }
+
             var expected = MerchantUpgradeCatalog.AdjustmentItems(state, merchant, player, tier, test);
             if (!names.SequenceEqual(expected.Select(x => x.Prefab)))
+            {
+
                 return false;
+            }
+
             for (int i = 0; i < names.Length; i++)
             {
                 int n = amounts[i];
                 if (n < -TransferLimits.MaximumItemAmount || n > TransferLimits.MaximumItemAmount)
+                {
                     return false;
+                }
+
                 if ((n > 0 && n > Math.Max(0, expected[i].Amount - state.Contributed(merchant, names[i]))) ||
                     (n < 0 && -n > state.AvailableContribution(merchant, player, names[i], test)))
+                {
+
                     return false;
+                }
             }
             return true;
         }
@@ -93,14 +106,21 @@ namespace valeriusYAMM
                 {
                     WithdrawalResult result = state.Withdraw(merchant, player, names[i], -n, test);
                     if (!result.Success)
+                    {
+
                         throw new System.InvalidOperationException(string.Format("Validated withdrawal failed: {0}", names[i]));
+                    }
+
                     refunds[i] = result.RefundQuantity;
                 }
                 else if (n > 0)
                 {
                     state.AddContribution(merchant, names[i], n);
                     if (!test)
+                    {
+
                         state.RecordOwnedContribution(merchant.Id, player, merchant.Level, names[i], n);
+                    }
                 }
             }
             return refunds;

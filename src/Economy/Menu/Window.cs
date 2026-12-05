@@ -5,7 +5,7 @@ using Jotunn.Managers;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     public partial class Plugin
     {
@@ -57,7 +57,10 @@ namespace valeriusYAMM
                 Destroy(_nativeRoot);
             }
             if (_nativeNotice != null)
+            {
                 Destroy(_nativeNotice);
+            }
+
             _nativeRoot = null;
             _nativeBackdrop = null;
             _nativeBody = null;
@@ -103,17 +106,29 @@ namespace valeriusYAMM
             if (!NativeMenuAvailable)
             {
                 if (_nativeRoot != null)
+                {
                     ResetNativeMenu();
+                }
+
                 return;
             }
             bool open = IsMenuOpen && Player.m_localPlayer != null && Hud.instance != null;
             if (!open && _nativeRoot != null && _nativeRoot.activeSelf)
+            {
                 _nativeRoot.SetActive(false);
+            }
+
             if (open && _nativeRoot == null)
+            {
                 CreateNativeRoot();
+            }
+
             if (open && _nativeRoot != null && !_nativeRoot.activeSelf)
+            {
                 _nativeRoot.SetActive(true);
+            }
             // Allow players to walk away to close the menu.
+
             if (open != _nativeVisible)
             {
                 _nativeVisible = open;
@@ -128,19 +143,28 @@ namespace valeriusYAMM
                 if (open && !_nativeDirty)
                 {
                     if (_nativeContent == null || !_nativeContent.SequenceEqual(ReadMenuContent()))
+                    {
+
                         _nativeDirty = true;
+                    }
                     else if (_navigation.IsTrading)
+                    {
                         _nativeStockDirty = true;
+                    }
                 }
             }
             // Delay row movement and rebuilds while the player is using controls.
             bool editingQuantity = false;
             for (int i = 0; open && i < _nativeQuantityFields.Count; i++)
+            {
+
                 if (_nativeQuantityFields[i] != null && _nativeQuantityFields[i].isFocused)
                 {
                     editingQuantity = true;
                     break;
                 }
+            }
+
             bool navigationChanged = _renderedPage != _navigation.Page ||
                 _renderedDialog != _navigation.ActiveDialog ||
                 _renderedReview != _navigation.Has(MenuDialog.DepositReview);
@@ -166,12 +190,18 @@ namespace valeriusYAMM
             {
                 _nativeNextRefresh = Time.unscaledTime + 0.35f;
                 if (_nativeRefreshTimer != null && State != null)
+                {
                     _nativeRefreshTimer.text = "Refresh in " + ShortRemaining(
                         Math.Max(0L, State.NextGlobalOfferRefreshUtcTicks - DateTime.UtcNow.Ticks));
+                }
+
                 if (_nativeCommissionTimer != null && State != null && Player.m_localPlayer != null)
+                {
                     _nativeCommissionTimer.text = FormatCooldown(State.CooldownRemainingTicks(
                         _merchant, Player.m_localPlayer.GetPlayerID(), DateTime.UtcNow.Ticks,
                         ContractCooldownMinutes.Value));
+                }
+
                 if (_nativeConstructionProgress != null && State != null)
                 {
                     MerchantState construction = State.FindMerchant(_merchant);
@@ -180,7 +210,10 @@ namespace valeriusYAMM
                 RefreshCartFooter();
                 if (_contributionInventory.HasValue && _navigation.ActiveDialog == MenuDialog.Contributions &&
                     !_navigation.Has(MenuDialog.DepositReview) && _contributionInventory.Value != ContributionInventory())
+                {
                     _nativeDirty = true;
+                }
+
                 if (State != null && !IsMailbox && !IsLeaderboard && _navigation.ActiveDialog == MenuDialog.None)
                 {
                     int fingerprint = AvailabilityFingerprint();
@@ -197,16 +230,24 @@ namespace valeriusYAMM
         private void FitWindow()
         {
             if (_nativeRoot == null)
+            {
                 return;
+            }
+
             RectTransform rect = _nativeRoot.GetComponent<RectTransform>();
             RectTransform parent = rect.parent as RectTransform;
             if (parent == null || parent.rect.width <= 0f || parent.rect.height <= 0f)
+            {
                 return;
+            }
+
             float scale = Mathf.Min(1.16f, Mathf.Min(parent.rect.width / (rect.rect.width + 40f),
                 parent.rect.height / (rect.rect.height + 60f)));
             Vector3 target = Vector3.one * scale;
             if (rect.localScale != target)
+            {
                 rect.localScale = target;
+            }
         }
 
         private void CreateNativeRoot()
@@ -224,7 +265,10 @@ namespace valeriusYAMM
         private void RebuildNativeWindow()
         {
             if (_nativeRoot == null)
+            {
                 return;
+            }
+
             if (_nativeBody != null)
             {
                 if (_nativeCommodityList != null)
@@ -244,9 +288,14 @@ namespace valeriusYAMM
             {
                 height = (maxDevelopment ? 57f : 78f) + DevelopmentFrameHeight(merchant) + 30f;
                 if (_navigation.Has(MenuDialog.Contributions) || _navigation.Has(MenuDialog.Upgrade))
+                {
                     height = Mathf.Max(height, 670f);
+                }
+
                 if (!string.IsNullOrEmpty(_tradeMessage))
+                {
                     height += 22f;
+                }
             }
             float rootWidth = development && !_navigation.Has(MenuDialog.Contributions)
                 ? (maxDevelopment ? 500f : 740f) : 880f;
@@ -282,7 +331,10 @@ namespace valeriusYAMM
             _renderedDialog = _navigation.ActiveDialog;
             _renderedReview = _navigation.Has(MenuDialog.DepositReview);
             if (GalleryActive)
+            {
                 MakeGalleryReadOnly(_nativeBody);
+            }
+
             else
             {
                 _nativeContent = ReadMenuContent();
@@ -295,7 +347,10 @@ namespace valeriusYAMM
             if (_nativeVisible)
             {
                 if (_nativeNotice != null)
+                {
                     Destroy(_nativeNotice);
+                }
+
                 _nativeNotice = null;
                 _nativeNoticeText = null;
                 return;
@@ -307,12 +362,21 @@ namespace valeriusYAMM
                 _nativeNoticeText = null;
             }
             if (string.IsNullOrEmpty(_eventTitle) || Time.unscaledTime >= _eventUntil)
+            {
                 return;
+            }
+
             string display = _eventTitle + "\n" + _eventDetail;
             if (_nativeNotice != null && _nativeNoticeText == display)
+            {
                 return;
+            }
+
             if (_nativeNotice != null)
+            {
                 Destroy(_nativeNotice);
+            }
+
             _nativeNotice = GUIManager.Instance.CreateWoodpanel(
                 GUIManager.CustomGUIFront.transform,
                 new Vector2(0.5f, 0.86f), new Vector2(0.5f, 0.86f),
@@ -327,7 +391,11 @@ namespace valeriusYAMM
         {
             long seconds = (long)Math.Ceiling(Math.Max(0L, ticks) / (double)TimeSpan.TicksPerSecond);
             if (seconds >= 3600)
+            {
+
                 return (seconds / 3600) + "h " + (seconds % 3600 / 60) + "m";
+            }
+
             if (seconds >= 60)
             {
                 long minutes = (seconds + 59) / 60;
@@ -340,7 +408,10 @@ namespace valeriusYAMM
         {
             var content = new List<object> { _navigation.Page, _merchant, MenuState != null };
             if (MenuState == null || Player.m_localPlayer == null)
+            {
                 return content;
+            }
+
             if (IsMailbox)
             {
                 if (_mailInbox)
@@ -356,7 +427,9 @@ namespace valeriusYAMM
                 {
                     content.Add(ReadyMail > 0);
                     foreach (string merchant in EconomyState.Types)
+                    {
                         content.Add(Tuning.Progression.HasRemoteTrading(MenuState.Tier(merchant)));
+                    }
                 }
                 return content;
             }
@@ -388,7 +461,10 @@ namespace valeriusYAMM
                 return content;
             }
             if (_navigation.IsTrading)
+            {
                 ReadTradingContent(content);
+            }
+
             return content;
         }
 
@@ -410,10 +486,15 @@ namespace valeriusYAMM
                 foreach (BountyItem item in contract.Items)
                 {
                     if (item == null)
+                    {
                         continue;
+                    }
+
                     content.Add(assignment?.Deposited(item.Prefab) ?? 0);
                     if (_navigation.Has(MenuDialog.Contributions))
+                    {
                         content.Add(assignment?.WithdrawableDeposit(item.Prefab, MenuTestMode) ?? 0);
+                    }
                 }
             }
             // Rebuild rows only when catalogue items change, not prices or stock.
@@ -434,7 +515,10 @@ namespace valeriusYAMM
             content.Add(MenuHighestUnlockedTier());
             content.Add(MenuTestMode);
             if (merchant.Level >= Progression.MaximumTier || merchant.ConstructionEndsUtcTicks > 0)
+            {
                 return;
+            }
+
             bool editing = _navigation.Has(MenuDialog.Contributions);
             long player = Player.m_localPlayer.GetPlayerID();
             var items = editing
@@ -445,7 +529,9 @@ namespace valeriusYAMM
                 content.Add(item.Prefab);
                 content.Add(EconomyState.ContributionTotal(merchant, item.Prefab));
                 if (editing)
+                {
                     content.Add(MenuState.AvailableContribution(merchant, player, item.Prefab, MenuTestMode));
+                }
             }
             if (_navigation.Has(MenuDialog.Upgrade))
             {
@@ -453,7 +539,10 @@ namespace valeriusYAMM
                 foreach (Contribution entry in merchant.Contributions)
                 {
                     if (entry == null || entry.Amount <= 0)
+                    {
                         continue;
+                    }
+
                     content.Add(entry.Prefab);
                     content.Add(entry.Amount);
                 }
@@ -463,13 +552,24 @@ namespace valeriusYAMM
         private int AvailabilityFingerprint()
         {
             if (State == null || Player.m_localPlayer == null || IsMailbox || IsLeaderboard)
+            {
                 return 0;
+            }
+
             if (IsDevelopment)
+            {
+
                 return HighestUnlockedTier();
+            }
+
             int fingerprint = MailMode && CanPayPostage ? 2 : 0;
             if (_nativeCommissionTimer != null && State.CooldownRemainingTicks(_merchant,
                 Player.m_localPlayer.GetPlayerID(), DateTime.UtcNow.Ticks, ContractCooldownMinutes.Value) <= 0)
+            {
+
                 fingerprint += 1;
+            }
+
             return fingerprint;
         }
     }

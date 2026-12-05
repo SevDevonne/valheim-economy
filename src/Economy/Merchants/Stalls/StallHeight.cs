@@ -1,6 +1,6 @@
 using System;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.Globalization;
     using global::UnityEngine;
@@ -49,10 +49,16 @@ namespace valeriusYAMM
             foreach (MerchantStallController stall in UnityEngine.Object.FindObjectsByType<MerchantStallController>(FindObjectsSortMode.None))
             {
                 if (!stall.TryGetHeightTarget(out string candidate))
+                {
                     continue;
+                }
+
                 float squared = (stall.transform.position - player).sqrMagnitude;
                 if (squared > distance)
+                {
                     continue;
+                }
+
                 distance = squared;
                 nearest = stall;
                 file = candidate;
@@ -82,7 +88,10 @@ namespace valeriusYAMM
         internal static void Update(bool economyMenuOpen)
         {
             if (_file == null)
+            {
                 return;
+            }
+
             if (!CanTest() || _target == null || Plugin.WorldUid != _world ||
                 !_target.TryGetHeightTarget(out string file) || file != _file)
             {
@@ -91,10 +100,16 @@ namespace valeriusYAMM
             }
             if (economyMenuOpen || global::Console.IsVisible() || InventoryGui.IsVisible() ||
                 global::Menu.IsVisible() || TextInput.IsVisible() || (Chat.instance != null && Chat.instance.HasFocus()))
+            {
                 return;
+            }
+
             int direction = Input.GetKeyDown(KeyCode.PageUp) ? 1 : Input.GetKeyDown(KeyCode.PageDown) ? -1 : 0;
             if (direction == 0)
+            {
                 return;
+            }
+
             float step = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? 1f : .1f;
             _offset = Mathf.Round((_offset + direction * step) * 100f) / 100f;
             Report();
@@ -119,7 +134,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.Collections.Generic;
     using global::System.Linq;

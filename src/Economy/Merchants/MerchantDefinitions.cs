@@ -1,6 +1,6 @@
 using System;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.Collections.Generic;
     using global::System.Linq;
@@ -16,7 +16,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     internal enum MerchantId
     {
@@ -50,7 +50,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     internal static class Prefabs
     {

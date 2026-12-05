@@ -2,7 +2,7 @@ using System.Linq;
 using System;
 using UnityEngine;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.Collections.Generic;
 
@@ -15,17 +15,25 @@ namespace valeriusYAMM
                 names.Any(name => string.IsNullOrEmpty(name) || name.Length > 100) || amounts.Any(amount => amount <= 0) ||
                 names.Distinct(StringComparer.Ordinal).Count() != names.Length ||
                 State.HasClaim(player))
+            {
                 return false;
+            }
 
             var requested = new Dictionary<string, int>(StringComparer.Ordinal);
             for (int i = 0; i < names.Length; i++)
+            {
                 requested.Add(names[i], amounts[i]);
+            }
+
             long now = DateTime.UtcNow.Ticks;
             var available = ReadyMailGroups(PlayerMail(player), now)
                 .Where(group => requested.ContainsKey(group.Key))
                 .ToDictionary(group => group.Key, group => group.Sum(item => (long)item.Amount), StringComparer.Ordinal);
             if (requested.Any(entry => !available.TryGetValue(entry.Key, out long amount) || entry.Value != Math.Min(int.MaxValue, amount)))
+            {
+
                 return false;
+            }
 
             return State.RemoveParcelItems(player, now, requested, Save);
         }
@@ -36,19 +44,31 @@ namespace valeriusYAMM
             bool all = string.IsNullOrEmpty(selected); // Retain support for the previous Collect All request.
             string[] names = all ? Array.Empty<string>() : selected.Split('|');
             if (names.Length > MaximumParcels * TransferLimits.MaximumItemTypes || names.Any(name => string.IsNullOrEmpty(name) || name.Length > 100))
+            {
                 return false;
+            }
+
             var selection = new HashSet<string>(names, StringComparer.Ordinal);
             claim = State.Claim(player);
             if (claim != null)
+            {
                 return all || claim.Items.All(item => selection.Contains(item.Prefab)); // Resume an existing offer without expanding it.
+            }
+
             var items = ReadyItems(PlayerMail(player)).Where(i => Compatibility.Registered(i.Prefab) &&
                 (all || selection.Contains(i.Prefab))).Take(MaximumParcels * TransferLimits.MaximumItemTypes).ToList();
             if (items.Count == 0)
+            {
                 return false;
+            }
+
             claim = new MailClaim { Player = player, Id = Guid.NewGuid().ToString("N"), Selected = selected, Items = items };
             State.AddClaim(claim);
             if (Save())
+            {
                 return true;
+            }
+
             State.RemoveClaim(claim.Player, claim.Id);
             claim = null;
             return false;
@@ -57,12 +77,22 @@ namespace valeriusYAMM
         private bool TryCompleteClaim(long player, string id, int[] delivered)
         {
             if (string.IsNullOrEmpty(id))
+            {
                 return false;
+            }
+
             if (State.HasAcknowledgement(player, id))
+            {
                 return true;
+            }
+
             var claim = State.Claim(player, id);
             if (claim == null || delivered == null || delivered.Length != claim.Items.Count)
+            {
+
                 return false;
+            }
+
             long now = DateTime.UtcNow.Ticks;
             var available = ReadyMailGroups(PlayerMail(player), now)
                 .ToDictionary(group => group.Key, group => group.Sum(item => (long)item.Amount), StringComparer.Ordinal);
@@ -72,10 +102,17 @@ namespace valeriusYAMM
                 MailItem item = claim.Items[i];
                 if (item == null || string.IsNullOrEmpty(item.Prefab) || delivered[i] < 0 ||
                     delivered[i] > item.Amount || requested.ContainsKey(item.Prefab))
+                {
                     return false;
+                }
+
                 available.TryGetValue(item.Prefab, out long quantity);
                 if (delivered[i] > quantity)
+                {
+
                     return false;
+                }
+
                 requested.Add(item.Prefab, delivered[i]);
             }
             return State.RemoveParcelItems(player, now, requested, Save, id);
@@ -91,7 +128,11 @@ namespace valeriusYAMM
             total = 0;
             if (!CanQueueMail(player) || names.Length == 0 || names.Length > TransferLimits.MaximumItemTypes ||
                 names.Distinct(StringComparer.Ordinal).Count() != names.Length || input.Length != names.Length * 2)
+            {
+
                 return false;
+            }
+
             var cart = new List<CartOrder>();
             long price = fee;
             int tier = State.Tier(merchant);
@@ -103,13 +144,23 @@ namespace valeriusYAMM
                     !MerchantBuyCatalog.IsUnlocked(listing, tier, State) ||
                     ItemRequestedByActiveCommission(merchant, player, names[i], test) || quantity <= 0 || quantity > TransferLimits.MaximumCartQuantity ||
                     State.AvailableStock(merchant, names[i], listing.BaseStock) < quantity)
+                {
                     return false;
+                }
+
                 int unit = MerchantBuyCatalog.DiscountedUnitPrice(listing, tier, State);
                 if (expected != unit)
+                {
                     return false;
+                }
+
                 price += (long)quantity * unit;
                 if (price > TransferLimits.MaximumItemAmount)
+                {
+
                     return false; // Existing inventory RPC amount limit.
+                }
+
                 cart.Add(new CartOrder { Listing = listing, Quantity = quantity, UnitPrice = unit });
             }
             orders = cart.ToArray();
@@ -120,8 +171,10 @@ namespace valeriusYAMM
         private void ReserveMailCart(IEnumerable<CartOrder> orders)
         {
             foreach (var order in orders)
+            {
                 State.SetStock(order.Listing.Merchant, order.Listing.Prefab,
                     State.Stock(order.Listing.Merchant, order.Listing.Prefab, order.Listing.BaseStock) - order.Quantity);
+            }
         }
 
         private void CompleteMailCart(long player, IEnumerable<CartOrder> orders, int total, bool instant)
@@ -130,14 +183,19 @@ namespace valeriusYAMM
             if (!instant)
             {
                 foreach (var order in orders)
+                {
                     State.RecordShopSale(order.Listing.Merchant, order.Listing.Prefab, order.Quantity);
+                }
             }
         }
 
         private void StartMailCheckout()
         {
             if (_mailCartToken != 0 || _cartOrders.Count == 0 || _cartTotal + Postage > MenuInventoryAmount(Prefabs.Coins))
+            {
                 return;
+            }
+
             string[] names = _cartOrders.Select(o => o.Listing.Prefab).ToArray();
             int[] amounts = _cartOrders.SelectMany(o => new[] { o.Quantity, o.UnitPrice }).ToArray();
             if (names.Length > TransferLimits.MaximumItemTypes || _cartTotal + Postage > TransferLimits.MaximumItemAmount)
@@ -148,14 +206,20 @@ namespace valeriusYAMM
             if (RemoteClient)
             {
                 if (!NetworkReady)
+                {
                     return;
+                }
+
                 SendMerchantRequest(Request.MailCart, _merchant, string.Join("|", names), Postage, amounts);
                 _mailCartToken = _requestSequence;
                 _cartActive = true;
                 return;
             }
             if (!ValidateLocalPostage(out int fee))
+            {
                 return;
+            }
+
             long player = Player.m_localPlayer.GetPlayerID();
             if (!TryMailCart(_merchant, player, names, amounts, fee, TestModeActive, out var orders, out int total))
             {
@@ -185,7 +249,10 @@ namespace valeriusYAMM
         {
             _mailCartToken = 0;
             foreach (CartOrder order in _cartOrders)
+            {
                 _shopAmounts[order.Listing.Key] = 0;
+            }
+
             StopCartCheckout();
             _buyFeedback = _tradeMessage = null;
             _nativeDirty = true;
@@ -198,7 +265,10 @@ namespace valeriusYAMM
         {
             fee = 0;
             if (!MailMode)
+            {
                 return true;
+            }
+
             if (Player.m_localPlayer == null || QuotePostage(_merchant, Player.m_localPlayer.transform.position, out _, out fee) != null || fee != _mailFee)
             {
                 BuyFeedback("Postage changed or merchant unavailable. Reopen mailbox.");
@@ -217,12 +287,24 @@ namespace valeriusYAMM
         {
             var payment = new Dictionary<string, int>(StringComparer.Ordinal);
             if (!tx.Free && tx.Kind != Request.MailCart)
+            {
+
                 for (int i = 0; i < tx.Items.Length; i++)
+                {
+
                     if (tx.Amounts[i] > 0)
+                    {
                         payment[tx.Items[i]] = tx.Amounts[i];
+                    }
+                }
+            }
+
             int fee = tx.Kind == Request.MailCart ? tx.Coins : tx.Postage;
             if (fee > 0)
+            {
                 payment[Prefabs.Coins] = (payment.TryGetValue(Prefabs.Coins, out int old) ? old : 0) + fee;
+            }
+
             names = payment.Keys.ToArray();
             amounts = names.Select(n => payment[n]).ToArray();
         }
@@ -246,44 +328,75 @@ namespace valeriusYAMM
             var items = rewards.Where(r => r != null && r.Amount > 0)
                 .Select(r => new MailItem { Prefab = r.Prefab, Amount = r.Amount }).ToList();
             if (items.Count == 0)
+            {
                 return;
+            }
+
             State.AddParcel(new MailParcel { Player = player, Arrives = instant ? 0L : DateTime.UtcNow.AddMinutes(DeliveryMinutes).Ticks, Items = items });
         }
 
         private void UpdateAdminMail()
         {
             if (ZNet.instance == null || !ZNet.instance.IsServer() || !World.IsHost(WorldUid))
+            {
                 return;
+            }
+
             long now = DateTime.UtcNow.Ticks;
             if (!State.HasPendingMail(now))
+            {
                 return;
+            }
+
             var players = new HashSet<long>();
             if (Player.m_localPlayer != null && AdminTestMode.Value)
             {
                 long local = Player.m_localPlayer.GetPlayerID();
                 if (local != 0L)
+                {
                     players.Add(local);
+                }
             }
             var peers = new List<ZNetPeer>();
             foreach (ZNetPeer peer in ZNet.instance.GetPeers())
             {
                 if (peer == null || !peer.IsReady() || !ServerAllowsAdminTest(peer))
+                {
                     continue;
+                }
+
                 long player = ResolvePeerPlayerID(peer);
                 if (player <= 0L)
+                {
                     continue;
+                }
+
                 peer.m_playerID = player;
                 players.Add(player);
                 peers.Add(peer);
             }
             if (players.Count == 0)
+            {
                 return;
+            }
+
             if (!State.ExpediteMail(players, now, Save, out var notified))
+            {
                 return;
+            }
+
             if (NetworkReady)
+            {
+
                 foreach (ZNetPeer peer in peers)
+                {
+
                     if (notified.Contains(peer.m_playerID))
+                    {
                         SendState(peer.m_uid, 0L);
+                    }
+                }
+            }
         }
 
         private int MailCount => Player.m_localPlayer == null || State == null ? 0 : RemoteClient
@@ -295,16 +408,24 @@ namespace valeriusYAMM
         private void TrackMailDispatch(Request action, long token)
         {
             if (!Protocol.IsPostal(action))
+            {
                 return;
+            }
+
             if (_mailDispatches.Count >= 32)
+            {
                 _mailDispatches.Remove(_mailDispatches.Min());
+            }
+
             _mailDispatches.Add(token);
         }
 
         private void CompleteMailDispatch(long token)
         {
             if (_mailDispatches.Remove(token))
+            {
                 MailboxTerminal.Dispatch();
+            }
         }
 
         private void UpdateMail()
@@ -318,7 +439,10 @@ namespace valeriusYAMM
                 _remoteMail.Clear();
                 _mailReceipt.Clear();
                 if (IsMailbox || _navigation.Page == MenuPage.PostalTrade)
+                {
                     CloseMerchantWindow();
+                }
+
                 _mailInbox = false;
                 _mailDiscard = null;
                 _mailSelected.Clear();
@@ -332,12 +456,18 @@ namespace valeriusYAMM
                 _nextNetworkSync = 0f;
             }
             if (Time.unscaledTime < _nextMailUpdate)
+            {
                 return;
+            }
+
             _nextMailUpdate = Time.unscaledTime + .5f;
             bool loaded = world != 0L && player != 0L && State != null &&
                 (RemoteClient ? _clientWorld == world : World.HostUid == world);
             if (loaded && MailPresence.Ready < 0 && MailPresence.Observe(ReadyMail, MailCount) && IsMailbox)
+            {
                 _nativeDirty = true;
+            }
+
             UpdateMailRecovery();
             UpdatePaymentRecovery();
             UpdateAdminMail();
@@ -359,9 +489,14 @@ namespace valeriusYAMM
                 _nativeDirty = true;
             }
             if (!loaded)
+            {
                 return;
+            }
+
             if (MailPresence.Observe(ReadyMail, MailCount) && IsMailbox)
+            {
                 _nativeDirty = true;
+            }
         }
         private float _nextMailUpdate;
 
@@ -397,7 +532,11 @@ namespace valeriusYAMM
         {
             int count = package.ReadInt();
             if (count < 0 || count > MaximumParcels)
+            {
+
                 throw new System.IO.InvalidDataException("Invalid mail count");
+            }
+
             var parcels = new List<MailParcel>();
             for (int i = 0; i < count; i++)
             {
@@ -421,7 +560,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.IO;
     using global::System.Xml.Serialization;
@@ -480,21 +619,33 @@ namespace valeriusYAMM
         {
             if (_mailWorld == 0 || _mailPlayer == 0 || State == null ||
                 (RemoteClient ? _clientWorld != _mailWorld : World.HostUid != _mailWorld))
+            {
                 return;
+            }
+
             if (!_mailRecoveryLoaded)
             {
                 _mailRecoveryLoaded = true;
                 try
                 {
                     if (File.Exists(MailRecoveryPath))
+                    {
+
                         using (var stream = File.OpenRead(MailRecoveryPath))
+                        {
                             _mailRecovery = (MailRecovery)MailRecoveryXml.Deserialize(stream);
+                        }
+                    }
+
                     _mailRecoveryBlocked = _mailRecovery != null && !_mailRecovery.Applied;
                 }
                 catch (Exception ex) { _mailRecoveryBlocked = true; Log.LogError(string.Format("Mail recovery journal unreadable: {0}", ex)); }
             }
             if (_mailRecoveryBlocked || _mailRecovery == null || !_mailRecovery.Applied || Time.unscaledTime < _nextMailRecovery)
+            {
                 return;
+            }
+
             _nextMailRecovery = Time.unscaledTime + 5f;
             AcknowledgeMail();
         }
@@ -502,25 +653,43 @@ namespace valeriusYAMM
         private void AcceptMailOffer(string id, MailItem[] items)
         {
             if (!_mailRecoveryLoaded)
+            {
                 UpdateMailRecovery();
+            }
+
             if (_mailRecoveryBlocked || !_mailRecoveryLoaded || _mailWorld == 0 || _mailPlayer == 0)
+            {
                 return;
+            }
+
             if (_mailRecovery != null)
             {
                 if (_mailRecovery.Id == id && _mailRecovery.Applied)
+                {
                     AcknowledgeMail();
+                }
+
                 return;
             }
             _mailRecovery = new MailRecovery { Id = id, Items = items, Delivered = new int[items.Length] };
             if (!PersistMailRecovery())
+            {
                 return;
+            }
+
             try
             {
                 for (int i = 0; i < items.Length; i++)
+                {
                     _mailRecovery.Delivered[i] = StoreMailItem(items[i]);
+                }
+
                 _mailRecovery.Applied = true;
                 if (!PersistMailRecovery())
+                {
                     return;
+                }
+
                 AcknowledgeMail();
             }
             catch (Exception ex)
@@ -536,20 +705,30 @@ namespace valeriusYAMM
         private void AcknowledgeMail()
         {
             if (_mailRecovery == null || !_mailRecovery.Applied || _mailRecoveryBlocked)
+            {
                 return;
+            }
+
             if (RemoteClient)
             {
                 if (NetworkReady)
+                {
                     SendMerchantRequest(Request.MailAck, EconomyState.Types.First(), _mailRecovery.Id, 0, _mailRecovery.Delivered);
+                }
             }
             else if (TryCompleteClaim(_mailPlayer, _mailRecovery.Id, _mailRecovery.Delivered))
+            {
                 CompleteMailReceipt(_mailRecovery.Id);
+            }
         }
 
         private void CompleteMailReceipt(string id)
         {
             if (_mailRecovery == null || _mailRecovery.Id != id || !_mailRecovery.Applied)
+            {
                 return;
+            }
+
             try
             {
                 File.Delete(MailRecoveryPath);
@@ -559,7 +738,10 @@ namespace valeriusYAMM
             {
                 int amount = _mailRecovery.Delivered[i];
                 if (amount <= 0)
+                {
                     continue;
+                }
+
                 string prefab = _mailRecovery.Items[i].Prefab;
                 _mailReceipt.TryGetValue(prefab, out long previous);
                 _mailReceipt[prefab] = previous + amount;

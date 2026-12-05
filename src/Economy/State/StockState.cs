@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     public partial class EconomyState
     {
@@ -14,7 +14,11 @@ namespace valeriusYAMM
         {
             var entry = FindStock(merchant, prefab);
             if (entry != null)
+            {
+
                 return BoundedCapacity(merchant, prefab, baseCap, entry);
+            }
+
             return DynamicCapacity(merchant, prefab, baseCap);
         }
 
@@ -38,10 +42,16 @@ namespace valeriusYAMM
             {
                 var listing = MerchantBuyCatalog.Find(entry.Merchant, entry.Prefab);
                 if (listing == null)
+                {
                     continue;
+                }
+
                 int capacity = BoundedCapacity(entry.Merchant, entry.Prefab, listing.BaseStock, entry);
                 if (resetMarketCapacity)
+                {
                     capacity = Math.Min(capacity, DynamicCapacity(entry.Merchant, entry.Prefab, listing.BaseStock));
+                }
+
                 int remaining = Math.Max(0, Math.Min(capacity, entry.Remaining));
                 if (capacity != entry.Capacity || remaining != entry.Remaining)
                 {
@@ -57,7 +67,11 @@ namespace valeriusYAMM
         {
             var entry = FindStock(merchant, prefab);
             if (entry == null)
+            {
+
                 return DynamicCapacity(merchant, prefab, cap);
+            }
+
             int limit = BoundedCapacity(merchant, prefab, cap, entry);
             return Math.Max(0, Math.Min(limit, entry.Remaining));
         }
@@ -100,9 +114,14 @@ namespace valeriusYAMM
             return () =>
             {
                 if (entry == null)
+                {
                     _stocks.Remove((merchant, prefab));
+                }
                 else
+                {
                     entry.Remaining = remaining;
+                }
+
                 restoreMarket();
             };
         }
@@ -119,7 +138,11 @@ namespace valeriusYAMM
         public bool EnsurePremiumOffers()
         {
             if (PremiumOfferSerial != 0)
+            {
+
                 return false;
+            }
+
             RotatePremiumOffers();
             return true;
         }
@@ -159,7 +182,10 @@ namespace valeriusYAMM
         public void RefillBuyStock()
         {
             foreach (var item in MerchantBuyCatalog.All.Where(x => !x.Premium))
+            {
                 Restock(item);
+            }
+
             RotatePremiumOffers();
         }
     }

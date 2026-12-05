@@ -38,20 +38,39 @@ namespace ValeriusLocationGenerator
         private static Definition Find(ZoneSystem.ZoneLocation location)
         {
             if (location == null || location.m_prefabName == null)
+            {
+
                 return null;
+            }
+
             return Definitions.TryGetValue(location.m_prefabName, out Definition definition) ? definition : null;
         }
 
         public static bool Register(Definition definition, Action<GameObject> populate)
         {
             if (_log == null)
+            {
+
                 throw new System.InvalidOperationException("Initialize the location generator before registration.");
+            }
+
             if (definition == null)
+            {
+
                 throw new ArgumentNullException(nameof(definition));
+            }
+
             if (populate == null)
+            {
+
                 throw new ArgumentNullException(nameof(populate));
+            }
+
             if (IsRegistered(definition.Name))
+            {
+
                 return true;
+            }
 
             GameObject container = ZoneManager.Instance.CreateLocationContainer(definition.Name);
             populate(container);
@@ -63,7 +82,10 @@ namespace ValeriusLocationGenerator
             var custom = new CustomLocation(container, false, definition.Config);
             custom.Location.m_noBuild = false; // Persistent footprint protection is independent of the proxy.
             if (!ZoneManager.Instance.AddCustomLocation(custom))
+            {
+
                 return false;
+            }
 
             Definitions.Add(definition.Name, definition);
             return true;
@@ -92,6 +114,5 @@ namespace ValeriusLocationGenerator
             ground.SetActive(true);
             return ground;
         }
-
     }
 }

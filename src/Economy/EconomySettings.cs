@@ -3,7 +3,7 @@ using ValeriusLocationGenerator;
 using System;
 using BepInEx.Configuration;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     internal static class SettingNames
     {
@@ -14,7 +14,6 @@ namespace valeriusYAMM
         internal const string GrandChance = "GrandCommissionChancePercent";
         internal const string Refresh = "OfferRefreshMinutes";
     }
-
 
     public partial class Plugin
     {
@@ -30,16 +29,24 @@ namespace valeriusYAMM
             ContractCooldownMinutes.SettingChanged += (_, __) =>
             {
                 if (State == null || ZNet.instance == null || !ZNet.instance.IsServer())
+                {
                     return;
+                }
+
                 if (State.ResetCooldownsForConfig(ContractCooldownMinutes.Value))
+                {
                     Save();
+                }
             };
             BuildMinutes = Config.Bind(LocationSettings.General, SettingNames.Construction, 15,
                 new ConfigDescription("Construction duration in minutes for new upgrades.", new AcceptableValueRange<int>(1, 1440), new ConfigurationManagerAttributes { IsAdminOnly = true }));
             BuildMinutes.SettingChanged += (_, __) =>
             {
                 if (State == null || ZNet.instance == null || !ZNet.instance.IsServer())
+                {
                     return;
+                }
+
                 State.ConstructionMinutes = Math.Max(1, BuildMinutes.Value);
                 Save();
             };
@@ -50,7 +57,10 @@ namespace valeriusYAMM
             RequireWorldKeyForUpgrade.SettingChanged += (_, __) =>
             {
                 if (ZNet.instance == null || !ZNet.instance.IsServer())
+                {
                     return;
+                }
+
                 _nativeDirty = true;
                 World.AdvanceRevision();
                 NotifyEconomyChanged();
@@ -68,7 +78,10 @@ namespace valeriusYAMM
             BountyCatalog.RefreshMinutes.SettingChanged += (_, __) =>
             {
                 if (State == null || ZNet.instance == null || !ZNet.instance.IsServer())
+                {
                     return;
+                }
+
                 State.NextGlobalOfferRefreshUtcTicks = DateTime.UtcNow.AddMinutes(BountyCatalog.RefreshMinutes.Value).Ticks;
                 State.DropUnstarted();
                 State.RefillBuyStock();

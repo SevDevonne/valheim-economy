@@ -4,7 +4,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     public partial class Plugin
     {
@@ -34,26 +34,38 @@ namespace valeriusYAMM
             count = 0;
             total = 0L;
             if (MenuState == null || string.IsNullOrEmpty(_merchant))
+            {
                 return;
+            }
+
             int tier = MenuState.Tier(_merchant);
             BountySpec contract = null;
             bool readContract = false;
             foreach (BuyListing listing in MerchantBuyCatalog.Eligible(_merchant, tier, MenuState))
             {
                 if (!_shopAmounts.TryGetValue(listing.Key, out int amount) || amount <= 0)
+                {
                     continue;
+                }
+
                 if (!readContract)
                 {
                     contract = MenuPurchaseContract(_merchant);
                     readContract = true;
                 }
                 if (MenuItemRequested(contract, listing.Prefab))
+                {
                     continue;
+                }
+
                 int unit = MerchantBuyCatalog.DiscountedUnitPrice(listing, tier, MenuState);
                 int stock = MenuState.AvailableStock(listing.Merchant, listing.Prefab, listing.BaseStock);
                 int limit = StockLimit(stock, unit);
                 if (limit <= 0)
+                {
                     continue;
+                }
+
                 int quantity = Math.Min(amount, limit);
                 count = checked(count + quantity);
                 total += (long)unit * quantity;
@@ -68,36 +80,57 @@ namespace valeriusYAMM
         private void ResetCartSelection()
         {
             if (CheckoutBusy || _navigation.Has(MenuDialog.Cart) || GalleryActive)
+            {
                 return;
+            }
+
             foreach (NativeStockRow row in _nativeStockRows)
+            {
                 _shopAmounts[row.Key] = 0;
+            }
+
             RefreshShopStock(forceText: true);
         }
 
         private void RefreshCartFooter()
         {
             if (_nativeCartButton == null || MenuState == null)
+            {
                 return;
+            }
+
             ReadCart(null, out int amount, out long cost);
             int balance = MenuInventoryAmount(Prefabs.Coins);
             if (amount > 0)
+            {
                 cost += Postage;
+            }
+
             bool enabled = amount > 0 && cost > 0 && cost <= balance && cost <= int.MaxValue && !CheckoutBusy && !_navigation.Has(MenuDialog.Cart);
             SetNativeButtonState(_nativeCartButton, enabled);
             SetNativeButtonState(_nativeCartReset, amount > 0 && !CheckoutBusy && !_navigation.Has(MenuDialog.Cart));
             _nativeWallet?.Set((long)balance - cost);
             if (_navigation.Has(MenuDialog.Cart))
+            {
                 RefreshPrimaryConfirm(_nativeCartConfirm, _cartTotal + Postage <= balance && !CheckoutBusy && CanPayPostage);
+            }
+
             _nativeCartSummary?.Set(cost);
         }
 
         private void OpenCartConfirmation()
         {
             if (CheckoutBusy || _navigation.Has(MenuDialog.Cart) || (RemoteClient && !NetworkReady))
+            {
                 return;
+            }
+
             List<CartOrder> selected = SelectedCart(out long total);
             if (selected.Count == 0)
+            {
                 return;
+            }
+
             if (total <= 0 || total > int.MaxValue)
             {
                 BuyFeedback("Cart total is too large.");
@@ -148,7 +181,10 @@ namespace valeriusYAMM
         private void StartCartCheckout()
         {
             if (GalleryActive || CheckoutBusy)
+            {
                 return;
+            }
+
             _navigation.Set(MenuDialog.Cart, false);
             if (_cartOrders.Count == 0 || _cartTotal + Postage > MenuInventoryAmount(Prefabs.Coins))
             {
@@ -187,7 +223,10 @@ namespace valeriusYAMM
                 _cartIndex++;
             }
             if (!_cartActive || _cartIndex < _cartOrders.Count)
+            {
                 return;
+            }
+
             BuyFeedback("Cart purchase complete.", false);
             StopCartCheckout();
         }
@@ -195,7 +234,10 @@ namespace valeriusYAMM
         private void CartPurchaseComplete(long token, string prefab, bool delivered)
         {
             if (!_cartAwaiting || token != _cartRequestToken)
+            {
                 return;
+            }
+
             _cartAwaiting = false;
             if (_cartIndex < _cartOrders.Count)
             {
@@ -218,19 +260,29 @@ namespace valeriusYAMM
             if (_cartActive)
             {
                 if (_paymentJournal != null)
+                {
                     _resumeCartAfterRecovery = true;
+                }
                 else
+                {
                     AdvanceCartCheckout();
+                }
             }
             else
+            {
                 StopCartCheckout();
+            }
+
             _nativeDirty = true;
         }
 
         private void CartPurchaseError(long token)
         {
             if (!_cartAwaiting || token != _cartRequestToken)
+            {
                 return;
+            }
+
             StopCartCheckout();
         }
 

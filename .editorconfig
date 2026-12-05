@@ -11,6 +11,10 @@ csharp_preserve_single_line_statements = false
 csharp_prefer_braces = true:suggestion
 dotnet_style_require_accessibility_modifiers = for_non_interface_members:suggestion
 dotnet_sort_system_directives_first = true
+dotnet_style_allow_multiple_blank_lines_experimental = false
+dotnet_diagnostic.IDE2000.severity = warning
+csharp_style_allow_blank_lines_between_consecutive_braces_experimental = false
+dotnet_diagnostic.IDE2002.severity = warning
 
 # Use the existing Roslyn analyzers; callbacks and serialized members need manual review.
 dotnet_diagnostic.IDE0005.severity = suggestion

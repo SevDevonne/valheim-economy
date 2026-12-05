@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     public partial class Plugin
     {
@@ -30,7 +30,10 @@ namespace valeriusYAMM
         internal static void OpenMailbox(Transform anchor)
         {
             if (Instance == null)
+            {
                 return;
+            }
+
             var plugin = Instance;
             plugin.ShowInfo(EconomyState.Types.First(), false, anchor);
             plugin._navigation.Open(MenuPage.Mailbox);
@@ -68,7 +71,10 @@ namespace valeriusYAMM
                 .Where(merchant => Tuning.Progression.HasRemoteTrading(MenuState.Tier(merchant))).ToArray();
             float height = merchantY + Math.Max(1, unlocked.Length) * pitch + 19f;
             if (!GalleryActive && !string.IsNullOrEmpty(_mailMessage))
+            {
                 height += 36f;
+            }
+
             Transform modal = AddModal(root, "Mail Box", new Rect((860f - width) / 2f, 0, width, height));
             AddButton(modal, new Rect(width - 43, 12, 31, 31), "X", CloseInfo);
             bool available = _mailQuoteToken == 0 && _mailCartToken == 0 && _mailClaimToken == 0;
@@ -85,12 +91,17 @@ namespace valeriusYAMM
                     () => SelectMailMerchant(selected), available);
             }
             if (unlocked.Length == 0)
+            {
                 AddText(modal, new Rect(25, merchantY, width - 50, 37),
                     MenuState == null ? "Loading merchants..." : "No merchants have unlocked Mail Orders.", 14, false,
                     NativeSecondaryText, TextAnchor.MiddleCenter);
+            }
+
             if (!GalleryActive && !string.IsNullOrEmpty(_mailMessage))
+            {
                 AddText(modal, new Rect(12, merchantY + Math.Max(1, row) * pitch, width - 24, 34), _mailMessage, 14, false,
                     NativeSecondaryText, TextAnchor.MiddleCenter);
+            }
         }
 
         private void SelectMailMerchant(string merchant)
@@ -151,7 +162,9 @@ namespace valeriusYAMM
             {
                 selection.Clear();
                 if (!allSelected)
+                {
                     selection.UnionWith(available.Select(item => item.Prefab));
+                }
             }, enabled && available.Length > 0);
             NativeResetButton(modal, new Rect(width - 79, 15, 32, 32), RefreshMail, refresh: true);
             AddButton(modal, new Rect(width - 41, 15, 31, 32), "X", CloseInfo);
@@ -189,16 +202,27 @@ namespace valeriusYAMM
                 toggle.onValueChanged.AddListener(value =>
                 {
                     if (value)
+                    {
                         selection.Add(item.Prefab);
+                    }
                     else
+                    {
                         selection.Remove(item.Prefab);
+                    }
+
                     _nativeDirty = true;
                 });
             }
             if (items.Length == 0)
+            {
                 AddText(rows, new Rect(0, 0, rowWidth, 40), "No arrived items.", 17, false, NativeSecondaryText, TextAnchor.MiddleCenter);
+            }
+
             if (!string.IsNullOrEmpty(message))
+            {
                 AddText(modal, new Rect(20, buttonY - 39f, width - 40, 32), message, 14, false, NativeSecondaryText, TextAnchor.MiddleCenter);
+            }
+
             AddPrimaryButton(modal, new Rect(20, buttonY, width - 40, NativeDialogButtonHeight), "Collect", CollectSelected,
                 enabled && available.Any(item => selection.Contains(item.Prefab)));
         }
@@ -222,7 +246,10 @@ namespace valeriusYAMM
             Transform modal = AddModal(root, "Discard Mail", new Rect((860f - width) / 2f, 0, width, height));
             Transform rows = AddScroll(modal, new Rect(20, 65, width - 40, rowsHeight), Math.Max(rowsHeight, items.Length * 40), "mail_discard", false);
             for (int i = 0; i < items.Length; i++)
+            {
                 AddItemRow(rows, new Rect(0, i * 40, width - 65, 36), items[i].Prefab, ItemLabel(items[i].Prefab), items[i].Amount.ToString());
+            }
+
             AddText(modal, new Rect(20, 69 + rowsHeight, width - 40, 32), "These items will be permanently lost.", 16, false,
                 NativeSecondaryText, TextAnchor.MiddleCenter);
             var current = VisibleMail().ToDictionary(item => item.Prefab, item => item.Amount, StringComparer.Ordinal);
@@ -235,7 +262,10 @@ namespace valeriusYAMM
             MailItem[] items = _mailDiscard;
             _mailDiscard = null;
             if (items == null || items.Length == 0 || !MailActionsAvailable || Player.m_localPlayer == null)
+            {
                 return;
+            }
+
             string[] names = items.Select(item => item.Prefab).ToArray();
             int[] amounts = items.Select(item => item.Amount).ToArray();
             if (RemoteClient)
@@ -258,7 +288,9 @@ namespace valeriusYAMM
                 _mailMessage = null;
             }
             else
+            {
                 _mailMessage = "Mail changed or collection is pending. Review the mailbox.";
+            }
         }
 
         private void CollectSelected()
@@ -266,18 +298,27 @@ namespace valeriusYAMM
             string[] selected = VisibleMail().Where(item => _mailSelected.Contains(item.Prefab))
                 .Select(item => item.Prefab).OrderBy(name => name, StringComparer.Ordinal).ToArray();
             if (selected.Length == 0)
+            {
                 return;
+            }
+
             ClaimMail(string.Join("|", selected));
         }
 
         private void ClaimMail(string selected)
         {
             if (ReadyMail == 0 || !MailActionsAvailable || Player.m_localPlayer == null)
+            {
                 return;
+            }
+
             if (RemoteClient)
             {
                 if (!NetworkReady)
+                {
                     return;
+                }
+
                 SendMerchantRequest(Request.MailClaim, EconomyState.Types.First(), selected, 0, null);
                 _mailClaimToken = _requestSequence;
                 _mailClaimExpires = Time.unscaledTime + MailResponseTimeout;

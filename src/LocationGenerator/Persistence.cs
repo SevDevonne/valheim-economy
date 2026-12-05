@@ -165,7 +165,6 @@ namespace ValeriusLocationGenerator
                 return proxy.GetPosition();
             }
 
-
             _log.LogWarning($"Location proxy missing for terrain migration: {name}");
             return center;
         }
@@ -183,7 +182,6 @@ namespace ValeriusLocationGenerator
                 {
                     Sites.AddRange(Decode(new ZPackage(File.ReadAllBytes(SitePath))));
                 }
-
             }
             catch (Exception ex)
             {
@@ -217,7 +215,6 @@ namespace ValeriusLocationGenerator
                 {
                     File.Move(temp, SitePath);
                 }
-
             }
             catch (Exception ex)
             {
@@ -243,7 +240,6 @@ namespace ValeriusLocationGenerator
                 {
                     packet.Write(width);
                 }
-
             }
         }
 
@@ -255,14 +251,12 @@ namespace ValeriusLocationGenerator
                 throw new InvalidDataException("Unsupported location terrain format");
             }
 
-
             int count = packet.ReadInt();
             if (count < 0 || count > MaxRecords)
             {
 
                 throw new InvalidDataException("Invalid location terrain count");
             }
-
 
             var result = new List<Site>(count);
             for (int i = 0; i < count; i++)
@@ -283,7 +277,6 @@ namespace ValeriusLocationGenerator
                     throw new InvalidDataException("Invalid location terrain footprint");
                 }
 
-
                 site.BlendProfile = DecodeProfile(packet, site.Smooth);
                 result.Add(site);
             }
@@ -300,13 +293,11 @@ namespace ValeriusLocationGenerator
                 throw new InvalidDataException("Invalid blend profile length");
             }
 
-
             if (!smooth)
             {
 
                 return null;
             }
-
 
             var widths = new float[length];
 
@@ -319,7 +310,6 @@ namespace ValeriusLocationGenerator
 
                     throw new InvalidDataException("Invalid blend width");
                 }
-
             }
 
             return new BlendProfile(widths, 0);
@@ -340,7 +330,6 @@ namespace ValeriusLocationGenerator
                 throw new InvalidDataException("Unexpected terrain data");
             }
 
-
             var previous = Sites.ToArray();
             Sites.Clear();
             Sites.AddRange(next);
@@ -358,7 +347,6 @@ namespace ValeriusLocationGenerator
                     map.Poke(1);
                 }
             }
-
         }
 
         private static bool Intersects(Heightmap map, Site site)
@@ -386,7 +374,6 @@ namespace ValeriusLocationGenerator
 
                     _sitesDirty = true;
                 }
-
             }
         }
 
@@ -408,7 +395,6 @@ namespace ValeriusLocationGenerator
 
                     _sitesDirty = true;
                 }
-
             }
         }
 
@@ -443,7 +429,6 @@ namespace ValeriusLocationGenerator
 
                     __result = Sites.Any(site => site.ProtectionRadius > 0f && Inside(point, site.Center, site.ProtectionRadius));
                 }
-
             }
         }
     }

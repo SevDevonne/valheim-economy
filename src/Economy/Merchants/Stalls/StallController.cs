@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using UnityEngine;
-using BlueprintPiece = valeriusYAMM.StallBlueprints.BlueprintPiece;
+using BlueprintPiece = ValeriusYAMM.StallBlueprints.BlueprintPiece;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     public sealed class MerchantStallController : MonoBehaviour
     {
@@ -41,7 +41,10 @@ namespace valeriusYAMM
             foreach (MerchantTerminal terminal in GetComponentsInChildren<MerchantTerminal>(true))
             {
                 if (terminal == null || terminal.MerchantId != MerchantId)
+                {
                     continue;
+                }
+
                 _defaults[terminal] = new BlueprintPiece
                 {
                     Position = terminal.transform.localPosition,
@@ -54,12 +57,20 @@ namespace valeriusYAMM
         private void Update()
         {
             if (Time.time < _nextCheck)
+            {
                 return;
+            }
+
             _nextCheck = Time.time + 1f;
             if (ZNetScene.instance == null || Plugin.State == null || Plugin.Instance == null)
+            {
                 return;
+            }
+
             if (_view == null || !_view.IsValid())
+            {
                 return; // No blueprint on placement ghosts.
+            }
 
             MerchantState merchant = Plugin.State.FindMerchant(MerchantId);
             int tier = Mathf.Clamp(merchant.Level, 1, Progression.MaximumTier);
@@ -77,17 +88,22 @@ namespace valeriusYAMM
                     }
                 }
                 else
+                {
                     WarnOnce(string.Format("Skipping construction model: missing {0}", next));
+                }
             }
 
             // If a tier model is missing, show the highest available completed tier.
             for (int state = tier; state >= 1; state--)
+            {
+
                 if (TryLoad(state))
                 {
                     ReconcileFunctions();
                     GroundTrader();
                     return;
                 }
+            }
 
             if (_structure != null)
             {
@@ -105,7 +121,9 @@ namespace valeriusYAMM
             ResetTerminals();
             _trader = null;
             foreach (Renderer renderer in GetComponents<Renderer>())
+            {
                 renderer.enabled = true;
+            }
         }
 
         private void ReconcileFunctions()
@@ -122,7 +140,10 @@ namespace valeriusYAMM
                 return;
             }
             if (Time.time < _nextFunctionCheck)
+            {
                 return;
+            }
+
             _nextFunctionCheck = Time.time + 5f;
             try
             {
@@ -135,11 +156,16 @@ namespace valeriusYAMM
         private void ReconcilePaint()
         {
             if (_paintStamp == null || _view.GetZDO().GetString(PaintKey) == _paintStamp)
+            {
                 return;
+            }
+
             try
             {
                 if (StallPaint.Apply(_paint, transform, _paintOffset))
+                {
                     _view.GetZDO().Set(PaintKey, _paintStamp);
+                }
             }
             catch (Exception ex)
             {
@@ -153,12 +179,15 @@ namespace valeriusYAMM
             string path = StallBlueprints.Resolve(file);
             if (path == null)
             {
-                WarnOnce(string.Format("Stall blueprint not found: {0} (searched valeriusYAMM/Stalls, PlanBuild/blueprints and assets/Stalls)", file));
+                WarnOnce(string.Format("Stall blueprint not found: {0} (searched ValeriusYAMM/Stalls, PlanBuild/blueprints and assets/Stalls)", file));
                 return false;
             }
             float correction = StallHeight.Offset(this, file);
             if (_structure != null && _loadedState == state && _loadedBlueprint == path && _correction == correction)
+            {
+
                 return true;
+            }
 
             List<BlueprintPiece> pieces;
             string stamp;
@@ -175,7 +204,10 @@ namespace valeriusYAMM
             }
             var layout = new BlueprintLayout(pieces, MerchantId, state);
             if (layout.Development == null)
+            {
                 WarnOnce(string.Format("No development station marker for automatic elevation in {0}", file));
+            }
+
             float automaticElevation = layout.AutomaticElevation;
             float elevation = automaticElevation + correction;
 
@@ -193,16 +225,25 @@ namespace valeriusYAMM
                 foreach (BlueprintPiece piece in pieces)
                 {
                     if (IsTerminalMarker(piece.Prefab))
+                    {
                         continue;
+                    }
+
                     GameObject source = ZNetScene.instance.GetPrefab(piece.Prefab);
                     if (source == null && ObjectDB.instance != null)
+                    {
                         source = ObjectDB.instance.GetItemPrefab(piece.Prefab);
+                    }
+
                     if (source == null || source.GetComponentInChildren<TerrainModifier>(true) != null ||
                         source.GetComponentInChildren<TerrainOp>(true) != null)
                     {
                         missing++;
                         if (firstMissing == null)
+                        {
                             firstMissing = piece.Prefab;
+                        }
+
                         continue;
                     }
                     var views = source.GetComponentsInChildren<ZNetView>(true);
@@ -231,7 +272,10 @@ namespace valeriusYAMM
                     {
                         missing++;
                         if (firstMissing == null)
+                        {
                             firstMissing = piece.Prefab + " (multiple or nested network views)";
+                        }
+
                         continue;
                     }
                     loaded++;
@@ -274,7 +318,10 @@ namespace valeriusYAMM
             _blueprintStamp += elevationStamp;
             // Correct construction pieces saved before footprint centring.
             if (state == 0)
+            {
                 _blueprintStamp += ":centered";
+            }
+
             _correction = correction;
             AutomaticElevation = automaticElevation;
             _nextFunctionCheck = 0f;
@@ -283,9 +330,15 @@ namespace valeriusYAMM
             _loadedBlueprint = path;
             _loadedState = state;
             if (missing > 0)
+            {
                 WarnOnce(string.Format("Stall blueprint '{0}' has {1} missing prefabs; first: {2}", file, missing, firstMissing));
+            }
+
             foreach (Renderer renderer in GetComponents<Renderer>())
+            {
                 renderer.enabled = false;
+            }
+
             return true;
         }
 
@@ -303,7 +356,10 @@ namespace valeriusYAMM
             foreach (var entry in _defaults)
             {
                 if (entry.Key == null)
+                {
                     continue;
+                }
+
                 Transform terminal = entry.Key.transform;
                 terminal.localPosition = entry.Value.Position;
                 terminal.localRotation = entry.Value.Rotation;
@@ -317,10 +373,16 @@ namespace valeriusYAMM
             foreach (MerchantTerminal terminal in GetComponentsInChildren<MerchantTerminal>(true))
             {
                 if (terminal == null || terminal.MerchantId != MerchantId)
+                {
                     continue;
+                }
+
                 BlueprintPiece marker = layout.Marker(terminal.Upgrade);
                 if (marker == null)
+                {
                     continue;
+                }
+
                 terminal.transform.localPosition = layout.Position(terminal.Upgrade, correction).Value;
                 terminal.transform.localRotation = marker.Rotation;
                 terminal.transform.localScale = marker.Scale;
@@ -337,28 +399,45 @@ namespace valeriusYAMM
         internal bool NearTerminal(Vector3 position, bool development)
         {
             foreach (MerchantTerminal terminal in _defaults.Keys)
+            {
+
                 if (terminal != null && terminal.Upgrade == development && terminal.gameObject.activeInHierarchy &&
                     (terminal.transform.position - position).sqrMagnitude <= MerchantAccess.InteractionRangeSquared)
+                {
+
                     return true;
+                }
+            }
+
             return false;
         }
 
         private void GroundTrader()
         {
             if (_trader == null)
+            {
                 return;
+            }
+
             Vector3 point = transform.TransformPoint(_traderMarker);
             if (MerchantTerrain.TryStandingHeight(point, out float height))
+            {
                 point.y = height;
+            }
+
             if ((_trader.transform.position - point).sqrMagnitude > 0.000001f)
+            {
                 _trader.transform.position = point;
+            }
         }
 
         private void WarnOnce(string message)
         {
             if (_warnings.Add(message))
-                Plugin.Log.LogWarning(message);
-        }
+            {
 
+                Plugin.Log.LogWarning(message);
+            }
+        }
     }
 }

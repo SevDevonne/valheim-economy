@@ -52,13 +52,28 @@ namespace ValeriusLocationGenerator
         public Definition(string name, LocationConfig config, float platformRadius, float blendWidth, bool smoothTerrain)
         {
             if (string.IsNullOrEmpty(name))
+            {
+
                 throw new System.ArgumentException("Location name required", nameof(name));
+            }
+
             if (config == null)
+            {
                 throw new ArgumentNullException(nameof(config));
+            }
+
             if (float.IsNaN(platformRadius) || platformRadius <= 0f || platformRadius > 250f)
+            {
+
                 throw new ArgumentOutOfRangeException(nameof(platformRadius));
+            }
+
             if (float.IsNaN(blendWidth) || float.IsInfinity(blendWidth) || blendWidth < 0f || blendWidth > 150f)
+            {
+
                 throw new ArgumentOutOfRangeException(nameof(blendWidth));
+            }
+
             Name = name;
             Config = config;
             ClearVegetation = config.ClearArea;

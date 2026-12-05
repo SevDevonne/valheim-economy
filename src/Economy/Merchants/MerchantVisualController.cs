@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.Collections.Generic;
     using global::System.Collections;
@@ -19,10 +19,18 @@ namespace valeriusYAMM
         {
             // Keep placement colliders as triggers so they cannot push players.
             if (!ZNetView.m_forceDisableInit)
+            {
                 return;
+            }
+
             foreach (Collider collider in GetComponentsInChildren<Collider>(true))
+            {
+
                 if (collider != null)
+                {
                     collider.isTrigger = true;
+                }
+            }
         }
 
         private IEnumerator Start()
@@ -31,15 +39,22 @@ namespace valeriusYAMM
             for (int i = 0; i < 80; i++)
             {
                 if (ZNetScene.instance != null && (Upgrade || ObjectDB.instance != null))
+                {
                     break;
+                }
+
                 yield return new WaitForSeconds(0.25f);
             }
             try
             {
                 if (Upgrade)
+                {
                     CreateUpgradeStation();
+                }
                 else
+                {
                     CreateNpc();
+                }
             }
             catch (Exception e)
             {
@@ -51,12 +66,23 @@ namespace valeriusYAMM
         {
             MerchantWear.Strip(visual);
             foreach (MonoBehaviour script in visual.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+
                 if (script != null)
+                {
                     UnityEngine.Object.DestroyImmediate(script);
+                }
+            }
+
             foreach (Collider collider in visual.GetComponentsInChildren<Collider>(true))
+            {
                 UnityEngine.Object.DestroyImmediate(collider);
+            }
+
             foreach (Rigidbody body in visual.GetComponentsInChildren<Rigidbody>(true))
+            {
                 UnityEngine.Object.DestroyImmediate(body);
+            }
         }
 
         private static int CountActiveRenderers(GameObject node)
@@ -73,15 +99,24 @@ namespace valeriusYAMM
             foreach (Renderer renderer in renderers)
             {
                 if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy)
+                {
                     continue;
+                }
+
                 Bounds b = renderer.bounds;
                 if (float.IsNaN(b.center.x) || float.IsNaN(b.center.y) || float.IsNaN(b.center.z) ||
                     float.IsInfinity(b.center.x) || float.IsInfinity(b.center.y) || float.IsInfinity(b.center.z) ||
                     b.size.sqrMagnitude < 0.000001f)
+                {
                     continue;
+                }
                 // Ignore particle bounds when checking visual placement.
+
                 if (Vector3.Distance(b.center, transform.position) > maxRadius)
+                {
                     continue;
+                }
+
                 validCount++;
             }
             if (validCount == 0)
@@ -90,8 +125,14 @@ namespace valeriusYAMM
                 return false;
             }
             foreach (Renderer renderer in GetComponentsInChildren<Renderer>(true))
+            {
+
                 if (renderer != null && !renderer.transform.IsChildOf(replacement.transform))
+                {
                     renderer.enabled = false;
+                }
+            }
+
             return true;
         }
 
@@ -101,13 +142,20 @@ namespace valeriusYAMM
             foreach (Renderer renderer in visual.GetComponentsInChildren<Renderer>(true))
             {
                 if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy)
+                {
                     continue;
+                }
+
                 Bounds bounds = renderer.bounds;
                 if (bounds.size.sqrMagnitude > 0.000001f)
+                {
                     bottom = Mathf.Min(bottom, bounds.min.y);
+                }
             }
             if (!float.IsInfinity(bottom))
+            {
                 visual.position += Vector3.up * (originY + offset - bottom);
+            }
         }
 
         private void CreateUpgradeStation()
@@ -135,16 +183,23 @@ namespace valeriusYAMM
             if (active > 0)
             {
                 if (!HideOriginalSign(anchor, 6f))
+                {
                     UnityEngine.Object.Destroy(anchor);
+                }
             }
             else
+            {
                 UnityEngine.Object.Destroy(anchor);
+            }
         }
 
         private static T Remap<T>(Transform original, Transform copy, T source) where T : Component
         {
             if (source == null)
+            {
                 return null;
+            }
+
             var path = new Stack<string>();
             Transform t = source.transform;
             while (t != null && t != original)
@@ -153,10 +208,17 @@ namespace valeriusYAMM
                 t = t.parent;
             }
             if (t != original)
+            {
+
                 return null;
+            }
+
             Transform found = copy;
             while (path.Count > 0 && found != null)
+            {
                 found = found.Find(path.Pop());
+            }
+
             return found != null ? found.GetComponent<T>() : null;
         }
 
@@ -190,7 +252,9 @@ namespace valeriusYAMM
             model.SetActive(true);
             Animator idleAnimator = model.GetComponentInChildren<Animator>(true);
             if (idleAnimator != null)
+            {
                 idleAnimator.enabled = true;
+            }
 
             SkinnedMeshRenderer body = Remap(sourceVisual, model.transform, original.m_bodyModel);
             ZNetView rootView = GetComponentInParent<ZNetView>();
@@ -242,7 +306,10 @@ namespace valeriusYAMM
 
             // Only the ZDO owner sets equipment; clients read the synced fields.
             if (rootView.IsValid() && rootView.IsOwner() && ObjectDB.instance != null)
+            {
                 SetAppearance(rootView.GetZDO(), gear, config);
+            }
+
             ConfigureHeldItemIdle(idleAnimator, config);
             if (!HideOriginalSign(anchor, 4f))
             {
@@ -257,11 +324,10 @@ namespace valeriusYAMM
                 label.Initialize(MerchantId + " Trader", height + config.HeightOffset);
             }
         }
-
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.Collections.Generic;
     using global::System.Linq;
@@ -277,8 +343,11 @@ namespace valeriusYAMM
         private static void SetAppearance(ZDO zdo, VisEquipment gear, Tuning.AppearanceDefinition appearance)
         {
             if (zdo == null)
+            {
                 return;
+            }
             // Set missing hair colour without changing saved NPC identities.
+
             if (zdo.GetInt(HairColorKey) != 1)
             {
                 Vector3 color = HairColors[UnityEngine.Random.Range(0, HairColors.Length)];
@@ -290,7 +359,10 @@ namespace valeriusYAMM
                 if (appearance.FemaleOnly)
                 {
                     if (gear.m_models.Length > 1)
+                    {
                         gear.SetModel(1);
+                    }
+
                     SetItem("", gear.SetBeardItem);
                 }
                 // Only the ZDO owner applies each outfit update.
@@ -339,12 +411,21 @@ namespace valeriusYAMM
         private static void ConfigureHeldItemIdle(Animator animator, Tuning.AppearanceDefinition appearance)
         {
             if (animator == null || ObjectDB.instance == null)
+            {
                 return;
+            }
+
             if (!appearance.Idle)
+            {
                 return;
+            }
+
             string itemName = appearance.RightHand;
             if (string.IsNullOrEmpty(itemName))
+            {
                 return;
+            }
+
             GameObject prefab = ObjectDB.instance.GetItemPrefab(itemName.Trim());
             ItemDrop drop = prefab != null ? prefab.GetComponent<ItemDrop>() : null;
             if (drop == null || drop.m_itemData == null || drop.m_itemData.m_shared == null)
@@ -357,28 +438,47 @@ namespace valeriusYAMM
             foreach (AnimatorControllerParameter parameter in animator.parameters)
             {
                 if (parameter.name == "statef" && parameter.type == AnimatorControllerParameterType.Float)
+                {
                     hasFloat = true;
+                }
+
                 if (parameter.name == "statei" && parameter.type == AnimatorControllerParameterType.Int)
+                {
                     hasInteger = true;
+                }
             }
             if (hasFloat)
+            {
                 animator.SetFloat("statef", state);
+            }
+
             if (hasInteger)
+            {
                 animator.SetInteger("statei", state);
+            }
+
             if (!hasFloat && !hasInteger)
+            {
                 Plugin.Log.LogWarning(string.Format("Merchant {0} visual has no weapon idle parameters", MerchantIdentity.Name(appearance.Id)));
+            }
         }
 
         private static string RandomCosmetic(string prefix, int max)
         {
             if (ObjectDB.instance == null)
+            {
+
                 return "";
+            }
+
             var available = new List<string>();
             for (int i = 1; i <= max; i++)
             {
                 string name = prefix + i;
                 if (ObjectDB.instance.GetItemPrefab(name) != null)
+                {
                     available.Add(name);
+                }
             }
             return available.Count == 0 ? "" : available[UnityEngine.Random.Range(0, available.Count)];
         }
@@ -392,14 +492,19 @@ namespace valeriusYAMM
             }
             GameObject item = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab(prefab.Trim()) : null;
             if (item != null)
+            {
                 setter(prefab.Trim().GetStableHashCode());
+            }
             else
+            {
+
                 Plugin.Log.LogWarning(string.Format("Merchant appearance item unavailable: {0}", prefab));
+            }
         }
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::HarmonyLib;
     using global::System.Collections.Generic;
@@ -445,7 +550,10 @@ namespace valeriusYAMM
         {
             Names.Remove(this);
             if (_label != null && Chat.instance != null)
+            {
                 Chat.instance.ClearNpcText(gameObject);
+            }
+
             _label = null;
             _speech = null;
         }
@@ -453,7 +561,10 @@ namespace valeriusYAMM
         private void RefreshText()
         {
             if (_label == null || _label.m_gui == null)
+            {
                 return;
+            }
+
             _label.m_topic = _speech == null ? string.Empty : _title;
             _label.m_text = _speech ?? NameText();
             _label.UpdateText();
@@ -464,20 +575,34 @@ namespace valeriusYAMM
         private void Refresh(Chat chat, List<Chat.NpcText> labels, Vector3 camera)
         {
             if (string.IsNullOrEmpty(_title))
+            {
                 return;
+            }
+
             if (_label != null && !labels.Contains(_label))
+            {
                 _label = null;
+            }
+
             if (_speech != null && Time.time >= _speechEnds)
+            {
                 ClearSpeech();
+            }
+
             if (_label != null || (camera - transform.position - _offset).sqrMagnitude > DisplayRange * DisplayRange)
+            {
                 return;
+            }
 
             string topic = _speech == null ? string.Empty : _title;
             chat.SetNpcText(gameObject, _offset, DisplayRange, 0f, topic, _speech ?? NameText(), false);
             foreach (Chat.NpcText label in labels)
             {
                 if (label.m_go != gameObject)
+                {
                     continue;
+                }
+
                 _label = label;
                 break;
             }
@@ -489,27 +614,42 @@ namespace valeriusYAMM
             private static void Prefix(Chat __instance, List<Chat.NpcText> ___m_npcTexts)
             {
                 if (Names.Count == 0 || Player.m_localPlayer == null || Hud.instance == null || Hud.instance.m_userHidden)
+                {
                     return;
+                }
+
                 if (_chat != __instance)
                 {
                     _chat = __instance;
                     _nextRefresh = 0f;
                 }
                 if (Time.unscaledTime < _nextRefresh)
+                {
                     return;
+                }
+
                 _nextRefresh = Time.unscaledTime + RefreshSeconds;
                 Camera camera = Utils.GetMainCamera();
                 if (camera == null)
+                {
                     return;
+                }
+
                 foreach (MerchantName name in Names)
+                {
+
                     if (name != null)
+                    {
+
                         name.Refresh(__instance, ___m_npcTexts, camera.transform.position);
+                    }
+                }
             }
         }
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::Jotunn.Configs;
     using global::Jotunn.Entities;
@@ -530,10 +670,16 @@ namespace valeriusYAMM
             string name = mailbox ? MailboxUnlock.PrefabName : Prefabs.Leaderboard;
             string label = mailbox ? "Munin Mailbox" : "Economy Leaderboard";
             if (scene.m_prefabs.Any(p => p != null && p.name == name))
+            {
                 return;
+            }
+
             GameObject prefab = PrefabManager.Instance.CreateClonedPrefab(name, source);
             if (prefab == null)
+            {
                 return;
+            }
+
             prefab.SetActive(false);
             RegisterMerchantPrefabs.RemoveSign(prefab);
             Piece piece = prefab.GetComponent<Piece>();
@@ -545,7 +691,10 @@ namespace valeriusYAMM
             }
             piece.m_name = label;
             if (!mailbox)
+            {
                 piece.m_resources = Array.Empty<Piece.Requirement>();
+            }
+
             RegisterMerchantPrefabs.ConfigurePiecePlacement(piece);
             RegisterMerchantPrefabs.StripTerrainComponents(prefab);
             MerchantWear.Strip(prefab);
@@ -576,14 +725,21 @@ namespace valeriusYAMM
             if (mailbox)
             {
                 foreach (var material in Tuning.Mail.Materials)
+                {
                     config.AddRequirement(material.Prefab, material.Amount, material.Recover);
+                }
             }
             var custom = new CustomPiece(prefab, false, config);
             if (mailbox)
+            {
                 piece.m_enabled = false;
-            if (!PieceManager.Instance.AddPiece(custom))
-                Plugin.Log.LogError(string.Format("Could not register {0} in Hammer", label));
-        }
+            }
 
+            if (!PieceManager.Instance.AddPiece(custom))
+            {
+
+                Plugin.Log.LogError(string.Format("Could not register {0} in Hammer", label));
+            }
+        }
     }
 }

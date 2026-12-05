@@ -5,7 +5,7 @@ using HarmonyLib;
 using UnityEngine;
 using ValeriusLocationGenerator;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     internal static class MerchantPlacement
     {
@@ -22,12 +22,17 @@ namespace valeriusYAMM
             private static void Postfix(PieceTable __instance, List<List<Piece>> ___m_availablePiecesByCategory)
             {
                 if (IsAdmin)
+                {
                     return;
+                }
 
                 __instance.m_enabledPieces.RemoveWhere(Restricted);
                 __instance.m_availablePieces.RemoveWhere(Restricted);
                 foreach (List<Piece> category in ___m_availablePiecesByCategory)
+                {
+
                     category.RemoveAll(Restricted);
+                }
             }
         }
 
@@ -38,7 +43,11 @@ namespace valeriusYAMM
             private static bool Prefix(Piece piece, ref bool __result)
             {
                 if (!Restricted(piece) || IsAdmin)
+                {
+
                     return true;
+                }
+
                 __result = false;
                 return false;
             }
@@ -68,8 +77,12 @@ namespace valeriusYAMM
         internal static bool TryStandingHeight(Vector3 marker, out float height)
         {
             if (!TryGround(marker, out height))
+            {
+
                 return false;
+            }
             // Sample near the feet to avoid roofs and allow raised floors.
+
             Vector3 origin = marker;
             origin.y = Mathf.Max(marker.y, height) + RaycastOffset;
             int count = Physics.RaycastNonAlloc(origin, Vector3.down, Hits,
@@ -80,7 +93,10 @@ namespace valeriusYAMM
                 Collider collider = hit.collider;
                 if (collider == null || collider.attachedRigidbody != null || hit.normal.y < MinimumGroundNormal ||
                     collider.GetComponentInParent<MerchantTerminal>() != null)
+                {
                     continue;
+                }
+
                 height = Mathf.Max(height, hit.point.y);
             }
             return true;
@@ -151,7 +167,10 @@ namespace valeriusYAMM
             private static void Postfix(Dictionary<Vector3, string> icons)
             {
                 if (_refreshing && _locations == null)
+                {
+
                     _locations = icons;
+                }
             }
         }
 
@@ -162,11 +181,17 @@ namespace valeriusYAMM
             private static void Postfix(Minimap __instance, string name, ref Sprite __result)
             {
                 if (__result != null || name == null || !Names.ContainsKey(name))
+                {
                     return;
+                }
+
                 foreach (Minimap.LocationSpriteData location in __instance.m_locationIcons)
                 {
                     if (location.m_icon == null)
+                    {
                         continue;
+                    }
+
                     if (location.m_name == TraderLocation || location.m_icon.name == TraderSprite)
                     {
                         __result = location.m_icon;
@@ -174,7 +199,10 @@ namespace valeriusYAMM
                     }
                 }
                 if (_missingIcon)
+                {
                     return;
+                }
+
                 _missingIcon = true;
                 Plugin.Log.LogWarning("Vanilla trader map icon unavailable; merchant map pins cannot be displayed.");
             }
@@ -189,9 +217,15 @@ namespace valeriusYAMM
                 // Label only discovered merchant locations, not other temporary pins.
                 if (type != Minimap.PinType.None || save || !string.IsNullOrEmpty(name) ||
                     _locations == null)
+                {
                     return;
+                }
+
                 if (_locations.TryGetValue(pos, out string location) && Names.TryGetValue(location, out string label))
+                {
+
                     name = label;
+                }
             }
         }
     }

@@ -2,7 +2,7 @@ using System;
 using UnityEngine.UI;
 using UnityEngine;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::Jotunn.Managers;
     using global::System.Linq;
@@ -13,7 +13,10 @@ namespace valeriusYAMM
         {
             RectTransform rt = element.GetComponent<RectTransform>();
             if (rt == null)
+            {
                 return;
+            }
+
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
             rt.anchoredPosition = new Vector2(rect.x, -rect.y);
@@ -80,11 +83,14 @@ namespace valeriusYAMM
             {
                 _nativeHeadingResolved = true;
                 foreach (Font font in Resources.FindObjectsOfTypeAll<Font>())
+                {
+
                     if (font != null && font.name.IndexOf("Norsebold", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         _cachedNativeHeadingFont = font;
                         break;
                     }
+                }
             }
             return _cachedNativeHeadingFont != null ? _cachedNativeHeadingFont : GUIManager.Instance.AveriaSerifBold;
         }
@@ -116,12 +122,19 @@ namespace valeriusYAMM
         private static Image AddIcon(Transform parent, Rect rect, string prefabName)
         {
             if (ObjectDB.instance == null || string.IsNullOrEmpty(prefabName))
+            {
                 return null;
+            }
+
             GameObject prefab = ObjectDB.instance.GetItemPrefab(prefabName);
             ItemDrop drop = prefab == null ? null : prefab.GetComponent<ItemDrop>();
             Sprite sprite = drop?.m_itemData?.GetIcon();
             if (sprite == null)
+            {
+
                 return null;
+            }
+
             return AddSprite(parent, rect, sprite);
         }
 
@@ -168,7 +181,10 @@ namespace valeriusYAMM
             AddText(panel.transform, new Rect(20, 9, rect.width - (leftAlignedTitle ? 280f : 40f), 49), title, 25, true,
                 NativeHeadingColor, leftAlignedTitle ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter);
             if (!leftAlignedTitle)
+            {
                 AddDivider(panel.transform, 22, 53, rect.width - 44);
+            }
+
             return panel.transform;
         }
 
@@ -195,7 +211,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     public partial class Plugin
     {
@@ -214,13 +230,18 @@ namespace valeriusYAMM
             Text nameText = AddText(row, new Rect(nameX, 0, Mathf.Max(1f, quantityX - nameX - (narrow ? 5f : 3f)), rect.height), name, narrow ? 16 : 17,
                 false, tint);
             if (fulfilled)
+            {
                 NativeStrikeText(nameText);
+            }
+
             if (!string.IsNullOrEmpty(quantity))
             {
                 Text quantityText = AddText(row, new Rect(quantityX, 0, quantityWidth, rect.height), quantity, narrow ? 16 : 17,
                     false, tint, TextAnchor.MiddleRight);
                 if (fulfilled)
+                {
                     NativeStrikeText(quantityText);
+                }
             }
             return row;
         }
@@ -282,7 +303,9 @@ namespace valeriusYAMM
             heading.horizontalOverflow = HorizontalWrapMode.Overflow;
             heading.resizeTextForBestFit = false;
             while (heading.fontSize > heading.resizeTextMinSize && heading.preferredWidth > heading.rectTransform.rect.width)
+            {
                 heading.fontSize--;
+            }
         }
 
         private static float NativeBenefitTextWidth(Text text)
@@ -318,14 +341,20 @@ namespace valeriusYAMM
         {
             mesh.Clear();
             if (Label == null || Label.font == null || string.IsNullOrEmpty(Label.text))
+            {
                 return;
+            }
+
             var generator = Label.cachedTextGenerator;
             generator.Populate(Label.text, Label.GetGenerationSettings(Label.rectTransform.rect.size));
             var verts = generator.verts;
             var lines = generator.lines;
             int glyphCount = verts.Count / 4;
             if (glyphCount == 0 || lines.Count == 0 || Label.pixelsPerUnit <= 0f)
+            {
                 return;
+            }
+
             float scale = 1f / Label.pixelsPerUnit;
             Vector2 first = (Vector2)verts[0].position * scale;
             Vector2 rounding = Label.PixelAdjustPoint(first) - first;
@@ -351,14 +380,20 @@ namespace valeriusYAMM
                     }
                     // Skip whitespace and the final empty glyph quad.
                     if (xMax - xMin < .01f || yMax - yMin < .01f)
+                    {
                         continue;
+                    }
+
                     left = Mathf.Min(left, xMin);
                     right = Mathf.Max(right, xMax);
                     bottom = Mathf.Min(bottom, yMin);
                     top = Mathf.Max(top, yMax);
                 }
                 if (!(right > left && top > bottom))
+                {
                     continue;
+                }
+
                 float y = Mathf.Lerp(bottom, top, .53f);
                 const float halfThickness = .75f;
                 int index = mesh.currentVertCount;
@@ -373,7 +408,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::Jotunn.Managers;
     using global::UnityEngine.EventSystems;
@@ -452,7 +487,10 @@ namespace valeriusYAMM
             if (style != ScrollStyle.CommodityList)
             {
                 if (_nativeScrollPositions.TryGetValue(id, out float position))
+                {
                     scroll.verticalNormalizedPosition = position;
+                }
+
                 scroll.onValueChanged.AddListener(_ => _nativeScrollPositions[id] = scroll.verticalNormalizedPosition);
             }
             return content.transform;
@@ -472,7 +510,11 @@ namespace valeriusYAMM
         private float SnapOffset(float goal, float range)
         {
             if (!SnapToChildRows)
+            {
+
                 return Mathf.Clamp(Mathf.Round(goal / WheelStep) * WheelStep, 0f, range);
+            }
+
             float nearest = 0f;
             float distance = Mathf.Abs(goal);
             if (Mathf.Abs(range - goal) < distance)
@@ -484,7 +526,10 @@ namespace valeriusYAMM
             {
                 var row = content.GetChild(i) as RectTransform;
                 if (row == null || !row.gameObject.activeSelf)
+                {
                     continue;
+                }
+
                 float offset = Mathf.Clamp(-row.anchoredPosition.y - 4f, 0f, range);
                 float error = Mathf.Abs(goal - offset);
                 if (error < distance)
@@ -520,21 +565,33 @@ namespace valeriusYAMM
         public override void OnScroll(PointerEventData eventData)
         {
             if (!IsActive() || content == null || viewport == null)
+            {
                 return;
+            }
+
             float delta = eventData.scrollDelta.y;
             float range = Range;
             if (range <= 0f || Mathf.Approximately(delta, 0f))
+            {
                 return;
+            }
+
             float now = Time.unscaledTime;
             float direction = Mathf.Sign(delta);
             float current = Offset(range);
             if (_wheelActive && (Mathf.Abs(range - _lastRange) > .1f || Mathf.Abs(current - _lastApplied) > .25f))
+            {
                 CancelWheel();
+            }
+
             bool burst = now - _lastWheel <= BurstWindow && direction == _direction;
             float acceleration = MaximumSpeed > 6f ? 2.5f : .85f;
             _speed = burst ? Mathf.Min(MaximumSpeed, _speed + acceleration) : 1f;
             if (!_wheelActive || !burst)
+            {
                 _target = current;
+            }
+
             _target = Mathf.Clamp(_target - direction * WheelStep * Mathf.Min(MaximumSpeed,
                 _speed * Mathf.Clamp(Mathf.Abs(delta), 1f, MaximumSpeed)), 0f, range);
             _lastRange = range;
@@ -550,7 +607,10 @@ namespace valeriusYAMM
         {
             base.LateUpdate();
             if (!_wheelActive || !IsActive())
+            {
                 return;
+            }
+
             float range = Range;
             if (range <= 0f)
             {
@@ -567,14 +627,23 @@ namespace valeriusYAMM
             bool settled = Time.unscaledTime - _lastWheel >= SettleDelay;
             float goal = _target;
             if (settled && goal > 0f && goal < range)
+            {
                 goal = SnapOffset(goal, range);
+            }
+
             float next = Mathf.Lerp(current, goal, 1f - Mathf.Exp(-22f * Time.unscaledDeltaTime));
             if (Mathf.Abs(next - goal) < .1f)
+            {
                 next = goal;
+            }
+
             verticalNormalizedPosition = 1f - next / range;
             _lastApplied = Offset(range);
             if (settled && next == goal)
+            {
+
                 _wheelActive = false;
+            }
         }
     }
 }

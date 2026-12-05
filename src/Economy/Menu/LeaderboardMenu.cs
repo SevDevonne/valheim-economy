@@ -4,7 +4,7 @@ using System;
 using UnityEngine.UI;
 using UnityEngine;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     public partial class Plugin
     {
@@ -12,7 +12,11 @@ namespace valeriusYAMM
         {
             Button button = AddButton(parent, rect, label, action);
             if (button == null || !(button.targetGraphic is Image target))
+            {
+
                 return button;
+            }
+
             Sprite[] sprites = Resources.FindObjectsOfTypeAll<Sprite>();
             Sprite FindTabSprite(string name) => Array.Find(sprites, sprite => sprite != null && sprite.name == name);
             Sprite normal = FindTabSprite("button_tab");
@@ -20,7 +24,10 @@ namespace valeriusYAMM
             Sprite hover = FindTabSprite("button_tab_hover");
             Sprite disabled = FindTabSprite("button_tab_disabled");
             if (normal == null || active == null)
+            {
                 return button;
+            }
+
             target.sprite = selected ? active : normal;
             target.type = Image.Type.Sliced;
             target.color = Color.white;
@@ -38,7 +45,10 @@ namespace valeriusYAMM
         private static string LeaderValue(long value, long total, bool percent)
         {
             if (percent)
+            {
                 return total <= 0 ? "0%" : (100.0 * value / total).ToString("0.#") + "%";
+            }
+
             return value.ToString("N0");
         }
 
@@ -80,16 +90,24 @@ namespace valeriusYAMM
                 }, _leaderCommodities);
             Button active = _leaderCommodities ? commodity : overview;
             if (active != null)
+            {
                 foreach (Text label in active.GetComponentsInChildren<Text>(true))
+                {
                     label.color = NativeHeadingColor;
+                }
+            }
 
             Button percentage = AddButton(board, new Rect(751, 6, 64, 38), _leaderPercent ? "#" : "%", () => _leaderPercent = !_leaderPercent);
             NativeHoverLabel(percentage, new Rect(751, 6, 64, 38), "Toggle view between percentage and quantity");
             AddDivider(board, 9, 46, 806);
             if (_leaderCommodities)
+            {
                 BuildNativeCommodityRanking(board);
+            }
             else
+            {
                 BuildNativeOverviewRanking(root, board, MenuState.LeaderEntries.ToArray());
+            }
         }
 
         private static string LeaderPlayerName(IGrouping<long, MerchantLeaderboardEntry> group) =>
@@ -128,7 +146,10 @@ namespace valeriusYAMM
         {
             Sprite sprite = NativeSprite("texts_icon", ref _journalSprite);
             if (sprite == null)
+            {
                 return null;
+            }
+
             Sprite enhanced = NativeContrastRaven(sprite);
             Image image = AddSprite(parent, rect, enhanced != null ? enhanced : sprite);
             image.color = enhanced != null ? Color.white : NativeRavenTint;
@@ -142,7 +163,10 @@ namespace valeriusYAMM
         private static Sprite NativeContrastRaven(Sprite source)
         {
             if (_nativeRavenContrastAttempted)
+            {
                 return _nativeRavenContrast;
+            }
+
             _nativeRavenContrastAttempted = true;
             _nativeRavenContrast = RecolourSprite(source, "Economy_RavenContrast", pixels =>
             {
@@ -150,13 +174,19 @@ namespace valeriusYAMM
                 foreach (Color pixel in pixels)
                 {
                     if (pixel.a < .75f)
+                    {
                         continue;
+                    }
+
                     float luminance = pixel.grayscale;
                     min = Mathf.Min(min, luminance);
                     max = Mathf.Max(max, luminance);
                 }
                 if (max - min < .01f)
+                {
                     return false;
+                }
+
                 for (int i = 0; i < pixels.Length; i++)
                 {
                     Color pixel = pixels[i];
@@ -190,9 +220,15 @@ namespace valeriusYAMM
         internal static void OpenLeaderboard(Transform anchor = null)
         {
             if (Instance == null)
+            {
                 return;
+            }
+
             if (Instance.GalleryActive)
+            {
                 Instance.CloseGallery();
+            }
+
             Instance.CancelCart();
             Instance._interactionAnchor = anchor;
             Instance._merchant = null;
@@ -220,7 +256,9 @@ namespace valeriusYAMM
         private void SelectLeaderboardMetric(LeaderMetric metric)
         {
             if (_leaderMetric == metric)
+            {
                 _leaderSortDescending = !_leaderSortDescending;
+            }
             else
             {
                 _leaderMetric = metric;
@@ -273,7 +311,9 @@ namespace valeriusYAMM
             scroll.onValueChanged.AddListener(_ =>
             {
                 if (!_restoringCommodityScroll && scroll.isActiveAndEnabled)
+                {
                     _nativeScrollPositions[CommodityScrollId] = scroll.verticalNormalizedPosition;
+                }
             });
             _nativeCommodityTableParent = board;
             RefreshCommodityRankingTable();
@@ -282,7 +322,10 @@ namespace valeriusYAMM
         private void RefreshCommodityRankingTable()
         {
             if (_nativeCommodityTableParent == null || MenuState == null)
+            {
                 return;
+            }
+
             if (_nativeCommodityTable != null)
             {
                 _nativeCommodityTable.gameObject.SetActive(false);
@@ -294,7 +337,10 @@ namespace valeriusYAMM
                 string.IsNullOrEmpty(_leaderCommodity) ? "All Commodities" : ItemLabel(_leaderCommodity),
                 22, true, NativeHeadingColor);
             if (!string.IsNullOrEmpty(_leaderCommodity))
+            {
                 AddIcon(table, new Rect(522, 2, 41, 41), _leaderCommodity);
+            }
+
             LeaderboardRow[] rows = entries.GroupBy(e => e.Player).Select(group => new LeaderboardRow
             {
                 Name = LeaderPlayerName(group),
@@ -312,13 +358,18 @@ namespace valeriusYAMM
             _nativeCommodityOptions.Add(NativeCommodityOption("", "Show All"));
             foreach (string prefab in BountyCatalog.ListedCommodities()
                 .OrderBy(ItemLabel, StringComparer.OrdinalIgnoreCase))
+            {
                 _nativeCommodityOptions.Add(NativeCommodityOption(prefab, ItemLabel(prefab)));
+            }
         }
 
         private void RefreshNativeCommodityList()
         {
             if (_nativeCommodityList == null)
+            {
                 return;
+            }
+
             string search = (_leaderSearch ?? "").Trim();
             int visible = 0;
             foreach (NativeCommodityOptionRow option in _nativeCommodityOptions)
@@ -326,10 +377,16 @@ namespace valeriusYAMM
                 bool show = search.Length == 0 ||
                     option.Name.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0;
                 if (option.Element == null)
+                {
                     continue;
+                }
+
                 option.Element.SetActive(show);
                 if (!show)
+                {
                     continue;
+                }
+
                 SetRect(option.Element, new Rect(2, 2 + visible * NativeListScroll.RowHeight, 190, 25));
                 bool active = string.Equals(option.Prefab, _leaderCommodity, StringComparison.Ordinal);
                 NativeStyleCommodityOption(option, active);
@@ -345,7 +402,9 @@ namespace valeriusYAMM
         {
             option.Surface.color = NativeWithAlpha(NativeRowColor, active ? .28f : .20f);
             if (option.Label != null)
+            {
                 option.Label.color = active ? NativeHeadingColor : Color.white;
+            }
         }
 
         private NativeCommodityOptionRow NativeCommodityOption(string prefab, string label)
@@ -367,10 +426,15 @@ namespace valeriusYAMM
                 }
                 RefreshCommodityRankingTable();
                 if (!GalleryActive)
+                {
                     _nativeContent = ReadMenuContent();
+                }
             });
             if (!string.IsNullOrEmpty(prefab))
+            {
                 AddIcon(row, new Rect(5, 2, 21, 21), prefab);
+            }
+
             Text text = AddText(row, new Rect(31, 0, 156, 25), label, 15);
             return new NativeCommodityOptionRow
             {
@@ -398,7 +462,10 @@ namespace valeriusYAMM
             float[] columnX = new float[columnWidths.Length];
             columnX[0] = dataX;
             for (int col = 1; col < columnX.Length; col++)
+            {
                 columnX[col] = columnX[col - 1] + columnWidths[col - 1];
+            }
+
             Color line = NativeGridLine;
             var headers = new List<Action>();
             var rowObjects = new Dictionary<LeaderboardRow, Transform>();
@@ -414,7 +481,9 @@ namespace valeriusYAMM
                     rankLabels[entry].text = LeaderRank(i, ranked.Length);
                 }
                 foreach (Action update in headers)
+                {
                     update();
+                }
             }
             void AddHeader(Rect bounds, string label, LeaderMetric metric)
             {
@@ -441,7 +510,10 @@ namespace valeriusYAMM
             AddFill(list, new Rect(rankWidth, 4, 1, 37), line);
             AddFill(list, new Rect(dataX, 4, 1, 37), line);
             for (int col = 1; col < headings.Length; col++)
+            {
                 AddFill(list, new Rect(columnX[col], 4, 1, 37), line);
+            }
+
             const float bodyX = 4f;
             float bodyHeight = Mathf.Max(rect.height - 47f, entries.Length * rowPitch + 4f);
             Transform content = AddScroll(list, new Rect(bodyX, 41, rect.width - 8, rect.height - 47),
@@ -449,9 +521,15 @@ namespace valeriusYAMM
             AddFill(content, new Rect(rankWidth - bodyX, 0, 1, bodyHeight), line);
             AddFill(content, new Rect(dataX - bodyX, 0, 1, bodyHeight), line);
             for (int col = 1; col < headings.Length; col++)
+            {
                 AddFill(content, new Rect(columnX[col] - bodyX, 0, 1, bodyHeight), line);
+            }
+
             for (float y = rowPitch + 1f; y < bodyHeight; y += rowPitch)
+            {
                 AddFill(content, new Rect(0, y, width - 7f, 1), line);
+            }
+
             long[] totals = commodity ? new[] { entries.Sum(e => e.Selected) } : new[] { entries.Sum(e => e.Coins), entries.Sum(e => e.Items), entries.Sum(e => e.Trades), entries.Sum(e => e.Upgrades) };
             for (int i = 0; i < entries.Length; i++)
             {
@@ -464,9 +542,12 @@ namespace valeriusYAMM
                 long[] values = commodity ? new[] { entry.Selected } :
                     new[] { entry.Coins, entry.Items, entry.Trades, entry.Upgrades };
                 for (int col = 0; col < values.Length; col++)
+                {
                     AddText(row, new Rect(columnX[col] - 4, 0, columnWidths[col] - 5, 33),
                         LeaderValue(values[col], totals[col], _leaderPercent), 16, false, Color.white,
                         TextAnchor.MiddleRight);
+                }
+
                 if (!commodity)
                 {
                     float x = columnX[4] + 4;

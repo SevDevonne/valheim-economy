@@ -1,13 +1,13 @@
 using System.IO;
 using System.Xml.Serialization;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::BepInEx;
 
     internal static class WorldStorage
     {
-        internal static string Root => Path.Combine(Paths.ConfigPath, "valeriusYAMM");
+        internal static string Root => Path.Combine(Paths.ConfigPath, "ValeriusYAMM");
         internal static string WorldPath(long uid) => Path.Combine(Root, $"world_{uid}.xml");
         private static readonly XmlSerializer Serializer = new XmlSerializer(typeof(EconomyState));
 
@@ -17,16 +17,28 @@ namespace valeriusYAMM
             Directory.CreateDirectory(Root);
             string path = WorldPath(uid);
             if (File.Exists(path))
+            {
+
                 return XmlFiles.Read<EconomyState>(path, Serializer);
+            }
+
             if (File.Exists(path + XmlFiles.BackupSuffix))
+            {
+
                 throw new System.IO.InvalidDataException(string.Format("Primary economy save is missing: {0}. A backup exists; refusing to create a new economy.", path));
+            }
+
             return new EconomyState();
         }
 
         internal static bool CheckBackup(long uid, out System.Exception error)
         {
             if (!XmlFiles.TryReadBackup<EconomyState>(WorldPath(uid), Serializer, out var backup, out error))
+            {
+
                 return false;
+            }
+
             try
             {
                 backup.Normalize();
@@ -42,7 +54,10 @@ namespace valeriusYAMM
         internal static EconomyState DeserializeSnapshot(string xml)
         {
             using (var reader = new StringReader(xml))
+            {
+
                 return (EconomyState)Serializer.Deserialize(reader);
+            }
         }
 
         // Writes the world economy while keeping the previous save as a backup.
@@ -53,7 +68,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System;
 
@@ -71,7 +86,9 @@ namespace valeriusYAMM
             finally
             {
                 if (!committed)
+                {
                     rollback();
+                }
             }
         }
 
@@ -80,7 +97,10 @@ namespace valeriusYAMM
         internal static T Read<T>(string path, XmlSerializer serializer) where T : class
         {
             using (var stream = File.OpenRead(path))
+            {
+
                 return serializer.Deserialize(stream) as T ?? throw new System.IO.InvalidDataException(string.Format("Save contains no record: {0}", path));
+            }
         }
 
         internal static bool TryReadBackup<T>(string path, XmlSerializer serializer, out T backup,
@@ -90,7 +110,11 @@ namespace valeriusYAMM
             error = null;
             string backupPath = path + BackupSuffix;
             if (!File.Exists(backupPath))
+            {
+
                 return false;
+            }
+
             try
             {
                 backup = Read<T>(backupPath, serializer);
@@ -113,9 +137,14 @@ namespace valeriusYAMM
                 stream.Flush(true);
             }
             if (File.Exists(path))
+            {
                 File.Replace(temporary, path, keepBackup ? path + BackupSuffix : null);
+            }
             else
+            {
+
                 File.Move(temporary, path);
+            }
         }
     }
 }

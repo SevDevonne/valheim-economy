@@ -5,7 +5,7 @@ using System.Linq;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     internal static class MailboxModel
     {
@@ -24,18 +24,36 @@ namespace valeriusYAMM
                 var sources = scene.m_prefabs.Where(p => p != null)
                     .GroupBy(p => p.name).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
                 foreach (string name in pieces.Select(p => p.Prefab).Distinct())
+                {
+
                     if (!sources.ContainsKey(name))
+                    {
+
                         throw new InvalidOperationException("Missing mailbox building prefab: " + name);
+                    }
+                }
 
                 // The sign supplies only the root Piece and ZNetView, not its appearance.
+
                 for (int i = root.transform.childCount - 1; i >= 0; i--)
+                {
                     Object.DestroyImmediate(root.transform.GetChild(i).gameObject);
+                }
+
                 foreach (Renderer renderer in root.GetComponents<Renderer>())
+                {
                     Object.DestroyImmediate(renderer);
+                }
+
                 foreach (LODGroup group in root.GetComponents<LODGroup>())
+                {
                     Object.DestroyImmediate(group);
+                }
+
                 foreach (Collider collider in root.GetComponents<Collider>())
+                {
                     Object.DestroyImmediate(collider);
+                }
 
                 var model = new GameObject("MailboxModel");
                 model.transform.SetParent(root.transform, false);
@@ -44,7 +62,10 @@ namespace valeriusYAMM
                 LOD[] template = reference != null ? reference.GetLODs() : Array.Empty<LOD>();
                 var levels = new List<Renderer>[Math.Max(1, template.Length)];
                 for (int i = 0; i < levels.Length; i++)
+                {
                     levels[i] = new List<Renderer>();
+                }
+
                 float perchHeight = float.NegativeInfinity;
 
                 foreach (var piece in pieces)
@@ -57,9 +78,14 @@ namespace valeriusYAMM
 
                     // Parts are static geometry, not separately placed or networked pieces.
                     foreach (MonoBehaviour component in part.GetComponentsInChildren<MonoBehaviour>(true))
+                    {
                         Object.DestroyImmediate(component);
+                    }
+
                     foreach (Rigidbody body in part.GetComponentsInChildren<Rigidbody>(true))
+                    {
                         Object.DestroyImmediate(body);
+                    }
 
                     LODGroup[] groups = part.GetComponentsInChildren<LODGroup>(true);
                     var grouped = new HashSet<Renderer>();
@@ -67,20 +93,40 @@ namespace valeriusYAMM
                     {
                         LOD[] lods = group.GetLODs();
                         foreach (LOD lod in lods)
+                        {
+
                             foreach (Renderer renderer in lod.renderers)
+                            {
+
                                 if (renderer != null)
+                                {
                                     grouped.Add(renderer);
+                                }
+                            }
+                        }
+
                         if (lods.Length > 0 && IsActiveBelow(group.transform, part.transform))
+                        {
+
                             for (int i = 0; i < levels.Length; i++)
+                            {
                                 levels[i].AddRange(lods[Math.Min(i, lods.Length - 1)].renderers
                                     .OfType<MeshRenderer>().Where(r => IsActiveBelow(r.transform, part.transform)));
+                            }
+                        }
+
                         Object.DestroyImmediate(group);
                     }
                     foreach (MeshRenderer renderer in part.GetComponentsInChildren<MeshRenderer>(true))
                     {
                         if (!grouped.Contains(renderer) && IsActiveBelow(renderer.transform, part.transform) && renderer.enabled)
+                        {
+
                             foreach (var level in levels)
+                            {
                                 level.Add(renderer);
+                            }
+                        }
                     }
                     part.SetActive(true);
 
@@ -89,7 +135,10 @@ namespace valeriusYAMM
                         foreach (MeshFilter filter in part.GetComponentsInChildren<MeshFilter>(true))
                         {
                             if (filter.sharedMesh == null || !levels[0].Contains(filter.GetComponent<MeshRenderer>()))
+                            {
                                 continue;
+                            }
+
                             Bounds bounds = filter.sharedMesh.bounds;
                             for (int corner = 0; corner < 8; corner++)
                             {
@@ -102,23 +151,32 @@ namespace valeriusYAMM
                 }
 
                 if (float.IsNegativeInfinity(perchHeight))
+                {
+
                     throw new InvalidOperationException("Mailbox roof ridge not found");
+                }
+
                 var perch = new GameObject("MuninPerch");
                 perch.transform.SetParent(root.transform, false);
                 perch.transform.localPosition = new Vector3(0f, perchHeight, 0f);
 
                 var visible = new HashSet<Renderer>(levels.SelectMany(level => level));
                 foreach (Renderer renderer in model.GetComponentsInChildren<Renderer>(true))
+                {
                     renderer.enabled = visible.Contains(renderer);
+                }
 
                 if (template.Length > 0)
                 {
                     var lods = new LOD[template.Length];
                     for (int i = 0; i < lods.Length; i++)
+                    {
                         lods[i] = new LOD(template[i].screenRelativeTransitionHeight, levels[i].Distinct().ToArray())
                         {
                             fadeTransitionWidth = template[i].fadeTransitionWidth
                         };
+                    }
+
                     LODGroup lodGroup = model.AddComponent<LODGroup>();
                     lodGroup.fadeMode = reference.fadeMode;
                     lodGroup.animateCrossFading = reference.animateCrossFading;
@@ -144,7 +202,11 @@ namespace valeriusYAMM
             while (current != root)
             {
                 if (!current.gameObject.activeSelf)
+                {
+
                     return false;
+                }
+
                 current = current.parent;
             }
             return true;

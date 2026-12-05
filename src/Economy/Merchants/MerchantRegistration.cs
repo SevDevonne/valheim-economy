@@ -3,7 +3,7 @@ using Jotunn.Managers;
 using System;
 using UnityEngine;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::HarmonyLib;
     using global::Jotunn.Entities;
@@ -26,7 +26,10 @@ namespace valeriusYAMM
                 Register(__instance, source, merchant, true);
             }
             foreach (string merchant in EconomyState.Types)
+            {
                 RegisterStallPiece(__instance, source, merchant);
+            }
+
             Signs.Register(__instance, source);
         }
 
@@ -35,14 +38,18 @@ namespace valeriusYAMM
         {
             // Queue locations after prefab registration but before ZoneSystem.Start.
             if (Plugin.Instance != null)
+            {
                 MerchantGeneration.RegisterLocations();
+            }
         }
 
         private static void Register(ZNetScene scene, GameObject source, string id, bool upgrade)
         {
             string name = Prefabs.Merchant(id, upgrade);
             if (scene.m_prefabs.Any(p => p != null && p.name == name))
+            {
                 return;
+            }
 
             GameObject prefab = PrefabManager.Instance.CreateClonedPrefab(name, source);
             if (prefab == null)
@@ -80,7 +87,10 @@ namespace valeriusYAMM
         {
             string name = Prefabs.Stall(merchant);
             if (scene.m_prefabs.Any(p => p != null && p.name == name))
+            {
                 return;
+            }
+
             GameObject root = PrefabManager.Instance.CreateClonedPrefab(name, source);
             if (root == null)
             {
@@ -90,7 +100,10 @@ namespace valeriusYAMM
             root.SetActive(false);
             Sign sign = root.GetComponent<Sign>();
             if (sign != null)
+            {
                 UnityEngine.Object.DestroyImmediate(sign);
+            }
+
             StripTerrainComponents(root);
 
             Piece piece = root.GetComponent<Piece>();
@@ -106,7 +119,10 @@ namespace valeriusYAMM
             MerchantWear.Strip(root);
             // Disable sign collision so both child terminals have their own raycast target.
             foreach (Collider c in root.GetComponentsInChildren<Collider>(true))
+            {
                 c.enabled = false;
+            }
+
             AddStallTerminal(root.transform, source, merchant, false,
                 new Vector3(4.482952f, 0.1999969f, 9.981354f),
                 new Quaternion(0f, 0.7071068f, 0f, -0.7071068f), Vector3.one);
@@ -126,7 +142,9 @@ namespace valeriusYAMM
                 Icon = piece.m_icon
             };
             if (!PieceManager.Instance.AddPiece(new CustomPiece(root, false, cfg)))
+            {
                 Plugin.Log.LogError(string.Format("Failed to register {0} in Hammer", name));
+            }
         }
 
         private static void AddStallTerminal(Transform root, GameObject source, string merchant, bool upgrade,
@@ -141,14 +159,23 @@ namespace valeriusYAMM
             child.transform.localScale = scale;
             Sign sign = child.GetComponent<Sign>();
             if (sign != null)
+            {
                 UnityEngine.Object.DestroyImmediate(sign);
+            }
+
             MerchantWear.Strip(child);
             ZNetView view = child.GetComponent<ZNetView>();
             if (view != null)
+            {
                 UnityEngine.Object.DestroyImmediate(view);
+            }
+
             Piece piece = child.GetComponent<Piece>();
             if (piece != null)
+            {
                 UnityEngine.Object.DestroyImmediate(piece);
+            }
+
             StripTerrainComponents(child);
             ConfigureInteractionCollider(child, upgrade);
             AddMerchantComponents(child, merchant, upgrade);
@@ -161,7 +188,9 @@ namespace valeriusYAMM
             {
                 GameObject workbench = scene.m_prefabs.FirstOrDefault(p => p != null && p.name == Prefabs.Workbench);
                 if (workbench != null)
+                {
                     piece.m_icon = workbench.GetComponent<Piece>()?.m_icon;
+                }
             }
         }
 
@@ -169,10 +198,16 @@ namespace valeriusYAMM
         {
             Sign sign = prefab.GetComponent<Sign>();
             if (sign == null)
+            {
                 return;
+            }
             // Disable text only; the sign hierarchy also contains visible geometry.
+
             if (sign.m_textWidget != null)
+            {
                 sign.m_textWidget.enabled = false;
+            }
+
             UnityEngine.Object.DestroyImmediate(sign);
         }
 
@@ -181,13 +216,19 @@ namespace valeriusYAMM
             foreach (TerrainModifier modifier in prefab.GetComponentsInChildren<TerrainModifier>(true))
             {
                 if (disableFirst)
+                {
                     modifier.enabled = false;
+                }
+
                 UnityEngine.Object.DestroyImmediate(modifier);
             }
             foreach (TerrainOp operation in prefab.GetComponentsInChildren<TerrainOp>(true))
             {
                 if (disableFirst)
+                {
                     operation.enabled = false;
+                }
+
                 UnityEngine.Object.DestroyImmediate(operation);
             }
         }
@@ -215,13 +256,18 @@ namespace valeriusYAMM
         {
             BoxCollider hitbox = prefab.GetComponent<BoxCollider>();
             if (hitbox == null)
+            {
                 hitbox = prefab.AddComponent<BoxCollider>();
+            }
 
             // Remove inherited colliders that would intercept interaction rays.
+
             foreach (Collider other in prefab.GetComponentsInChildren<Collider>(true))
             {
                 if (other != null && other != hitbox)
+                {
                     other.enabled = false;
+                }
             }
 
             hitbox.center = upgrade ? new Vector3(0f, 0.8f, 0f) : new Vector3(0f, 1.05f, 0f);
@@ -232,7 +278,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::ValeriusLocationGenerator;
 
@@ -242,7 +288,11 @@ namespace valeriusYAMM
         {
             ZoneManager manager = ZoneManager.Instance;
             if (manager == null)
+            {
+
                 throw new System.InvalidOperationException("Jotunn ZoneManager unavailable");
+            }
+
             ZoneManager.OnVanillaLocationsAvailable += RegisterLocations;
             new Terminal.ConsoleCommand("yamm_find_merchants", "List generated merchant coordinates in the local or hosted world.",
                 (Terminal.ConsoleEvent)FindMerchantLocations, isCheat: true);
@@ -254,7 +304,10 @@ namespace valeriusYAMM
             {
                 string name = Prefabs.Location(merchant);
                 if (Generator.IsRegistered(name))
+                {
                     continue;
+                }
+
                 string prefab = Prefabs.Stall(merchant);
                 GameObject stall = PrefabManager.Instance.GetPrefab(prefab);
                 if (stall == null)
@@ -295,10 +348,15 @@ namespace valeriusYAMM
                         child.GetComponent<ZNetView>().m_persistent = true;
                         MerchantWear.Strip(child);
                         foreach (SnapToGround snap in child.GetComponentsInChildren<SnapToGround>(true))
+                        {
                             UnityEngine.Object.DestroyImmediate(snap);
+                        }
+
                         child.SetActive(true);
                     }))
+                    {
                         Plugin.Log.LogError(string.Format("Merchant location registration rejected: {0}", name));
+                    }
                 }
                 catch (Exception ex) { Plugin.Log.LogError(string.Format("Merchant location registration failed: {0}: {1}", name, ex)); }
             }
@@ -319,13 +377,18 @@ namespace valeriusYAMM
                 foreach (var location in locations)
                 {
                     if (location.m_location == null || location.m_location.m_prefabName != name)
+                    {
                         continue;
+                    }
+
                     Vector3 p = location.m_position;
                     args.Context.AddString($"{merchant} Merchant: goto {p.x:0} {p.z:0}");
                     found = true;
                 }
                 if (!found)
+                {
                     args.Context.AddString($"{merchant} Merchant: Not found");
+                }
             }
         }
 

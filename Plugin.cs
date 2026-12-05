@@ -6,7 +6,7 @@ using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     [BepInPlugin(ModIdentity.Guid, ModIdentity.Name, ModIdentity.Version)]
     public partial class Plugin : BaseUnityPlugin

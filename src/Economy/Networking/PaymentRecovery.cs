@@ -1,6 +1,6 @@
 using System;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.IO;
     using global::System.Xml.Serialization;
@@ -46,22 +46,33 @@ namespace valeriusYAMM
                 return;
             }
             if (!NetworkReady || State == null || _mailWorld == 0 || _mailPlayer == 0 || _clientWorld != _mailWorld)
+            {
                 return;
+            }
+
             if (!_paymentLoaded)
             {
                 _paymentLoaded = true;
                 try
                 {
                     if (File.Exists(PaymentPath))
+                    {
                         _paymentJournal = XmlFiles.Read<PaymentJournal>(PaymentPath, PaymentXml);
+                    }
+
                     _paymentBlocked = _paymentJournal != null && _paymentJournal.Status != PaymentStage.Paid && _paymentJournal.Status != PaymentStage.Applied;
                     if (_paymentBlocked)
+                    {
                         Log.LogWarning(string.Format("Interrupted inventory mutation requires reconciliation: {0}", PaymentPath));
+                    }
                 }
                 catch (Exception ex) { _paymentBlocked = true; Log.LogError(string.Format("Payment journal unreadable: {0}", ex)); }
             }
             if (_paymentBlocked || _paymentJournal == null || Time.unscaledTime < _nextPaymentRecovery)
+            {
                 return;
+            }
+
             if (_paymentJournal.Status != PaymentStage.Paid && _paymentJournal.Status != PaymentStage.Applied)
             {
                 _paymentBlocked = true;
@@ -76,7 +87,10 @@ namespace valeriusYAMM
         private bool PreparePayment(long token, string[] items, int[] amounts)
         {
             if (!_paymentLoaded)
+            {
                 UpdatePaymentRecovery();
+            }
+
             if (!_paymentLoaded || _paymentBlocked)
             {
                 SendCommit(Request.Abort, token);
@@ -121,7 +135,11 @@ namespace valeriusYAMM
             }
             _paymentJournal.Status = PaymentStage.Paid;
             if (!SavePayment(PaymentPath, _paymentJournal, ref _paymentBlocked))
+            {
+
                 return false;
+            }
+
             _nextPaymentRecovery = Time.unscaledTime + PaymentRecoverySeconds;
             SendCommit(Request.Commit, token);
             return true;
@@ -131,14 +149,21 @@ namespace valeriusYAMM
         private bool BeginPaymentOutcome(long token)
         {
             if (_paymentJournal == null || _paymentJournal.Token != token || _paymentBlocked)
+            {
                 return false;
+            }
+
             if (_paymentJournal.Status == PaymentStage.Applied)
             {
                 SendCommit(Request.TxAck, token);
                 return false;
             }
             if (_paymentJournal.Status != PaymentStage.Paid)
+            {
+
                 return false;
+            }
+
             _paymentJournal.Status = PaymentStage.ApplyingOutcome;
             return SavePayment(PaymentPath, _paymentJournal, ref _paymentBlocked);
         }
@@ -146,7 +171,10 @@ namespace valeriusYAMM
         private void CompletePaymentOutcome(long token, bool succeeded)
         {
             if (_paymentJournal == null || _paymentJournal.Token != token)
+            {
                 return;
+            }
+
             if (!succeeded)
             {
                 _paymentBlocked = true;
@@ -155,15 +183,24 @@ namespace valeriusYAMM
             }
             _paymentJournal.Status = PaymentStage.Applied;
             if (SavePayment(PaymentPath, _paymentJournal, ref _paymentBlocked))
+            {
                 SendCommit(Request.TxAck, token);
+            }
         }
 
         private bool RefundPayment(long token)
         {
             if (_paymentJournal == null || _paymentJournal.Token != token)
+            {
                 return true;
+            }
+
             if (!BeginPaymentOutcome(token))
+            {
+
                 return !_paymentBlocked;
+            }
+
             bool refunded = ReturnNetworkItems(_paymentJournal.Prefabs, _paymentJournal.Amounts);
             CompletePaymentOutcome(token, refunded);
             return refunded;
@@ -188,20 +225,29 @@ namespace valeriusYAMM
         private void FinishPaymentRecovery(long token)
         {
             if (_paymentJournal == null || _paymentJournal.Token != token || _paymentJournal.Status != PaymentStage.Applied)
+            {
                 return;
+            }
+
             DeletePayment(PaymentPath, ref _paymentJournal, ref _paymentBlocked);
             if (_paymentJournal != null)
+            {
                 return;
+            }
+
             bool resume = _resumeCartAfterRecovery;
             _resumeCartAfterRecovery = false;
             if (resume && _cartActive)
+            {
                 AdvanceCartCheckout();
+            }
+
             _nativeDirty = true;
         }
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     internal enum PaymentStage
     {

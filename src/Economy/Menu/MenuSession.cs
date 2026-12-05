@@ -1,4 +1,4 @@
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::UnityEngine;
 
@@ -12,23 +12,35 @@ namespace valeriusYAMM
         private static void SpeakAt(Transform target, string merchant)
         {
             if (target == null || Chat.instance == null)
+            {
                 return;
+            }
+
             if (!MerchantIdentity.TryParse(merchant, out MerchantId id))
+            {
                 return;
+            }
+
             var lines = Tuning.Dialogue.Lines[id];
             string line = lines[DialogueRng.Next(lines.Count)];
             MerchantName label = target.GetComponent<MerchantName>();
             if (label != null)
+            {
                 label.Speak(line);
+            }
             else
+            {
                 Chat.instance.SetNpcText(target.gameObject, Vector3.up * 1.45f, 15f, 4.5f,
                     merchant + " Trader", line, false);
+            }
         }
 
         internal static void OpenInfo(string merchant, bool upgrade, Transform anchor = null)
         {
             if (Instance != null)
+            {
                 Instance.ShowInfo(merchant, upgrade, anchor);
+            }
         }
 
         internal static void CloseInfo()
@@ -38,7 +50,10 @@ namespace valeriusYAMM
                 if (Instance.GalleryActive)
                 {
                     if (!Instance._galleryAwaitConsole && !global::Console.IsVisible())
+                    {
                         Instance.CloseGallery();
+                    }
+
                     return;
                 }
                 Instance.DismissDialog();
@@ -62,9 +77,14 @@ namespace valeriusYAMM
             {
                 case MenuDialog.Contributions:
                     if (_navigation.Has(MenuDialog.DepositReview) && MailMode)
+                    {
                         _navigation.Set(MenuDialog.DepositReview, false);
+                    }
                     else
+                    {
                         _navigation.Set(MenuDialog.Contributions, false);
+                    }
+
                     break;
                 case MenuDialog.Settlement:
                     CancelTradeConfirmation();
@@ -100,9 +120,15 @@ namespace valeriusYAMM
         private void ShowInfo(string merchant, bool upgrade, Transform anchor)
         {
             if (GalleryActive)
+            {
                 CloseGallery();
+            }
+
             if (RemoteClient)
+            {
                 _nextNetworkSync = 0f; // fetch freshly eligible contracts on open
+            }
+
             _mailDiscard = null;
             _mailSelected.Clear();
             _merchant = merchant;
@@ -111,9 +137,13 @@ namespace valeriusYAMM
             {
                 MerchantName label = anchor.GetComponent<MerchantName>();
                 if (label != null)
+                {
                     label.ClearSpeech();
+                }
                 else
+                {
                     Chat.instance.ClearNpcText(anchor.gameObject);
+                }
             }
             CancelCart();
             _shopAmounts.Clear();
@@ -135,9 +165,14 @@ namespace valeriusYAMM
         private void CheckInteractionDistance()
         {
             if (!IsMenuOpen || _interactionAnchor == null || Player.m_localPlayer == null)
+            {
                 return;
+            }
+
             if ((Player.m_localPlayer.transform.position - _interactionAnchor.position).sqrMagnitude > MerchantAccess.InteractionRangeSquared)
+            {
                 CloseMerchantWindow();
+            }
         }
 
         private void CloseMerchantWindow()
@@ -151,13 +186,15 @@ namespace valeriusYAMM
             CancelCart();
             _shopAmounts.Clear();
             if (trader != null)
-                SpeakAt(trader, merchant);
-        }
+            {
 
+                SpeakAt(trader, merchant);
+            }
+        }
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System;
 
@@ -195,15 +232,32 @@ namespace valeriusYAMM
             get
             {
                 if (Has(MenuDialog.StaleOffer))
+                {
                     return MenuDialog.StaleOffer;
+                }
+
                 if (Has(MenuDialog.Cart))
+                {
                     return MenuDialog.Cart;
+                }
+
                 if (Has(MenuDialog.Contributions))
+                {
+
                     return MenuDialog.Contributions;
+                }
+
                 if (Has(MenuDialog.Upgrade))
+                {
                     return MenuDialog.Upgrade;
+                }
+
                 if (Has(MenuDialog.Settlement))
+                {
+
                     return MenuDialog.Settlement;
+                }
+
                 return MenuDialog.None;
             }
         }
@@ -217,18 +271,24 @@ namespace valeriusYAMM
         internal void Set(MenuDialog dialog, bool visible)
         {
             if (visible)
+            {
                 _dialogs |= dialog;
+            }
+
             else
             {
                 _dialogs &= ~dialog;
                 if ((dialog & MenuDialog.Contributions) != MenuDialog.None)
+                {
+
                     _dialogs &= ~MenuDialog.DepositReview;
+                }
             }
         }
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.Collections;
     using global::System.IO;
@@ -251,14 +311,19 @@ namespace valeriusYAMM
                 ? _nativeBody.transform.Find("Economy_Modal")?.GetComponent<RectTransform>()
                 : _nativeRoot == null ? null : _nativeRoot.GetComponent<RectTransform>();
             if (panel == null || !panel.gameObject.activeInHierarchy)
+            {
+
                 throw new System.InvalidOperationException("Gallery panel is not visible.");
+            }
 
             Canvas canvas = panel.GetComponentInParent<Canvas>();
             Canvas rootCanvas = canvas == null ? null : canvas.rootCanvas;
             Camera camera = rootCanvas == null || rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay
                 ? null : rootCanvas.worldCamera;
             if (rootCanvas != null && rootCanvas.renderMode == RenderMode.WorldSpace && camera == null)
+            {
                 camera = Camera.main;
+            }
 
             var corners = new Vector3[4];
             panel.GetWorldCorners(corners);
@@ -276,13 +341,17 @@ namespace valeriusYAMM
             int right = Mathf.Clamp(Mathf.CeilToInt(max.x) + padding, 0, Screen.width);
             int top = Mathf.Clamp(Mathf.CeilToInt(max.y) + padding, 0, Screen.height);
             if (right <= left || top <= bottom)
+            {
+
                 throw new System.InvalidOperationException("Gallery panel is outside the visible screen.");
+            }
+
             return new RectInt(left, bottom, right - left, top - bottom);
         }
 
         private IEnumerator ExportGalleryScreenshots(int generation)
         {
-            string folder = Path.Combine(BepInEx.Paths.ConfigPath, "valeriusYAMM", "UI Gallery",
+            string folder = Path.Combine(BepInEx.Paths.ConfigPath, "ValeriusYAMM", "UI Gallery",
                 DateTime.Now.ToString("yyyyMMdd_HHmmss_fff"));
             bool created = false;
             try
@@ -299,7 +368,11 @@ namespace valeriusYAMM
             for (int page = 0; page < GalleryPageCount; page++)
             {
                 if (!GalleryActive || generation != _galleryExportGeneration)
+                {
+
                     yield break;
+                }
+
                 ShowGalleryPage(page);
                 // Wait for the menu rebuild and canvas render before capturing.
                 yield return null;
@@ -312,7 +385,10 @@ namespace valeriusYAMM
                     yield return new WaitForEndOfFrame();
                 }
                 if (!GalleryActive || generation != _galleryExportGeneration)
+                {
                     yield break;
+                }
+
                 bool captured = false;
                 Texture2D image = null;
                 try
@@ -325,7 +401,13 @@ namespace valeriusYAMM
                     captured = true;
                 }
                 catch (Exception ex) { Log.LogError(string.Format("Gallery screenshot failed: {0}", ex)); }
-                finally { if (image != null) Destroy(image); }
+                finally
+                {
+                    if (image != null)
+                    {
+                        Destroy(image);
+                    }
+                }
                 if (!captured)
                 {
                     CloseGallery();
@@ -337,11 +419,10 @@ namespace valeriusYAMM
             global::Console.instance?.AddString(message);
             CloseGallery();
         }
-
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::HarmonyLib;
     using global::System;
@@ -353,7 +434,10 @@ namespace valeriusYAMM
         private static void Postfix(ref bool __result)
         {
             if (Plugin.IsInfoOpen)
+            {
+
                 __result = false;
+            }
         }
     }
 
@@ -364,7 +448,10 @@ namespace valeriusYAMM
         private static void Postfix(bool look, ref bool __result)
         {
             if (look && Plugin.GuardMenuCamera)
+            {
+
                 __result = false;
+            }
         }
     }
 
@@ -374,8 +461,12 @@ namespace valeriusYAMM
         private static bool Prefix(float dt, ref float ___m_shakeIntensity)
         {
             if (!Plugin.GuardMenuCamera)
+            {
+
                 return true;
+            }
             // Keep camera shake timers running to avoid queued shake when closing.
+
             ___m_shakeIntensity = Mathf.Max(0f, ___m_shakeIntensity - dt);
             return false;
         }
@@ -388,7 +479,11 @@ namespace valeriusYAMM
         private static bool Prefix()
         {
             if (!Plugin.IsInfoOpen)
+            {
+
                 return true;
+            }
+
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             return false;
@@ -402,9 +497,17 @@ namespace valeriusYAMM
         private static bool Prefix()
         {
             if (!Plugin.IsInfoOpen)
+            {
+
                 return true;
+            }
+
             if (Input.GetKeyDown(KeyCode.Escape))
+            {
+
                 Plugin.CloseInfo();
+            }
+
             return false;
         }
     }

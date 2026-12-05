@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     public sealed class TransactionReceipt
     {
@@ -131,5 +131,4 @@ namespace valeriusYAMM
             };
         }
     }
-
 }

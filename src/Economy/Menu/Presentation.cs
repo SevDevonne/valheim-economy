@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::Jotunn.Managers;
     using global::UnityEngine.UI;
@@ -77,7 +77,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     public partial class Plugin
     {
@@ -134,14 +134,26 @@ namespace valeriusYAMM
         private static string ItemLabel(string prefab)
         {
             if (string.IsNullOrEmpty(prefab))
+            {
+
                 return "";
+            }
+
             if (prefab == "TrophyForestTroll" || prefab == "TrophyTroll")
+            {
+
                 return "Troll Trophy";
+            }
+
             GameObject item = ObjectDB.instance == null ? null : ObjectDB.instance.GetItemPrefab(prefab);
             ItemDrop drop = item == null ? null : item.GetComponent<ItemDrop>();
             string token = drop == null || drop.m_itemData == null ? null : drop.m_itemData.m_shared.m_name;
             if (string.IsNullOrEmpty(token) || Localization.instance == null)
+            {
+
                 return prefab;
+            }
+
             string label = Localization.instance.Localize(token);
             return string.IsNullOrEmpty(label) || label.StartsWith("$", StringComparison.Ordinal)
                 ? prefab : label;
@@ -172,7 +184,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.Linq;
 
@@ -222,20 +234,32 @@ namespace valeriusYAMM
             try
             {
                 if (ZNetScene.instance == null || Player.m_localPlayer == null)
+                {
                     return;
+                }
+
                 string[] candidates = { prefabName, CoinSound, FallbackSound };
                 foreach (string candidate in candidates)
                 {
                     GameObject prefab = ZNetScene.instance.GetPrefab(candidate);
                     if (prefab == null)
+                    {
                         continue;
+                    }
+
                     Component sfx = prefab.GetComponentInChildren<ZSFX>(true);
                     if (sfx == null)
+                    {
                         continue;
+                    }
+
                     var field = sfx.GetType().GetField("m_audioClips", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
                     Array clips = field == null ? null : field.GetValue(sfx) as Array;
                     if (clips == null || clips.Length == 0)
+                    {
                         continue;
+                    }
+
                     Type audio = Type.GetType("UnityEngine.AudioSource, UnityEngine.AudioModule");
                     if (audio == null)
                     {
@@ -256,8 +280,5 @@ namespace valeriusYAMM
             }
             catch (Exception e) { Log.LogWarning(string.Format("Merchant notification sound unavailable: {0}", e)); }
         }
-
-
-
     }
 }

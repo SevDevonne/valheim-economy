@@ -4,7 +4,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     public partial class Plugin
     {
@@ -50,9 +50,15 @@ namespace valeriusYAMM
                 return;
             }
             if (GalleryActive)
+            {
                 CloseGallery();
+            }
+
             if (_nativeRoot != null)
+            {
                 _nativeRoot.SetActive(false);
+            }
+
             ResetNativeMenu();
             _savedGalleryScroll = new Dictionary<string, float>(_nativeScrollPositions, StringComparer.Ordinal);
             _savedGalleryShop = new Dictionary<string, int>(_shopAmounts, StringComparer.Ordinal);
@@ -72,7 +78,10 @@ namespace valeriusYAMM
         private void UpdateGallery()
         {
             if (!GalleryActive)
+            {
                 return;
+            }
+
             if (!AdminTestMode.Value || !TestModeActive || State == null || ZNet.instance == null ||
                 Player.m_localPlayer == null || WorldUid != _galleryWorld || !NativeMenuAvailable)
             {
@@ -97,32 +106,57 @@ namespace valeriusYAMM
                 return;
             }
             if (_galleryExportRunning)
+            {
                 return;
+            }
+
             if (Input.GetKeyDown(KeyCode.PageDown))
+            {
                 ShowGalleryPage((_galleryIndex + 1) % GalleryPageCount);
+            }
             else if (Input.GetKeyDown(KeyCode.PageUp))
+            {
                 ShowGalleryPage((_galleryIndex - 1 + GalleryPageCount) % GalleryPageCount);
+            }
         }
 
         private void CloseGallery()
         {
             if (!GalleryActive)
+            {
                 return;
+            }
+
             _galleryExportRequested = _galleryExportRunning = false;
             _galleryExportGeneration++;
             if (_nativeRoot != null)
+            {
                 _nativeRoot.SetActive(false);
+            }
+
             ResetNativeMenu();
             _galleryState = null;
             _galleryInventory.Clear();
             _nativeScrollPositions.Clear();
             if (_savedGalleryScroll != null)
+            {
+
                 foreach (var pair in _savedGalleryScroll)
+                {
                     _nativeScrollPositions[pair.Key] = pair.Value;
+                }
+            }
+
             _shopAmounts.Clear();
             if (_savedGalleryShop != null)
+            {
+
                 foreach (var pair in _savedGalleryShop)
+                {
                     _shopAmounts[pair.Key] = pair.Value;
+                }
+            }
+
             _leaderSearch = _savedGallerySearch;
             _leaderCommodity = _savedGalleryCommodity;
             _leaderCommodities = _savedGalleryCommodityTab;
@@ -153,12 +187,18 @@ namespace valeriusYAMM
         {
             // Disable old controls before replacing the preview or resetting layout.
             if (_nativeBody != null)
+            {
                 _nativeBody.SetActive(false);
+            }
+
             ResetNativeMenu();
             _galleryIndex = page;
             _galleryMailSelected.Clear();
             if (page == 17)
+            {
                 _galleryMailSelected.UnionWith(new[] { Prefabs.Coins, "Feathers" });
+            }
+
             _nativeScrollPositions.Clear();
             _shopAmounts.Clear();
             _galleryInventory.Clear();
@@ -166,13 +206,24 @@ namespace valeriusYAMM
             _interactionAnchor = null;
             _merchant = MerchantIdentity.Woodland;
             if (page == 16 || page == 17 || page == 21)
+            {
                 _navigation.Open(MenuPage.Mailbox);
+            }
+
             else if (page == 9 || page == 10)
+            {
                 _navigation.Open(MenuPage.Leaderboard);
+            }
+
             else if ((page >= 4 && page <= 8) || page == 12 || page == 14)
+            {
                 _navigation.Open(MenuPage.Development);
+            }
             else
+            {
                 _navigation.Open(MenuPage.Trading);
+            }
+
             _leaderCommodities = page == 10;
             _leaderMetric = _leaderCommodities ? LeaderMetric.Commodity : LeaderMetric.Coins;
             _leaderSortDescending = true;
@@ -190,11 +241,15 @@ namespace valeriusYAMM
             int tier = page == 8 || page >= 16 ? Progression.MaximumTier : page == 14 ? 6 : IsDevelopment ? 3 : 4;
             _galleryState.SetPreviewTier(_merchant, tier);
             if (page >= 16)
+            {
                 _galleryState.SetPreviewTier(MerchantIdentity.Agricultural, Progression.MaximumTier);
+            }
+
             var merchant = _galleryState.FindMerchant(_merchant);
             var premium = MerchantBuyCatalog.All.FirstOrDefault(x => x.Merchant == _merchant && x.Premium &&
                 x.UnlockTier <= merchant.Level && x.BaseStock > 0 && MerchantBuyCatalog.IsRegistered(x));
             if (premium != null)
+            {
                 _galleryState.AddStock(new MerchantStockEntry
                 {
                     Merchant = _merchant,
@@ -202,6 +257,8 @@ namespace valeriusYAMM
                     Remaining = premium.BaseStock,
                     PremiumOffered = true
                 });
+            }
+
             var offer = new AssignedContract
             {
                 Merchant = _merchant,
@@ -233,20 +290,37 @@ namespace valeriusYAMM
             }
             var preview = BountyCatalog.FromAssignment(offer);
             if (page == 1 || page == 2 || page == 19)
+            {
+
                 foreach (var item in preview.Items)
+                {
                     offer.RecordDeposit(item.Prefab, item.Amount, refundable: true);
+                }
+            }
+
             else if (page == 0 || page == 13 || page == 15 || page == 20)
+            {
+
                 foreach (var item in preview.Items)
+                {
                     offer.RecordDeposit(item.Prefab, item.Amount / 3, refundable: true);
+                }
+            }
+
             _galleryState.AddAssignment(offer);
             if (page == 0)
             {
                 var soldOut = MerchantBuyCatalog.Eligible(_merchant, merchant.Level, MenuState).FirstOrDefault(x => x.Prefab == "PineCone");
                 if (soldOut != null)
+                {
                     _galleryState.SetStock(_merchant, soldOut.Prefab, 0);
+                }
+
                 var selected = MerchantBuyCatalog.Eligible(_merchant, merchant.Level, MenuState).FirstOrDefault(x => x.Prefab == "BirchSeeds");
                 if (selected != null)
+                {
                     _shopAmounts[selected.Key] = Math.Min(3, BuyLimit(selected));
+                }
             }
             _galleryInventory["Raspberry"] = 36;
             _galleryInventory["Feathers"] = page == 0 ? 10 : 24;
@@ -271,12 +345,18 @@ namespace valeriusYAMM
                     now - TimeSpan.FromMinutes(3).Ticks, now + TimeSpan.FromMinutes(12).Ticks);
             }
             if (page == 2 || page == 19)
+            {
                 OpenTradeConfirmation();
+            }
+
             if (page == 15 || page == 20)
             {
                 OpenCommissionContributionPicker();
                 if (_commissionDepositAmounts.Length > 0)
+                {
                     _commissionDepositAmounts[0] = Math.Min(8, CommissionDepositLimit(_commissionDepositContract.Items[0], MenuAssignment()));
+                }
+
                 _navigation.Set(MenuDialog.DepositReview, page == 20);
             }
             if (page == 3 || page == 18)
@@ -295,7 +375,10 @@ namespace valeriusYAMM
                     var listing = MerchantBuyCatalog.Eligible(_merchant, merchant.Level, MenuState).Where(x => BuyLimit(x) > 0)
                         .OrderBy(x => MerchantBuyCatalog.DiscountedUnitPrice(x, merchant.Level, MenuState)).FirstOrDefault();
                     if (listing != null)
+                    {
                         _shopAmounts[listing.Key] = 1;
+                    }
+
                     selected = SelectedCart(out total);
                 }
                 _galleryInventory[Prefabs.Coins] = (int)Math.Min(int.MaxValue, Math.Max(2950L, total + Postage + 500L));
@@ -305,14 +388,25 @@ namespace valeriusYAMM
             {
                 OpenContributionPicker();
                 if (_selectedUpgradeAmounts.Length > 0)
+                {
                     _selectedUpgradeAmounts[0] = 20;
+                }
+
                 if (_selectedUpgradeAmounts.Length > 1)
+                {
                     _selectedUpgradeAmounts[1] = -10;
+                }
             }
             if (page == 6)
+            {
                 OpenUpgradeConfirmation();
+            }
+
             if (page == 11)
+            {
                 _navigation.Set(MenuDialog.StaleOffer, true);
+            }
+
             if (IsLeaderboard)
             {
                 string[] names = { "Eirik", "Sigrid", "Astrid", "Leif", "Freya", "Runa", "Bjorn", "Ingrid", "Kari", "Torsten", "Hilda", "Liv", "Nils", "Sven", "Saga" };
@@ -344,9 +438,15 @@ namespace valeriusYAMM
                 selectable.navigation = navigation;
             }
             foreach (var button in root.GetComponentsInChildren<Button>(true))
+            {
                 button.onClick.RemoveAllListeners();
+            }
+
             foreach (var repeat in root.GetComponentsInChildren<NativeRepeatButton>(true))
+            {
                 repeat.enabled = false;
+            }
+
             foreach (var field in root.GetComponentsInChildren<InputField>(true))
             {
                 field.onValueChanged.RemoveAllListeners();

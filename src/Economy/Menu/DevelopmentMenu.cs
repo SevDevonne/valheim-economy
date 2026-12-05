@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using System.Collections.Generic;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     public partial class Plugin
     {
@@ -17,7 +17,11 @@ namespace valeriusYAMM
         private string ConstructionDurationLabel()
         {
             if (MenuTestMode)
+            {
+
                 return "Instant";
+            }
+
             int minutes = MenuState.ConstructionMinutes;
             return minutes + (minutes == 1 ? " minute" : " minutes");
         }
@@ -29,7 +33,10 @@ namespace valeriusYAMM
         private void OpenContributionPicker()
         {
             if (MenuState == null || Player.m_localPlayer == null)
+            {
                 return;
+            }
+
             var merchant = MenuState.FindMerchant(_merchant);
             _pickerTier = merchant.Level;
             _navigation.Set(MenuDialog.Contributions, true);
@@ -51,9 +58,15 @@ namespace valeriusYAMM
         private void SubmitMaterialAdjustments()
         {
             if (GalleryActive)
+            {
                 return;
+            }
+
             if (State == null || Player.m_localPlayer == null || ZNet.instance == null)
+            {
                 return;
+            }
+
             var player = Player.m_localPlayer;
             var merchant = State.FindMerchant(_merchant);
             string[] names = _pickerItems.Select(x => x.Prefab).ToArray();
@@ -70,7 +83,10 @@ namespace valeriusYAMM
                 return;
             }
             if (!ZNet.instance.IsServer())
+            {
                 return;
+            }
+
             string[] paymentNames = names.Where((name, i) => amounts[i] > 0).ToArray();
             int[] paymentAmounts = amounts.Where(n => n > 0).ToArray();
             if (!TestModeActive)
@@ -78,7 +94,9 @@ namespace valeriusYAMM
                 PaymentResult payment = TakePayment(paymentNames, paymentAmounts);
                 _tradeMessage = PaymentMessage(payment);
                 if (payment != PaymentResult.Paid)
+                {
                     return;
+                }
             }
             int[] refunds = null;
             if (!TryPersist(() => refunds = UpgradeContributions.Apply(State, merchant, player.GetPlayerID(), names, amounts, TestModeActive)))
@@ -96,10 +114,16 @@ namespace valeriusYAMM
         private void OpenUpgradeConfirmation()
         {
             if (MenuState == null)
+            {
                 return;
+            }
+
             MerchantState merchant = MenuState.FindMerchant(_merchant);
             if (merchant.Level >= Progression.MaximumTier || merchant.ConstructionEndsUtcTicks > 0)
+            {
                 return;
+            }
+
             _confirmedUpgradeTarget = merchant.Level + 1;
             _navigation.Set(MenuDialog.Upgrade, true);
         }
@@ -111,10 +135,16 @@ namespace valeriusYAMM
         private void BeginUpgrade()
         {
             if (GalleryActive)
+            {
                 return;
+            }
+
             _navigation.Set(MenuDialog.Upgrade, false);
             if (State == null || ZNet.instance == null)
+            {
                 return;
+            }
+
             MerchantState merchant = State.FindMerchant(_merchant);
             if (!UpgradeConfirmationCurrent(merchant))
             {
@@ -128,14 +158,20 @@ namespace valeriusYAMM
                 return;
             }
             if (!ZNet.instance.IsServer())
+            {
                 return;
+            }
+
             if (merchant.Level + 1 > HighestUnlockedTier())
             {
                 _tradeMessage = "Upgrade locked: requires " + Progression.GateLabel(merchant.Level + 1);
                 return;
             }
             if (!MerchantUpgradeCatalog.HasRequiredMaterials(State, merchant))
+            {
                 return;
+            }
+
             Player player = Player.m_localPlayer;
             bool saved = TryPersist(() => State.StartUpgrade(merchant, _confirmedUpgradeTarget,
                 player == null ? 0L : player.GetPlayerID(), player == null ? null : player.GetPlayerName(),
@@ -156,7 +192,6 @@ namespace valeriusYAMM
             return ShortRemaining(merchant.ConstructionEndsUtcTicks - DateTime.UtcNow.Ticks) + " remaining";
         }
 
-
         private static float DevelopmentRequirementsHeight(int tier) => Mathf.Min(274, (MerchantUpgradeCatalog.ForLevel(tier).Length + 1) * 36 + 4);
 
         private const float DevelopmentRowsY = 47f;
@@ -168,7 +203,11 @@ namespace valeriusYAMM
         {
             int tier = Mathf.Clamp(merchant.Level, 1, Progression.MaximumTier);
             if (tier == Progression.MaximumTier)
+            {
+
                 return 262f;
+            }
+
             bool building = merchant.ConstructionEndsUtcTicks > 0;
             int target = tier + 1;
             float unlockY = DevelopmentUnlockY(tier, building);
@@ -203,15 +242,24 @@ namespace valeriusYAMM
             }
             Text tierHint = AddText(frame, new Rect(frameWidth - 364, max ? 22 : 29, 348, 15), "", 13, false, NativeSecondaryText, TextAnchor.MiddleRight);
             if (!max)
+            {
+
                 for (int i = 1; i <= Progression.MaximumTier; i++)
+                {
                     NativeTierMarker(frame, new Rect(frameWidth - 246 + (i - 1) * 33, 11.5f, NativeTierIndicatorSize, NativeTierIndicatorSize), i, tier, tierHint, highlightNext: true);
+                }
+            }
+
             int currentCount = BountyCatalog.CommodityCount(_merchant, tier);
             int targetCount = BountyCatalog.CommodityCount(_merchant, target);
             int discount = Tuning.Progression.PurchaseDiscount(target);
             if (max)
             {
                 for (int i = 1; i <= Progression.MaximumTier; i++)
+                {
                     NativeTierMarker(frame, new Rect((frameWidth - (6f * 33f + NativeTierIndicatorSize)) / 2f + (i - 1) * 33f, 1.5f, NativeTierIndicatorSize, NativeTierIndicatorSize), i, tier, tierHint);
+                }
+
                 AddBenefitRow(frame, 15, 38, 420, "Bounty Tier", ToRoman(tier));
                 AddBenefitRow(frame, 15, 74, 420, "Unique Commodities", currentCount.ToString("N0"));
                 AddBenefitRow(frame, 15, 110, 420, "Purchase Discount", discount + "%");
@@ -251,19 +299,32 @@ namespace valeriusYAMM
                 bool available = Player.m_localPlayer != null;
                 AddButton(frame, new Rect(15, actionY, 327, 43), "Adjust Contributions", OpenContributionPicker, available);
                 if (complete)
+                {
                     AddPrimaryButton(frame, new Rect(350, actionY, 329, 43), "Upgrade", OpenUpgradeConfirmation, available && !gated, pulseCaption: true);
+                }
                 else
+                {
                     NativeProgressFooter(frame, new Rect(350, actionY, 329, 43), fraction);
+                }
             }
             if (!building)
+            {
                 unlockY -= 4f;
+            }
+
             AddBenefitRow(frame, 15, unlockY, 327, "Unique Commodities", currentCount.ToString("N0") + "  →  " + targetCount.ToString("N0"));
             AddBenefitRow(frame, 350, unlockY, 329, "Bounty Tier", ToRoman(tier) + "  →  " + ToRoman(target));
             float featureY = unlockY + 36f;
             if (discount > 0)
+            {
                 AddBenefitRow(frame, 15, featureY, 327, "Purchase Discount", Tuning.Progression.PurchaseDiscount(tier) + "%  →  " + discount + "%");
+            }
+
             if (Tuning.Progression.HasGrandBounties(target))
+            {
                 AddBenefitRow(frame, 350, featureY, 329, "Grand Bounties", UnlocksGrandBounties(tier, target) ? "Unlocked" : "", GrandBountiesDescription);
+            }
+
             if (Tuning.Progression.HasThrivingEconomy(target))
             {
                 featureY += 36f;
@@ -273,15 +334,16 @@ namespace valeriusYAMM
                 AddBenefitRow(frame, featureX, featureY, featureWidth, "Thriving Economy",
                     UnlocksThrivingEconomy(tier, target) ? "Unlocked" : "", ThrivingEconomyDescription);
                 if (showMail)
+                {
                     AddBenefitRow(frame, 350, featureY, 329, MailOrderLabel,
                         UnlocksMailOrders(tier, target) ? "Unlocked" : "", MailOrdersDescription);
+                }
             }
         }
 
         private BountySpec _commissionDepositContract;
         private int[] _commissionDepositAmounts = System.Array.Empty<int>();
         private long _commissionDepositToken;
-
 
         private int CommissionDepositLimit(BountyItem item, AssignedContract assignment)
         {
@@ -292,10 +354,16 @@ namespace valeriusYAMM
         private void OpenCommissionContributionPicker()
         {
             if (_commissionDepositToken != 0 || SettlementBusy || MenuAssignment() == null)
+            {
                 return;
+            }
+
             _commissionDepositContract = BountyOffer.Copy(MenuContract());
             if (_commissionDepositContract == null)
+            {
                 return;
+            }
+
             _commissionDepositAmounts = new int[_commissionDepositContract.Items.Length];
             _navigation.Set(MenuDialog.DepositReview, false);
             _tradeMessage = _buyFeedback = null;
@@ -305,7 +373,10 @@ namespace valeriusYAMM
         private void SubmitCommissionDeposit()
         {
             if (GalleryActive || _commissionDepositToken != 0 || SettlementBusy || State == null || Player.m_localPlayer == null)
+            {
                 return;
+            }
+
             var contract = CurrentContract();
             var assignment = CurrentAssignment();
             var amounts = (int[])_commissionDepositAmounts.Clone();
@@ -326,13 +397,19 @@ namespace valeriusYAMM
             if (RemoteClient)
             {
                 if (!NetworkReady)
+                {
                     return;
+                }
+
                 SendMerchantRequest(MailMode ? Request.MailDepositCommission : Request.DepositCommission, _merchant, BountyOffer.Fingerprint(_commissionDepositContract), 0, amounts);
                 _commissionDepositToken = _requestSequence;
                 return;
             }
             if (ZNet.instance == null || !ZNet.instance.IsServer())
+            {
                 return;
+            }
+
             if (MailMode)
             {
                 string failure = MailLocations.CheckAccess(State, _merchant, Player.m_localPlayer.transform.position, out _, out _);
@@ -348,7 +425,10 @@ namespace valeriusYAMM
             PaymentResult payment = TakePayment(paymentNames, paymentAmounts);
             _tradeMessage = PaymentMessage(payment);
             if (payment != PaymentResult.Paid)
+            {
                 return;
+            }
+
             int[] refunds = null;
             if (!TryPersist(() => refunds = State.AdjustDeposit(assignment, contract, amounts, Player.m_localPlayer.GetPlayerName(), TestModeActive)))
             {

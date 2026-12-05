@@ -9,7 +9,7 @@ using Jotunn.Entities;
 using Jotunn.Configs;
 using UnityEngine;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     public class MerchantTerminal : MonoBehaviour, Hoverable, Interactable
     {
@@ -21,7 +21,11 @@ namespace valeriusYAMM
         public bool Interact(Humanoid character, bool hold, bool alt)
         {
             if (hold || !(character is Player))
+            {
+
                 return false;
+            }
+
             Plugin.OpenInfo(MerchantId, Upgrade, transform);
             return true;
         }
@@ -35,11 +39,14 @@ namespace valeriusYAMM
         public bool Interact(Humanoid character, bool hold, bool alt)
         {
             if (hold || !(character is Player))
+            {
+
                 return false;
+            }
+
             Plugin.OpenLeaderboard(transform);
             return true;
         }
         public bool UseItem(Humanoid character, ItemDrop.ItemData item) => false;
     }
-
 }

@@ -1,4 +1,4 @@
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     public partial class Plugin
     {
@@ -56,12 +56,20 @@ namespace valeriusYAMM
             {
                 args.Context.AddString("Ambiguous inventory mutation. Reconcile the retained journal manually; no replay or deletion performed.");
                 if (_paymentBlocked)
+                {
                     args.Context.AddString(PaymentPath);
+                }
+
                 if (_mailRecoveryBlocked)
+                {
                     args.Context.AddString(MailRecoveryPath);
+                }
             }
             if (args.Length != 2)
+            {
                 return;
+            }
+
             if (!_paymentBlocked)
             {
                 _nextPaymentRecovery = 0f;
@@ -84,7 +92,10 @@ namespace valeriusYAMM
         private void RefreshAfterMerchantReset()
         {
             if (GalleryActive)
+            {
                 CloseGallery();
+            }
+
             CancelCart();
             _navigation.Set(MenuDialog.Settlement | MenuDialog.Upgrade | MenuDialog.Contributions, false);
             _contract = _confirmedContract = null;
@@ -99,7 +110,9 @@ namespace valeriusYAMM
             _worldNotices.ClearTiers();
             InvalidateLeaderboardCache();
             if (_navigation.IsTrading)
+            {
                 _contract = CurrentContract();
+            }
         }
 
         private void ResetMerchantsCommand(Terminal.ConsoleEventArgs args)
@@ -133,7 +146,10 @@ namespace valeriusYAMM
                 return;
             }
             if (!ZNet.instance.IsServer())
+            {
                 return;
+            }
+
             if (_pending.Count > 0)
             {
                 args.Context.AddString("Finish pending transactions before resetting.");

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     public sealed class MailItem
     {
@@ -121,7 +121,9 @@ namespace valeriusYAMM
         internal void RemoveClaim(long player, string id)
         {
             if (Claim(player, id) != null)
+            {
                 _claims.Remove(player);
+            }
         }
 
         internal bool HasAcknowledgement(long player, string id) =>
@@ -134,16 +136,25 @@ namespace valeriusYAMM
             var pending = _mail.Where(record => players.Contains(record.Player) && record.Arrives > now).ToArray();
             notified = new HashSet<long>(pending.Select(record => record.Player));
             if (pending.Length == 0)
+            {
+
                 return false;
+            }
+
             var deadlines = pending.Select(record => record.Arrives).ToArray();
             return XmlFiles.Commit(() =>
             {
                 foreach (var record in pending)
+                {
+
                     record.Arrives = 0L;
+                }
             }, save, () =>
             {
                 for (int i = 0; i < pending.Length; i++)
+                {
                     pending[i].Arrives = deadlines[i];
+                }
             });
         }
 
@@ -152,7 +163,10 @@ namespace valeriusYAMM
         {
             if (requested == null || requested.Any(entry => string.IsNullOrEmpty(entry.Key) || entry.Value < 0) ||
                 (claimId != null && Claim(player, claimId) == null))
+            {
                 return false;
+            }
+
             var retained = new List<MailParcel>(_mail.Count);
             var replacements = new List<MailParcel>();
             var remaining = new Dictionary<string, int>(requested, StringComparer.Ordinal);
@@ -169,17 +183,26 @@ namespace valeriusYAMM
                 {
                     if (item.Prefab == null || item.Amount <= 0 ||
                         !remaining.TryGetValue(item.Prefab, out int quantity) || quantity == 0)
+                    {
                         continue;
+                    }
+
                     int take = Math.Min(quantity, item.Amount);
                     item.Amount -= take;
                     remaining[item.Prefab] = quantity - take;
                 }
                 parcel.Items.RemoveAll(item => item.Amount <= 0);
                 if (parcel.Items.Count > 0)
+                {
                     replacements.Add(parcel);
+                }
             }
             if (remaining.Values.Any(quantity => quantity != 0))
+            {
+
                 return false;
+            }
+
             var originalMail = _mail;
             var originalClaims = _claims;
             var originalAcks = _acknowledgements;
@@ -188,7 +211,10 @@ namespace valeriusYAMM
                 retained.AddRange(replacements);
                 _mail = retained;
                 if (claimId == null)
+                {
                     return;
+                }
+
                 _claims = originalClaims.Copy(entry => entry);
                 _claims.Remove(player);
                 _acknowledgements = originalAcks.Copy(entry => entry);
@@ -201,5 +227,4 @@ namespace valeriusYAMM
             });
         }
     }
-
 }

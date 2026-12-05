@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using HarmonyLib;
 using ValeriusLocationGenerator;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     internal static class Handshake
     {
@@ -15,11 +15,17 @@ namespace valeriusYAMM
         private static void Broadcast()
         {
             if (ZNet.instance == null || !ZNet.instance.IsServer())
+            {
                 return;
+            }
+
             foreach (ZNetPeer peer in ZNet.instance.GetPeers().ToArray())
             {
                 if (!peer.IsReady() || !Verified.Contains(peer.m_rpc))
+                {
                     continue;
+                }
+
                 SendPacket(peer.m_rpc, true);
             }
         }
@@ -31,7 +37,10 @@ namespace valeriusYAMM
                 var packet = new ZPackage();
                 packet.Write(ModIdentity.Version);
                 if (server)
+                {
                     Generator.WriteTerrain(packet);
+                }
+
                 rpc.Invoke(Rpc, packet);
             }
             catch (Exception ex) { Plugin.Log.LogError(string.Format("Could not send Economy version handshake: {0}", ex.Message)); }
@@ -43,7 +52,11 @@ namespace valeriusYAMM
             try
             {
                 if (packet.Size() > 2 * 1024 * 1024)
+                {
+
                     throw new System.IO.InvalidDataException("Oversized version handshake");
+                }
+
                 string remote = packet.ReadString();
                 if (!string.Equals(remote, ModIdentity.Version, StringComparison.Ordinal))
                 {
@@ -51,9 +64,16 @@ namespace valeriusYAMM
                     return;
                 }
                 if (!ZNet.instance.IsServer())
+                {
                     Generator.ReadTerrain(packet);
+                }
+
                 if (packet.GetPos() != packet.Size())
+                {
+
                     throw new System.IO.InvalidDataException("Unexpected version handshake data");
+                }
+
                 Verified.Add(rpc);
             }
             catch (Exception ex) { Plugin.Log.LogWarning(string.Format("Economy version handshake failed: {0}", ex.Message)); }
@@ -85,12 +105,22 @@ namespace valeriusYAMM
             private static bool Prefix(ZNet __instance, ZRpc rpc)
             {
                 if (Verified.Contains(rpc))
+                {
+
                     return true;
+                }
+
                 Plugin.Log.LogWarning("Economy connection refused: missing or incompatible version handshake. Install matching Economy versions on both peers.");
                 if (__instance.IsServer())
+                {
                     rpc.Invoke("Error", (int)ZNet.ConnectionStatus.ErrorVersion);
+                }
                 else
+                {
+
                     ZNet.SetExternalError(ZNet.ConnectionStatus.ErrorVersion);
+                }
+
                 return false;
             }
         }

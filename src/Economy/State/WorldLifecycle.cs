@@ -1,4 +1,4 @@
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System;
     using global::UnityEngine;
@@ -24,24 +24,36 @@ namespace valeriusYAMM
                 return;
             }
             if (!ZNet.instance.IsServer())
+            {
                 return;
+            }
+
             long uid = WorldUid;
             if (uid == 0L)
+            {
                 return;
+            }
+
             if (!World.IsHost(uid))
             {
                 Load(uid);
                 _nextWorldUpdate = 0f;
             }
             if (State == null || Time.unscaledTime < _nextWorldUpdate)
+            {
                 return;
+            }
             // Check world deadlines once per second; keep UI and networking per frame.
+
             _nextWorldUpdate = Time.unscaledTime + 1f;
             long now = DateTime.UtcNow.Ticks;
             bool changed = State.AdvanceSchedule(now, BountyCatalog.RefreshMinutes.Value, out bool refreshed);
             _stockNoticePending |= refreshed;
             if ((changed || World.SavePending) && !Save())
+            {
                 return;
+            }
+
             if (_stockNoticePending)
             {
                 _stockNoticePending = false;
@@ -60,7 +72,9 @@ namespace valeriusYAMM
                 {
                     bool ready = State.CooldownRemainingTicks(merchantId, pid, now, ContractCooldownMinutes.Value) <= 0L;
                     if (_worldNotices.BountyReady(merchantId, pid, ready))
+                    {
                         PushNotice(Notice.BountyReady, merchantId + " has a new order.", 4.5f);
+                    }
                 }
             }
             foreach (string id in EconomyState.Types)
@@ -94,7 +108,9 @@ namespace valeriusYAMM
                 _pending.Clear();
                 bool resetCooldowns = State.ResetCooldownsForConfig(ContractCooldownMinutes.Value);
                 if (marketModeChanged || resetCooldowns || initializedPremiumOffers || restoredReservations || unlockedMailbox || normalizedStock)
+                {
                     Save();
+                }
             }
             catch (Exception ex)
             {
@@ -103,9 +119,15 @@ namespace valeriusYAMM
                 Log.LogError(string.Format("Failed to load {0}. Economy DISABLED to avoid overwriting saved progress: {1}", path, ex));
                 string backup = path + XmlFiles.BackupSuffix;
                 if (WorldStorage.CheckBackup(uid, out Exception backupError))
+                {
                     Log.LogWarning(string.Format("A readable economy backup exists at {0}. Stop the game/server, preserve the primary and journals, then copy the backup to {1} only after checking for transactions since the backup. Automatic rollback is unsafe.", backup, path));
+                }
+
                 else if (backupError != null)
+                {
                     Log.LogWarning(string.Format("Economy backup {0} is unreadable: {1}", backup, backupError));
+                }
+
                 World.Clear();
                 enabled = false;
             }
@@ -118,12 +140,21 @@ namespace valeriusYAMM
         private bool SaveState(bool publish)
         {
             if (RemoteClient || (ZNet.instance != null && !World.IsHost(WorldUid)))
+            {
                 return false;
+            }
+
             bool notify = publish || World.SavePending;
             if (!World.TrySave(WorldStorage.Save, ex => Log.LogError(string.Format("Economy save failed: {0}", ex)), publish))
+            {
                 return false;
+            }
+
             if (!notify)
+            {
                 return true;
+            }
+
             try
             {
                 NotifyEconomyChanged();
@@ -144,7 +175,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System;
 
@@ -203,7 +234,11 @@ namespace valeriusYAMM
         internal bool TrySave(Action<long, T> write, Action<Exception> report, bool publish = true)
         {
             if (!IsHost(HostUid))
+            {
+
                 return false;
+            }
+
             try
             {
                 write(HostUid, State);
@@ -212,13 +247,19 @@ namespace valeriusYAMM
             {
                 SavePending = true;
                 if (!_saveWarned)
+                {
                     report(error);
+                }
+
                 _saveWarned = true;
                 return false;
             }
             // A previous failure may have left visible changes waiting to be saved.
             if (publish || SavePending)
+            {
                 AdvanceRevision();
+            }
+
             SavePending = false;
             _saveWarned = false;
             return true;
@@ -226,7 +267,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.Collections.Generic;
 
@@ -240,7 +281,11 @@ namespace valeriusYAMM
         {
             var key = (merchant, player);
             if (ready)
+            {
+
                 return _cooldowns.Remove(key);
+            }
+
             _cooldowns.Add(key);
             return false;
         }

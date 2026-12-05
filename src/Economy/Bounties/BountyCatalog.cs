@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     internal static partial class BountyCatalog
     {
@@ -57,13 +57,20 @@ namespace valeriusYAMM
         internal static AssignedContract GenerateBounty(EconomyState state, string merchant, long player, int tier, bool forceGrand = false)
         {
             if (!TierLists.TryGetValue(merchant, out Commodity[][] bands))
+            {
                 return null;
+            }
+
             BuildEligibleCommodityPools(state, merchant, tier, bands, out var standardPool, out var grandOnlyPool);
             bool grand = Tuning.Progression.HasGrandBounties(tier) && (forceGrand || Random.Next(100) < GrandChance.Value);
             var settings = Tuning.BountyRewards.ByTier[tier];
             int slots = grand ? settings.GrandSlots : settings.StandardSlots;
             if (standardPool.Count < slots)
+            {
+
                 return null;
+            }
+
             var items = new BountyItem[slots];
             var unitValues = new int[slots];
             var quantityCaps = new int[slots];
@@ -100,7 +107,11 @@ namespace valeriusYAMM
                 unitValues[i] = EconomyState.PositiveInt(originalAmount * (double)originalValue * rewardFactor / items[i].Amount);
             }
             if (rewardTotal > int.MaxValue)
+            {
+
                 return null;
+            }
+
             int coins = EconomyState.PositiveInt(rewardTotal);
             long now = DateTime.UtcNow.Ticks;
             string id = merchant + "_Random_" + Guid.NewGuid().ToString("N");
@@ -138,25 +149,41 @@ namespace valeriusYAMM
             grandOnly = new List<Commodity>();
             var seenPrefabs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int band = 0; band < tier; band++)
+            {
+
                 foreach (Commodity commodity in bands[band])
                 {
                     string prefab = commodity.Prefab;
                     if (!seenPrefabs.Add(prefab))
+                    {
                         continue;
+                    }
+
                     if (!Compatibility.Registered(prefab))
                     {
                         if (!commodity.Optional && MissingWarnings.Add(merchant + ":" + prefab) && Plugin.Log != null)
+                        {
                             Plugin.Log.LogWarning(string.Format("Contract item not registered in ObjectDB (no substitution): {0} tier {1} {2}", merchant, (band + 1), prefab));
+                        }
+
                         continue;
                     }
                     double marketValue = state.MarketValue(prefab, commodity.CoinsPerUnit, tier);
                     if (marketValue < 1 || marketValue > int.MaxValue)
+                    {
                         continue;
+                    }
+
                     if (commodity.GrandOnly)
+                    {
                         grandOnly.Add(commodity);
+                    }
                     else
+                    {
                         standard.Add(commodity);
+                    }
                 }
+            }
         }
 
         private static Commodity SelectBountyCommodity(EconomyState state, int tier, List<Commodity> standard, List<Commodity> grandOnly,
@@ -167,10 +194,14 @@ namespace valeriusYAMM
             {
                 var bulk = candidates.Where(item => !Prefabs.IsTrophy(item.Prefab) && item.CoinsPerUnit <= Tuning.BountyRewards.BulkValueLimit).ToList();
                 if (bulk.Count > 0)
+                {
                     candidates = bulk;
+                }
             }
             if (candidates.Count == 0)
+            {
                 candidates = standard;
+            }
 
             int index = SelectMarketWeightedIndex(state, tier, candidates, preferredSlot ? grandOnly : null);
             if (index >= candidates.Count)
@@ -197,20 +228,25 @@ namespace valeriusYAMM
             }
             double total = 0;
             for (int i = 0; i < count; i++)
+            {
                 total += weights[i] / maxWeight;
+            }
+
             double remainingWeight = Random.NextDouble() * total;
             for (int i = 0; i < count; i++)
             {
                 remainingWeight -= weights[i] / maxWeight;
                 if (remainingWeight < 0)
+                {
                     return i;
+                }
             }
             return count - 1;
         }
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using Random = global::System.Random;
 
@@ -224,7 +260,10 @@ namespace valeriusYAMM
             var settings = Tuning.BountyRewards.ByTier[tier];
             long budget = Random.Next(settings.MinimumReward + Tuning.BountyRewards.BudgetPadding, settings.MaximumReward + 1);
             if (grand)
+            {
                 budget = Tuning.GrandAmount(budget);
+            }
+
             int count = items.Length;
             int[] caps = new int[count];
             double[] weights = new double[count];
@@ -236,11 +275,18 @@ namespace valeriusYAMM
                 long maximum = Math.Min(MaximumBountyQuantity, itemCaps[i]);
                 // Keep rare drops from becoming bulk requests.
                 if (Prefabs.IsTrophy(items[i].Prefab))
+                {
                     maximum = Math.Min(maximum, original);
+                }
                 else if (value >= Tuning.BountyRewards.VeryRareValueThreshold)
+                {
                     maximum = Math.Min(maximum, (long)original * Tuning.BountyRewards.VeryRareQuantityMultiplier);
+                }
                 else if (value >= Tuning.BountyRewards.RareValueThreshold)
+                {
                     maximum = Math.Min(maximum, (long)original * Tuning.BountyRewards.RareQuantityMultiplier);
+                }
+
                 caps[i] = (int)maximum;
                 itemCaps[i] = caps[i]; // Retain rarity caps when applying live market scaling.
                 items[i].Amount = 1;
@@ -253,20 +299,34 @@ namespace valeriusYAMM
                 long left = budget - total;
                 double weightTotal = 0d;
                 for (int i = 0; i < count; i++)
+                {
                     if (items[i].Amount < caps[i] && unitValues[i] <= left)
+                    {
                         weightTotal += weights[i];
+                    }
+                }
+
                 if (weightTotal <= 0d)
+                {
                     break;
+                }
+
                 long addedValue = 0L;
                 for (int i = 0; i < count; i++)
                 {
                     int value = unitValues[i];
                     if (items[i].Amount >= caps[i] || value > left)
+                    {
                         continue;
+                    }
+
                     long allowance = (long)Math.Floor(left * weights[i] / weightTotal);
                     long units = Math.Min((long)caps[i] - items[i].Amount, allowance / value);
                     if (units <= 0L)
+                    {
                         continue;
+                    }
+
                     items[i].Amount += (int)units;
                     addedValue += units * value;
                 }
@@ -274,11 +334,19 @@ namespace valeriusYAMM
                 {
                     int cheapest = -1;
                     for (int i = 0; i < count; i++)
+                    {
                         if (items[i].Amount < caps[i] && unitValues[i] <= left &&
                             (cheapest < 0 || unitValues[i] < unitValues[cheapest]))
+                        {
                             cheapest = i;
+                        }
+                    }
+
                     if (cheapest < 0)
+                    {
                         break;
+                    }
+
                     int value = unitValues[cheapest];
                     long units = Math.Min((long)caps[cheapest] - items[cheapest].Amount, left / value);
                     items[cheapest].Amount += (int)units;
@@ -298,7 +366,10 @@ namespace valeriusYAMM
         {
             if (string.IsNullOrEmpty(merchant) || string.IsNullOrEmpty(prefab) ||
                 !TierLists.ContainsKey(merchant))
+            {
                 return false;
+            }
+
             return Balance.TryGetValue(merchant + ":" + prefab, out Commodity entry) &&
                 (!entry.Optional || Compatibility.Registered(entry.Prefab));
         }
@@ -306,14 +377,25 @@ namespace valeriusYAMM
         public static int[] ParseCommodityValues(string value, int count)
         {
             if (string.IsNullOrWhiteSpace(value))
+            {
                 return Enumerable.Repeat(1, count).ToArray();
+            }
+
             string[] values = value.Split(',');
             if (values.Length != count)
+            {
                 return Enumerable.Repeat(1, count).ToArray();
+            }
+
             int[] result = new int[count];
             for (int i = 0; i < count; i++)
+            {
                 if (!int.TryParse(values[i], out result[i]) || result[i] <= 0)
+                {
                     return Enumerable.Repeat(1, count).ToArray();
+                }
+            }
+
             return result;
         }
 
@@ -326,12 +408,17 @@ namespace valeriusYAMM
         internal static bool HasUnavailableOptionalContent(AssignedContract assignment)
         {
             if (assignment == null || ObjectDB.instance == null)
+            {
                 return false;
+            }
+
             BountyItem[] items = ParseItems(assignment.RequirementsSnapshot);
             if (items != null && items.Any(item =>
                 Balance.TryGetValue(assignment.Merchant + ":" + item.Prefab, out Commodity entry) &&
                 entry.Optional && !Compatibility.Registered(item.Prefab)))
+            {
                 return true;
+            }
 
             RewardItemSpec[] rewards = ParseRewards(assignment.ItemRewardsSnapshot);
             return rewards != null && rewards.Any(reward => !Compatibility.Registered(reward.Prefab));
@@ -342,14 +429,20 @@ namespace valeriusYAMM
         public static RewardItemSpec[] ParseRewards(string snapshot)
         {
             if (string.IsNullOrWhiteSpace(snapshot))
+            {
                 return System.Array.Empty<RewardItemSpec>();
+            }
+
             var output = new List<RewardItemSpec>();
             foreach (string value in snapshot.Split(','))
             {
                 string[] parts = value.Trim().Split(':');
                 if (parts.Length != 2 || string.IsNullOrWhiteSpace(parts[0]) ||
                     !int.TryParse(parts[1], out int amount) || amount <= 0)
+                {
                     return null;
+                }
+
                 output.Add(new RewardItemSpec { Prefab = parts[0], Amount = amount });
             }
             return output.ToArray();
@@ -359,17 +452,26 @@ namespace valeriusYAMM
         public static BountySpec FromAssignment(AssignedContract assignment)
         {
             if (assignment == null)
+            {
                 return null;
+            }
+
             var template = new BountySpec { Id = assignment.ContractId };
             BountyItem[] items = ParseItems(assignment.RequirementsSnapshot);
             if (items == null || assignment.RewardSnapshot <= 0)
+            {
                 return null;
+            }
+
             template.AssignedUtcTicks = assignment.AssignedUtcTicks;
             template.Items = items;
             template.RewardCoins = assignment.RewardSnapshot;
             template.RewardItems = ParseRewards(assignment.ItemRewardsSnapshot);
             if (template.RewardItems == null)
+            {
                 return null;
+            }
+
             template.RewardItems = Compatibility.Available(template.RewardItems);
             template.Grand = assignment.Grand;
             template.Tier = assignment.Tier;
@@ -379,20 +481,32 @@ namespace valeriusYAMM
         private static BountyItem[] ParseItems(string value)
         {
             if (string.IsNullOrWhiteSpace(value))
+            {
                 return null;
+            }
+
             string[] parts = value.Split(',');
             if (parts.Length < 2 || parts.Length > 6)
+            {
                 return null;
+            }
+
             var items = new List<BountyItem>();
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string part in parts)
             {
                 int split = part.LastIndexOf(':');
                 if (split < 1)
+                {
                     return null;
+                }
+
                 string prefab = part.Substring(0, split).Trim();
                 if (!names.Add(prefab) || !int.TryParse(part.Substring(split + 1).Trim(), out int count) || count < 1)
+                {
                     return null;
+                }
+
                 items.Add(new BountyItem { Prefab = prefab, Amount = count });
             }
             return items.ToArray();
@@ -401,16 +515,18 @@ namespace valeriusYAMM
         {
             if (string.IsNullOrEmpty(merchant) ||
                 !TierLists.TryGetValue(merchant, out Commodity[][] bands))
+            {
                 return 0;
+            }
+
             return bands.Take(Math.Max(1, Math.Min(tier, bands.Length)))
                 .SelectMany(band => band).Select(item => item.Prefab).Distinct(StringComparer.OrdinalIgnoreCase)
                 .Count(prefab => IsListedCommodity(merchant, prefab));
         }
-
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::BepInEx.Configuration;
     using Random = global::System.Random;
@@ -439,7 +555,10 @@ namespace valeriusYAMM
         {
             int standard = ScaledQuantity(entry, merchantTier);
             if (!grand)
+            {
                 return standard;
+            }
+
             return Math.Max(1, Math.Min(MaximumBountyQuantity, (int)Math.Min((long)entry.GrandQuantityCap,
                 Tuning.GrandAmount(standard))));
         }
@@ -449,7 +568,6 @@ namespace valeriusYAMM
             .ToDictionary(x => x.Key, x => x.First().CoinsPerUnit, StringComparer.OrdinalIgnoreCase));
 
         internal static int BaseUnitValue(string prefab) => BaseValues.Value.TryGetValue(prefab, out int value) ? value : 0;
-
 
     }
 }

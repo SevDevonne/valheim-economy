@@ -5,14 +5,17 @@ using Jotunn.Managers;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     public partial class Plugin
     {
         private void BuildPrompt(Transform root)
         {
             if (!IsMenuOpen || MenuState == null || IsLeaderboard)
+            {
                 return;
+            }
+
             switch (_navigation.ActiveDialog)
             {
                 case MenuDialog.StaleOffer:
@@ -69,7 +72,10 @@ namespace valeriusYAMM
             if (view != null)
             {
                 foreach (Text label in view.GetComponentsInChildren<Text>(true))
+                {
                     label.text = "Okay";
+                }
+
                 foreach (TMPro.TMP_Text label in view.GetComponentsInChildren<TMPro.TMP_Text>(true))
                 {
                     label.fontStyle &= ~(TMPro.FontStyles.UpperCase | TMPro.FontStyles.SmallCaps);
@@ -95,7 +101,11 @@ namespace valeriusYAMM
                 .ThenBy(x => ItemLabel(x.Key), StringComparer.OrdinalIgnoreCase).ToArray();
             bool showPostage = includePostage && MenuMailMode;
             if (showPostage && !entries.Any(x => x.Key == Prefabs.Coins))
+            {
+
                 entries = new[] { new KeyValuePair<string, long>(Prefabs.Coins, 0L) }.Concat(entries).ToArray();
+            }
+
             int postageIndex = entries.Count(x => x.Key == Prefabs.Coins);
             int rowCount = entries.Length + (showPostage ? 1 : 0);
             float listHeight = Mathf.Clamp(rowCount * 36f + 4f, 68f, 450f);
@@ -114,7 +124,10 @@ namespace valeriusYAMM
             {
                 Sprite mail = GUIManager.Instance.GetSprite("mail");
                 if (mail == null)
+                {
                     mail = NativeSprite("mail", ref _mailSprite);
+                }
+
                 NativeConfirmationItem(rows, postageIndex, null, NativeSignedQuantity(-Postage) + " coins", label: PostageLabel, icon: mail);
             }
             return receivedOnly ? NativeDialogSingleAction(modal, ConfirmationWidth, height, execute, "Okay")
@@ -127,7 +140,10 @@ namespace valeriusYAMM
             float right = upgrade ? NativeUpgradeRightPadding : 9f;
             Transform row = AddItemRow(rows, new Rect(4, 2 + index * 36, ConfirmationRowWidth, 32), prefab, label ?? ItemLabel(prefab), "", leftPadding: left, rightPadding: right);
             if (icon != null)
+            {
                 AddSprite(row, new Rect(left, 2f, 28f, 28f), icon);
+            }
+
             Text amount = AddText(row, new Rect(ConfirmationRowWidth - 136f - right, 0, 136, 32), valueText,
                 17, false, Color.white, TextAnchor.MiddleRight);
             amount.supportRichText = true;
@@ -140,17 +156,29 @@ namespace valeriusYAMM
             BountySpec contract = _confirmedContract;
             var changes = new List<KeyValuePair<string, long>>();
             if (contract?.Items != null)
+            {
+
                 for (int i = 0; i < contract.Items.Length; i++)
                 {
                     BountyItem item = contract.Items[i];
                     if (item == null)
+                    {
                         continue;
+                    }
                     // Use existing deposits first; confirmed amounts cover unpaid items only.
                     changes.Add(new KeyValuePair<string, long>(item.Prefab, -((long)item.Amount)));
                 }
+            }
+
             foreach (RewardItemSpec reward in BountyOffer.AllRewards(contract))
+            {
+
                 if (reward != null)
+                {
                     changes.Add(new KeyValuePair<string, long>(reward.Prefab, reward.Amount));
+                }
+            }
+
             NativeAccountingConfirmation(root, contract != null && contract.Grand ? "Grand Bounty" : "Bounty", changes,
                 CancelTradeConfirmation, ExecuteTrade, contract != null && CheckTrade().Ready, includePostage: true);
         }
@@ -188,16 +216,31 @@ namespace valeriusYAMM
             addMeta("Bounty Tier", ToRoman(tier), ToRoman(target), null);
             addMeta("Unique Commodities", currentCount.ToString("N0"), targetCount.ToString("N0"), null);
             if (discountTarget > 0)
+            {
                 addMeta("Purchase Discount", discountCurrent + "%", discountTarget + "%", null);
+            }
+
             if (Tuning.Progression.HasGrandBounties(target))
+            {
                 addMeta("Grand Bounties", UnlocksGrandBounties(tier, target) ? "Unlocked" : "", null, GrandBountiesDescription);
+            }
+
             if (Tuning.Progression.HasThrivingEconomy(target))
+            {
                 addMeta("Thriving Economy", UnlocksThrivingEconomy(tier, target) ? "Unlocked" : "", null, ThrivingEconomyDescription);
+            }
+
             if (Tuning.Progression.HasRemoteTrading(target))
+            {
                 addMeta(MailOrderLabel, UnlocksMailOrders(tier, target) ? "Unlocked" : "", null, MailOrdersDescription);
+            }
+
             addMeta("Construction Time", ConstructionDurationLabel(), null, null);
             foreach (var entry in materialEntries)
+            {
                 NativeConfirmationItem(rows, rowIndex++, entry.Prefab, NativeSignedQuantity(-((long)entry.Amount)), upgrade: true);
+            }
+
             NativeDialogActions(modal, ConfirmationWidth, height, () => _navigation.Set(MenuDialog.Upgrade, false), BeginUpgrade, ready);
         }
 
@@ -207,12 +250,24 @@ namespace valeriusYAMM
             {
                 int hash = 17;
                 if (IsDevelopment)
+                {
+
                     foreach (var item in _pickerItems)
+                    {
                         hash = hash * 31 + MenuInventoryAmount(item.Prefab);
+                    }
+                }
                 else if (_commissionDepositContract?.Items != null)
+                {
                     foreach (var item in _commissionDepositContract.Items)
+                    {
                         if (item != null)
+                        {
                             hash = hash * 31 + MenuInventoryAmount(item.Prefab);
+                        }
+                    }
+                }
+
                 return hash;
             }
         }
@@ -280,16 +335,24 @@ namespace valeriusYAMM
             NativeResetButton(modal, new Rect(ContributionWidth - 264, 15, 43, 35), () =>
             {
                 foreach (var stepper in steppers)
+                {
                     stepper.Select(0, true);
+                }
             }, rebuild: false);
             addAll = AddButton(modal, new Rect(ContributionWidth - 215, 15, 194, 35), "Add All", () =>
             {
                 MerchantState currentMerchant = development ? MenuState?.FindMerchant(_merchant) : null;
                 if (development && (!_navigation.Has(MenuDialog.Contributions) || currentMerchant == null))
+                {
                     return;
+                }
+
                 AssignedContract currentAssignment = development ? null : MenuAssignment();
                 for (int i = 0; i < amounts.Length; i++)
+                {
+
                     steppers[i].Select(Limit(i, currentMerchant, currentAssignment), true);
+                }
             }, rebuild: false);
             Image artwork = addAll != null ? addAll.targetGraphic as Image : null;
             Transform rows = AddScroll(modal, new Rect(20, 58, ContributionListWidth, listHeight), contentHeight,
@@ -308,16 +371,23 @@ namespace valeriusYAMM
             confirm = NativeDialogActions(modal, ContributionWidth, height, () => _navigation.Set(MenuDialog.Contributions, false), () =>
             {
                 if (!amounts.Any(value => value != 0))
+                {
                     return;
+                }
+
                 if (development)
                 {
                     _navigation.Set(MenuDialog.Contributions, false);
                     SubmitMaterialAdjustments();
                 }
                 else if (MailMode)
+                {
                     _navigation.Set(MenuDialog.DepositReview, true);
+                }
                 else
+                {
                     SubmitCommissionDeposit();
+                }
             }, amounts.Any(value => value != 0));
             Changed();
         }

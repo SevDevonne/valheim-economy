@@ -1,6 +1,6 @@
 using System;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     public partial class EconomyState
     {
@@ -23,7 +23,11 @@ namespace valeriusYAMM
         {
             newMinutes = Math.Max(0, newMinutes);
             if (ContractCooldownConfigMinutes == newMinutes)
+            {
+
                 return false;
+            }
+
             _completed.Clear();
             ContractCooldownConfigMinutes = newMinutes;
             return true;
@@ -39,7 +43,11 @@ namespace valeriusYAMM
         internal AssignedContract ActiveBounty(string merchant, long player, long now, int cooldownMinutes, bool testMode)
         {
             if (!testMode && CooldownRemainingTicks(merchant, player, now, cooldownMinutes) > 0)
+            {
+
                 return null;
+            }
+
             AssignedContract assignment = FindAssignment(merchant, player);
             return assignment != null && (assignment.HasDeposits || assignment.ExpiresUtcTicks > now)
                 ? assignment.Copy() : null;
@@ -56,7 +64,11 @@ namespace valeriusYAMM
             return _assignments.RemoveAll(x =>
             {
                 if (x.HasDeposits || x.ExpiresUtcTicks <= 0 || x.ExpiresUtcTicks > now)
+                {
+
                     return false;
+                }
+
                 RecordExpiredOffer(x, now);
                 return true;
             }) > 0;
@@ -82,7 +94,11 @@ namespace valeriusYAMM
         {
             AssignedContract assignment = FindAssignment(snapshot.Merchant, snapshot.Player);
             if (assignment == null || assignment.ContractId != snapshot.ContractId || assignment.AssignedUtcTicks != snapshot.AssignedUtcTicks)
+            {
+
                 throw new System.InvalidOperationException("Invalid bounty withdrawal.");
+            }
+
             string merchant = assignment.Merchant;
             long player = assignment.Player;
             var refunds = new int[amounts.Length];
@@ -99,7 +115,10 @@ namespace valeriusYAMM
                 {
                     refunds[i] = assignment.WithdrawDeposit(prefab, -amounts[i], test);
                     if (refunds[i] > 0)
+                    {
+
                         (leader ?? GetLeader(merchant, player, name)).RemoveTradedCommodity(prefab, refunds[i]);
+                    }
                 }
             }
             return refunds;

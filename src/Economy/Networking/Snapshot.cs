@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.IO;
     using global::System.Linq;
@@ -43,7 +43,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System;
 
@@ -61,10 +61,16 @@ namespace valeriusYAMM
                 _revision = revision;
             }
             if (_snapshots.TryGetValue(player, out byte[] snapshot))
+            {
                 return snapshot;
+            }
+
             snapshot = build(player);
             if (_snapshots.Count >= Capacity)
+            {
                 Clear();
+            }
+
             _snapshots.Add(player, snapshot);
             return snapshot;
         }

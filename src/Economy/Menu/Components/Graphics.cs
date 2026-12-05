@@ -1,7 +1,7 @@
 using UnityEngine.UI;
 using UnityEngine;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System;
 
@@ -11,10 +11,16 @@ namespace valeriusYAMM
         {
             Transform row = AddContainer(parent, rect).transform;
             if (!string.IsNullOrEmpty(iconPrefab))
+            {
                 AddIcon(row, new Rect(7, 2, 28, 28), iconPrefab);
+            }
+
             Text gateLabel = AddText(row, new Rect(47, 0, rect.width - 105, rect.height), label, 17, false, met ? NativeDisabledText : Color.white);
             if (met)
+            {
                 NativeStrikeText(gateLabel);
+            }
+
             NativeTierDisc(row, new Rect(rect.width - 39f + (NativeIndicatorSize - NativeTierIndicatorSize) / 2f,
                 (rect.height - NativeTierIndicatorSize) / 2f, NativeTierIndicatorSize, NativeTierIndicatorSize),
                 met ? NativeHeadingColor : NativeInactiveTierColor);
@@ -66,20 +72,23 @@ namespace valeriusYAMM
         private static void NativeMarkerTooltip(GameObject marker, Text tooltip, Func<string> text)
         {
             if (TryNativeTooltip(marker, text()))
+            {
                 return;
+            }
             // Preserve inline tier hints if the vanilla tooltip prefab is unavailable.
+
             var trigger = marker.AddComponent<UnityEngine.EventSystems.EventTrigger>();
             var enter = new UnityEngine.EventSystems.EventTrigger.Entry
             {
                 eventID = UnityEngine.EventSystems.EventTriggerType.PointerEnter
             };
-            enter.callback.AddListener(_ => { if (tooltip != null) tooltip.text = text(); });
+            enter.callback.AddListener(_ => { if (tooltip != null) { tooltip.text = text(); } });
             trigger.triggers.Add(enter);
             var leave = new UnityEngine.EventSystems.EventTrigger.Entry
             {
                 eventID = UnityEngine.EventSystems.EventTriggerType.PointerExit
             };
-            leave.callback.AddListener(_ => { if (tooltip != null) tooltip.text = ""; });
+            leave.callback.AddListener(_ => { if (tooltip != null) { tooltip.text = ""; } });
             trigger.triggers.Add(leave);
         }
     }
@@ -110,7 +119,10 @@ namespace valeriusYAMM
             Rect rect = rectTransform.rect;
             float radius = Mathf.Min(rect.width, rect.height) * .5f;
             if (radius < 3f)
+            {
                 return;
+            }
+
             const int steps = Steps;
             Vector2 center = rect.center;
             float faceRadius = radius * .54f;
@@ -155,7 +167,10 @@ namespace valeriusYAMM
             mesh.Clear();
             Rect rect = rectTransform.rect;
             if (rect.width <= 0f || rect.height <= 0f)
+            {
                 return;
+            }
+
             float radius = Mathf.Clamp(Radius, 0f, Mathf.Min(rect.width, rect.height) * .5f);
             float feather = Mathf.Clamp(Feather, 0f, radius);
             mesh.AddVert(rect.center, color, Vector2.zero);
@@ -163,9 +178,15 @@ namespace valeriusYAMM
             const int count = 4 * (steps + 1);
             AddRing(mesh, rect, radius, radius - feather, color);
             for (int i = 0; i < count; i++)
+            {
                 mesh.AddTriangle(0, 1 + i, 1 + (i + 1) % count);
+            }
+
             if (feather <= 0f)
+            {
                 return;
+            }
+
             Color transparent = color;
             transparent.a = 0f;
             AddRing(mesh, rect, radius, radius, transparent);
@@ -210,7 +231,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.Collections.Generic;
     using global::System;
@@ -227,9 +248,14 @@ namespace valeriusYAMM
             {
                 // Clip the full-size artwork to keep its shading aligned.
                 if (Fill != null)
+                {
                     Fill.sizeDelta = new Vector2(Width * Mathf.Clamp01(ratio), Fill.sizeDelta.y);
+                }
+
                 if (Caption != null)
+                {
                     Caption.text = caption;
+                }
             }
         }
 
@@ -240,10 +266,17 @@ namespace valeriusYAMM
         private static Sprite NativeAmberProgressSprite(Sprite source, bool neutral = false)
         {
             if (source == null)
+            {
                 return null;
+            }
+
             var cache = neutral ? NativeNeutralProgressSprites : NativeAmberProgressSprites;
             if (cache.TryGetValue(source, out Sprite cached))
+            {
+
                 return cached;
+            }
+
             cache[source] = null;
             Color tint = neutral ? Color.white : NativeProgressColor;
             Sprite recolored = RecolourSprite(source, neutral ? "Economy_NeutralProgress" : "Economy_AmberProgress", pixels =>
@@ -269,11 +302,18 @@ namespace valeriusYAMM
             try
             {
                 if (source.packed && source.packingRotation != SpritePackingRotation.None)
+                {
                     return null;
+                }
+
                 Rect bounds = source.textureRect;
                 int width = Mathf.RoundToInt(bounds.width), height = Mathf.RoundToInt(bounds.height);
                 if (width < 1 || height < 1)
+                {
+
                     return null;
+                }
+
                 Texture2D atlas = source.texture;
                 buffer = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32);
                 Graphics.Blit(atlas, buffer, new Vector2(bounds.width / atlas.width, bounds.height / atlas.height),
@@ -284,7 +324,11 @@ namespace valeriusYAMM
                 texture.Apply(false);
                 Color[] pixels = texture.GetPixels();
                 if (!recolour(pixels))
+                {
+
                     return null;
+                }
+
                 texture.SetPixels(pixels);
                 if (preserveBorder)
                 {
@@ -308,9 +352,14 @@ namespace valeriusYAMM
             {
                 RenderTexture.active = previous;
                 if (buffer != null)
+                {
                     RenderTexture.ReleaseTemporary(buffer);
+                }
+
                 if (texture != null)
+                {
                     UnityEngine.Object.Destroy(texture);
+                }
             }
         }
 
@@ -324,9 +373,14 @@ namespace valeriusYAMM
                 frame.transition = Selectable.Transition.None;
                 frame.interactable = false;
                 foreach (Graphic graphic in frame.GetComponentsInChildren<Graphic>(true))
+                {
                     graphic.raycastTarget = false;
+                }
+
                 if (frame.targetGraphic != null)
+                {
                     frame.targetGraphic.canvasRenderer.SetColor(Color.white);
+                }
             }
             float width = rect.width - 2f * inset;
             float height = rect.height - 2f * inset;
@@ -366,7 +420,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::Jotunn.Managers;
 
@@ -389,11 +443,17 @@ namespace valeriusYAMM
             {
                 string text = NativeSignedQuantity(amount);
                 if (Label.text != text)
+                {
                     Label.text = text;
+                }
+
                 Label.supportRichText = true;
                 Label.color = dimmed ? NativeDisabledText : Color.white;
                 if (Icon != null)
+                {
                     Icon.color = dimmed ? NativeDimIcon : Color.white;
+                }
+
                 if (Layout == CoinAmountLayout.Total && Prefix != null)
                 {
                     const float gapTotal = 8f;
@@ -405,14 +465,20 @@ namespace valeriusYAMM
                     return;
                 }
                 if (Layout != CoinAmountLayout.Total && Layout != CoinAmountLayout.Wallet)
+                {
                     return;
+                }
+
                 const float iconSize = 28f, gap = 8f;
                 float textWidth = Mathf.Min(Label.preferredWidth + 4f, Bounds.width - iconSize - gap - 8f);
                 Label.resizeTextMinSize = 8;
                 Label.horizontalOverflow = HorizontalWrapMode.Wrap;
                 float xSingle = (Bounds.width - iconSize - gap - textWidth) / 2f;
                 if (Icon != null)
+                {
                     SetRect(Icon.gameObject, new Rect(xSingle, (Bounds.height - iconSize) / 2f, iconSize, iconSize));
+                }
+
                 SetRect(Label.gameObject, new Rect(xSingle + iconSize + gap, 0, textWidth, Bounds.height));
             }
         }
@@ -423,7 +489,11 @@ namespace valeriusYAMM
             bool price = layout == CoinAmountLayout.Price;
             bool total = layout == CoinAmountLayout.Total;
             if (!price)
+            {
+
                 AddFill(group, new Rect(0, 0, rect.width, rect.height), NativeRowColor);
+            }
+
             float size = price ? 14f : 20f;
             float iconX = price ? rect.width - 18f : 8f;
             float textX = price ? 4f : 34f;
@@ -433,7 +503,10 @@ namespace valeriusYAMM
             Text label = AddText(group, new Rect(textX, 0, textWidth, rect.height), amount.ToString("N0"),
                 total ? 18 : 16, false, Color.white, price ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter);
             if (price)
+            {
                 label.font = GUIManager.Instance.AveriaSerifBold;
+            }
+
             var badge = new NativeCoinAmount { Icon = icon, Label = label, Prefix = prefix, Bounds = rect, Layout = layout };
             badge.Set(amount);
             return badge;

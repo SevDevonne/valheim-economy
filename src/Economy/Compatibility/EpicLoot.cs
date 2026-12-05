@@ -1,6 +1,6 @@
 using System;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.Collections.Generic;
     using global::System.Linq;
@@ -31,8 +31,14 @@ namespace valeriusYAMM
             string rarity = EpicRarityNames.Suffix(rng.Next(100) < settings.BonusChance ? settings.BonusRarity : settings.Rarity);
             var result = new List<RewardItemSpec>(5);
             for (int i = 0; i < RewardFamilies.Length; i++)
+            {
+
                 if (amounts[i] > 0)
+                {
                     result.Add(new RewardItemSpec { Prefab = RewardFamilies[i] + rarity, Amount = amounts[i] });
+                }
+            }
+
             return result.ToArray();
         }
 
@@ -40,19 +46,31 @@ namespace valeriusYAMM
         private static RewardItemSpec[] ScaleEnchantingRewards(RewardItemSpec[] baseline, int units, Random rng)
         {
             if (baseline.Length == 0)
+            {
+
                 return System.Array.Empty<RewardItemSpec>();
+            }
+
             units = Math.Max(1, Math.Min(16, units));
             string rarity = baseline[0].Prefab.StartsWith(Dust, StringComparison.Ordinal)
                 ? baseline[0].Prefab.Substring(Dust.Length) : "";
             if (string.IsNullOrEmpty(rarity))
+            {
+
                 return baseline;
+            }
+
             int runeCount = 0, shardCount = 0;
             for (int i = 0; i < units; ++i)
             {
                 if (rng.Next(2) == 0)
+                {
                     runeCount++;
+                }
                 else
+                {
                     shardCount++;
+                }
             }
             int materialMinimum = Tuning.EpicLoot.EnchantingMaterials * runeCount +
                 Tuning.EpicLoot.AugmentingMaterials * shardCount;
@@ -68,23 +86,30 @@ namespace valeriusYAMM
                 });
             }
             if (runeCount > 0)
+            {
                 result.Add(new RewardItemSpec
                 {
                     Prefab = Runestone + rarity,
                     Amount = runeCount
                 });
+            }
+
             if (shardCount > 0)
+            {
+
                 result.Add(new RewardItemSpec
                 {
                     Prefab = Shard + rarity,
                     Amount = shardCount
                 });
+            }
+
             return result.ToArray();
         }
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     internal enum EpicRarity
     {

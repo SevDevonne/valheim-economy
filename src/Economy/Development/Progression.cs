@@ -1,6 +1,6 @@
 using System.Linq;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     internal static class Progression
     {
@@ -12,20 +12,40 @@ namespace valeriusYAMM
         internal static int HighestUnlockedTier(bool requiresKey)
         {
             if (!requiresKey)
+            {
                 return MaximumTier;
+            }
+
             if (ZoneSystem.instance == null)
+            {
                 return 1;
+            }
+
             for (int i = Gates.Length - 1; i >= 0; i--)
+            {
+
                 if (ZoneSystem.instance.GetGlobalKey(Gates[i].Key))
+                {
+
                     return Gates[i].Tier;
+                }
+            }
+
             return 1;
         }
 
         private static Tuning.GateDefinition ForTier(int tier)
         {
             foreach (Tuning.GateDefinition gate in Gates)
+            {
+
                 if (gate.Tier == tier)
+                {
+
                     return gate;
+                }
+            }
+
             return null;
         }
 

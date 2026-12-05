@@ -3,7 +3,7 @@ using BepInEx.Logging;
 using HarmonyLib;
 using Jotunn.Utils;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     [BepInDependency(Jotunn.Main.ModGuid)]
     [NetworkCompatibility(CompatibilityLevel.EveryoneMustHaveMod, VersionStrictness.Patch)]
@@ -41,7 +41,10 @@ namespace valeriusYAMM
             StallHeight.Update(IsMenuOpen || GalleryActive);
             CheckInteractionDistance();
             if (IsMenuOpen && Player.m_localPlayer != null)
+            {
                 PlayerController.SetTakeInputDelay(0.12f);
+            }
+
             RefreshNativeMenu();
             UpdateWorld();
             MailboxUnlock.Update();

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     internal sealed class BuyListing
     {
@@ -103,7 +103,9 @@ namespace valeriusYAMM
             var listings = All.ToArray();
             packet.Write(listings.Length);
             foreach (BuyListing listing in listings)
+            {
                 listing.WriteSnapshot(packet);
+            }
         }
 
         internal sealed class ListingSnapshot
@@ -150,10 +152,17 @@ namespace valeriusYAMM
         {
             int count = packet.ReadInt();
             if (count < 0 || count > MaximumListings)
+            {
+
                 throw new System.IO.InvalidDataException("Invalid buy catalog size");
+            }
+
             var listings = new ListingSnapshot[count];
             for (int i = 0; i < count; i++)
+            {
                 listings[i] = new ListingSnapshot(packet);
+            }
+
             return listings;
         }
 
@@ -166,7 +175,9 @@ namespace valeriusYAMM
                 remoteListings.Add(entry.Merchant + ":" + prefab);
                 if (ByDefault.TryGetValue(entry.Merchant + ":" + entry.DefaultPrefab, out var listing) &&
                     (!listing.Optional || Compatibility.Registered(prefab)))
+                {
                     listing.ApplyServerValues(entry.PrefabOverride, entry.UnlockTier, entry.BaseUnitPrice, entry.BaseStock);
+                }
             }
             IndexPrefabs();
             RemoteListings.Clear();
@@ -183,7 +194,6 @@ namespace valeriusYAMM
         private static readonly HashSet<string> PremiumExcludedFromOrdinary = new HashSet<string>(
             Tuning.Shop.OrdinaryExclusions, StringComparer.OrdinalIgnoreCase);
 
-
         internal static void Initialize()
         {
             RemoteListings.Clear();
@@ -198,10 +208,15 @@ namespace valeriusYAMM
             {
                 string key = listing.Merchant + ":" + listing.DefaultPrefab;
                 if (!ByDefault.ContainsKey(key))
+                {
                     ByDefault.Add(key, listing);
+                }
             }
             foreach (var group in Items.GroupBy(item => item.Merchant))
+            {
                 ByMerchant.Add(group.Key, group.ToArray());
+            }
+
             IndexPrefabs();
         }
 
@@ -215,20 +230,34 @@ namespace valeriusYAMM
             ByPrefab.Clear();
             ByCommodity.Clear();
             foreach (var group in Items.GroupBy(x => x.Prefab, StringComparer.OrdinalIgnoreCase))
+            {
                 ByCommodity.Add(group.Key, group.First());
+            }
             // Keep the original first-match order if an override introduces a duplicate.
             foreach (var listing in Items)
+            {
                 if (!ByPrefab.ContainsKey(listing.Key))
+                {
                     ByPrefab.Add(listing.Key, listing);
+                }
+            }
         }
 
         internal static bool IsRegistered(BuyListing listing)
         {
             if (ObjectDB.instance == null)
+            {
+
                 return false;
+            }
+
             bool valid = Compatibility.Registered(listing.Prefab);
             if (!valid && !listing.Optional && Warned.Add(listing.Key) && Plugin.Log != null)
+            {
+
                 Plugin.Log.LogWarning(string.Format("Buy item unavailable in ObjectDB: {0}; skipping listing.", listing.Key));
+            }
+
             return valid;
         }
 

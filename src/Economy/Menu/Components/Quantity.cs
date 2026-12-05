@@ -2,7 +2,7 @@ using System;
 using UnityEngine.UI;
 using UnityEngine;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::Jotunn.Managers;
 
@@ -18,7 +18,10 @@ namespace valeriusYAMM
                 contentType, placeholderText, size, rect.width, rect.height);
             SetRect(go, rect);
             foreach (Transform child in go.GetComponentsInChildren<Transform>(true))
+            {
                 child.gameObject.layer = parent.gameObject.layer;
+            }
+
             InputField field = go.GetComponent<InputField>();
             ConfigureNativeInputText(field.textComponent, textRect, size, heading, alignment, Color.white);
             if (field.placeholder is Text placeholder)
@@ -26,7 +29,9 @@ namespace valeriusYAMM
                 ConfigureNativeInputText(placeholder, textRect, size, heading, alignment, NativeDisabledText);
                 placeholder.text = placeholderText;
                 if (heading)
+                {
                     placeholder.fontStyle = FontStyle.Italic;
+                }
             }
             field.text = value ?? "";
             return field;
@@ -61,10 +66,16 @@ namespace valeriusYAMM
                 _enabled = enabled && _maximum > _minimum;
                 bool outside = int.TryParse(Field.text, out int typed) && (typed < _minimum || typed > _maximum);
                 if (forceText || !Field.isFocused || outside || !_enabled)
+                {
                     Field.SetTextWithoutNotify(_value.ToString());
+                }
+
                 Field.interactable = _enabled;
                 if (Stock != null)
+                {
                     Stock.text = _maximum.ToString("N0");
+                }
+
                 SetNativeButtonState(Minus, _enabled && _value > _minimum, ButtonKind.Decrease);
                 SetNativeButtonState(Plus, _enabled && _value < _maximum, ButtonKind.Increase);
             }
@@ -72,7 +83,10 @@ namespace valeriusYAMM
             internal void Select(int value, bool forceText)
             {
                 if (!_enabled)
+                {
                     return;
+                }
+
                 Set(value, _minimum, _maximum, true, forceText);
                 Changed?.Invoke(_value);
             }
@@ -146,12 +160,17 @@ namespace valeriusYAMM
         private void LateUpdate()
         {
             if (Field == null || Display == null)
+            {
                 return;
+            }
+
             if (_displayRect == null)
             {
                 _displayRect = Display.GetComponent<RectTransform>();
                 if (_displayRect != null)
+                {
                     _basePosition = _displayRect.anchoredPosition;
+                }
             }
             bool editing = Field.isFocused;
             if (_editing != editing)
@@ -167,20 +186,25 @@ namespace valeriusYAMM
                 {
                     Display.text = Plugin.NativeSignedQuantity(value, true, "0");
                     if (_displayRect != null)
+                    {
                         _displayRect.anchoredPosition = _basePosition + new Vector2(value < 0 ? -4f : 0f, 0f);
+                    }
                 }
                 else
                 {
                     Display.text = _lastText;
                     if (_displayRect != null)
+                    {
+
                         _displayRect.anchoredPosition = _basePosition;
+                    }
                 }
             }
         }
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::UnityEngine.EventSystems;
 
@@ -205,7 +229,10 @@ namespace valeriusYAMM
                     Artwork.rectTransform.anchoredPosition = pos;
                 }
                 else
+                {
                     SetRect(Artwork.gameObject, new Rect(0, 0, width, Height));
+                }
+
                 Artwork.color = tint;
             }
         }
@@ -231,7 +258,10 @@ namespace valeriusYAMM
                 image.rectTransform.localScale = new Vector3(1f, scaleY, 1f);
             }
             else
+            {
                 image = AddFill(clip, new Rect(0, 0, trackWidth, trackHeight), Color.white).GetComponent<Image>();
+            }
+
             image.raycastTarget = false;
             return new NativeSliderSegment
             {
@@ -256,9 +286,16 @@ namespace valeriusYAMM
             private float FillPosition(int value)
             {
                 if (value <= Minimum)
+                {
                     return 0f;
+                }
+
                 if (value >= Maximum)
+                {
+
                     return TrackWidth;
+                }
+
                 return Position(value);
             }
 
@@ -320,15 +357,23 @@ namespace valeriusYAMM
             float availableEnd = cap >= maximum ? control.TrackWidth : control.Position(cap);
             Sprite shade = artwork != null ? NativeAmberProgressSprite(artwork.overrideSprite ?? artwork.sprite, neutral: true) : null;
             if (shade != null)
+            {
                 NativeShadedSliderSegment(track, control.TrackWidth, trackHeight, artwork, shade)
                     .Set(0, control.TrackWidth, NativeSliderUnavailable);
+            }
+
             if (cap > min || (deposited >= required && required > 0))
+            {
                 NativeShadedSliderSegment(track, control.TrackWidth, trackHeight, artwork, shade)
                     .Set(0, cap > min ? availableEnd : control.TrackWidth, NativeSliderAvailable);
+            }
+
             control.Base = NativeShadedSliderSegment(track, control.TrackWidth, trackHeight, artwork, shade);
             control.Change = NativeShadedSliderSegment(track, control.TrackWidth, trackHeight, artwork, shade);
             if (cap < maximum)
+            {
                 AddFill(track, new Rect(availableEnd - 1f, 0, 2f, trackHeight), NativeOldValueColor);
+            }
 
             Transform travel = AddContainer(root.transform, new Rect(frameInset + inset, (rect.height - handleSize) / 2f, rect.width - 2f * (frameInset + inset), handleSize), false).transform;
             RectTransform handle = AddContainer(travel, new Rect(0, 0, handleSize, handleSize), false).GetComponent<RectTransform>();
@@ -377,16 +422,25 @@ namespace valeriusYAMM
         private static void RefreshContributionAddAll(Button button, int[] amounts, int[] caps)
         {
             if (button == null)
+            {
                 return;
+            }
+
             bool available = false;
             for (int i = 0; i < amounts.Length; i++)
+            {
+
                 if (caps[i] > 0 && amounts[i] < caps[i])
                 {
                     available = true;
                     break;
                 }
+            }
+
             if (button.interactable != available)
+            {
                 SetNativeButtonState(button, available);
+            }
         }
 
         private NativeQuantityStepper NativeContributionRow(Transform rows, int rowIndex, string prefab, string name,
@@ -411,7 +465,10 @@ namespace valeriusYAMM
                     changed?.Invoke();
                 });
             if (!GalleryActive && adjustable)
+            {
                 slider.Slider.onValueChanged.AddListener(value => stepper.Select(Mathf.Clamp(Mathf.RoundToInt(value), min, cap), true));
+            }
+
             slider.Set(amounts[index]);
             return stepper;
         }
@@ -419,12 +476,24 @@ namespace valeriusYAMM
         private static void RefreshPrimaryConfirm(Button button, bool available)
         {
             if (button == null || button.interactable == available)
+            {
                 return;
+            }
+
             SetNativeButtonState(button, available);
             if (available)
+            {
+
                 foreach (Graphic graphic in button.GetComponentsInChildren<Graphic>(true))
+                {
+
                     if (graphic is Text || graphic is TMPro.TMP_Text)
+                    {
+
                         graphic.color = NativeHeadingColor;
+                    }
+                }
+            }
         }
     }
 
@@ -442,7 +511,10 @@ namespace valeriusYAMM
         public void OnPointerDown(PointerEventData data)
         {
             if (data.button != PointerEventData.InputButton.Left || Slider == null || !Slider.interactable)
+            {
                 return;
+            }
+
             _held = true;
             Tip.SetAsLastSibling();
             Tip.gameObject.SetActive(true);
@@ -451,7 +523,9 @@ namespace valeriusYAMM
         public void OnBeginDrag(PointerEventData data)
         {
             if (_held && data.button == PointerEventData.InputButton.Left && Slider != null && Slider.interactable)
+            {
                 SetRim(Pressed);
+            }
         }
         public void OnEndDrag(PointerEventData data) => Clear();
         public void OnPointerUp(PointerEventData data) => Clear();
@@ -459,12 +533,17 @@ namespace valeriusYAMM
         private void OnDestroy()
         {
             if (Tip != null)
+            {
                 Destroy(Tip.gameObject);
+            }
         }
         private void LateUpdate()
         {
             if (!_held)
+            {
                 return;
+            }
+
             if (!Input.GetMouseButton(0) || Slider == null || !Slider.interactable)
             {
                 Clear();
@@ -475,7 +554,10 @@ namespace valeriusYAMM
         private void Refresh()
         {
             if (Tip == null || Slider == null || Slider.handleRect == null)
+            {
                 return;
+            }
+
             Caption.text = Math.Max(0L, (long)Deposited + Mathf.RoundToInt(Slider.value)).ToString("N0") + " / " + Required.ToString("N0");
             Tip.sizeDelta = new Vector2(Mathf.Ceil(Caption.preferredWidth) + 12f, Tip.sizeDelta.y);
             Caption.rectTransform.sizeDelta = new Vector2(Tip.sizeDelta.x - 6f, Tip.sizeDelta.y);
@@ -487,7 +569,10 @@ namespace valeriusYAMM
         private void SetRim(Color color)
         {
             if (Face == null)
+            {
                 return;
+            }
+
             Face.Rim = color;
             Face.SetVerticesDirty();
         }
@@ -496,7 +581,10 @@ namespace valeriusYAMM
             _held = false;
             SetRim(Idle);
             if (Tip != null)
+            {
+
                 Tip.gameObject.SetActive(false);
+            }
         }
     }
 }

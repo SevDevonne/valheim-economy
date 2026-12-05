@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     internal static class StateRecords
     {
@@ -166,14 +166,23 @@ namespace valeriusYAMM
         {
             int total = 0;
             foreach (var entry in Deposits)
+            {
+
                 if (entry.Prefab == prefab)
+                {
                     total = checked(total + entry.Amount);
+                }
+            }
+
             return total;
         }
         public void RecordDeposit(string prefab, int amount, bool refundable = false, bool test = false)
         {
             if (amount <= 0)
+            {
                 return;
+            }
+
             var existing = Deposits.FirstOrDefault(x => x.Prefab == prefab);
             if (existing == null)
             {
@@ -182,9 +191,13 @@ namespace valeriusYAMM
             }
             existing.Amount += amount;
             if (refundable)
+            {
                 existing.RefundableAmount += amount;
+            }
             else if (test)
+            {
                 existing.TestAmount += amount;
+            }
         }
         // Old deposits may settle contracts but are not refundable as physical inventory.
         public int WithdrawableDeposit(string prefab, bool test)
@@ -193,7 +206,10 @@ namespace valeriusYAMM
             foreach (var entry in Deposits)
             {
                 if (entry.Prefab != prefab)
+                {
                     continue;
+                }
+
                 int refundable = Math.Max(0, entry.RefundableAmount) + (test ? Math.Max(0, entry.TestAmount) : 0);
                 total = checked(total + Math.Min(Math.Max(0, entry.Amount), refundable));
             }
@@ -202,12 +218,19 @@ namespace valeriusYAMM
         public int WithdrawDeposit(string prefab, int amount, bool test)
         {
             if (amount <= 0 || amount > WithdrawableDeposit(prefab, test))
+            {
+
                 throw new System.InvalidOperationException("Invalid bounty withdrawal.");
+            }
+
             int left = amount, refund = 0;
             foreach (var entry in Deposits.Where(x => x.Prefab == prefab))
             {
                 if (left == 0)
+                {
                     break;
+                }
+
                 int discard = test ? Math.Min(left, Math.Min(Math.Max(0, entry.Amount), Math.Max(0, entry.TestAmount))) : 0;
                 entry.TestAmount -= discard;
                 entry.Amount -= discard;
@@ -299,14 +322,23 @@ namespace valeriusYAMM
         {
             long total = 0L;
             foreach (var entry in TradedCommodities)
+            {
+
                 if (entry.Prefab == prefab)
+                {
                     total = checked(total + entry.Amount);
+                }
+            }
+
             return total;
         }
         public void RecordTradedCommodity(string prefab, int amount)
         {
             if (amount <= 0 || string.IsNullOrEmpty(prefab))
+            {
                 return;
+            }
+
             var item = TradedCommodities.FirstOrDefault(x => x.Prefab == prefab);
             if (item == null)
             {
@@ -319,7 +351,10 @@ namespace valeriusYAMM
         public void RemoveTradedCommodity(string prefab, int amount)
         {
             if (amount <= 0)
+            {
                 return;
+            }
+
             long removed = 0;
             foreach (var item in TradedCommodities.Where(x => x.Prefab == prefab))
             {
@@ -327,7 +362,9 @@ namespace valeriusYAMM
                 item.Amount -= n;
                 removed += n;
                 if (removed >= amount)
+                {
                     break;
+                }
             }
             TradedItems = Math.Max(0L, TradedItems - removed);
             TradedCommodities.RemoveAll(x => x.Amount <= 0);

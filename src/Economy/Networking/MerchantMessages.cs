@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     public partial class Plugin
     {
@@ -11,11 +11,17 @@ namespace valeriusYAMM
         {
             if (ZNet.instance == null || !ZNet.instance.IsServer() || pkg == null ||
                 pkg.Size() > TransferLimits.MaximumRequestBytes)
+            {
                 return;
+            }
+
             ZNetPeer peer = ZNet.instance.GetPeer(sender);
             // A dropped request is not a payment rejection.
             if (peer == null || !_requestLimiter.Allow(sender, DateTime.UtcNow.Ticks))
+            {
                 return;
+            }
+
             try
             {
                 Request action = Protocol.ReadRequest(pkg.ReadString());
@@ -28,7 +34,11 @@ namespace valeriusYAMM
                 if (!World.IsHost(WorldUid))
                 {
                     if (action == Request.Sync || action == Request.ResetUpgrades)
+                    {
+
                         Reject(sender, token, "World economy is still loading; retrying.");
+                    }
+
                     return;
                 }
                 string merchant = pkg.ReadString();
@@ -36,10 +46,17 @@ namespace valeriusYAMM
                 int count = pkg.ReadInt();
                 int length = pkg.ReadInt();
                 if (length < 0 || length > (action == Request.MailAck || action == Request.MailDiscard ? MaximumParcels * TransferLimits.MaximumItemTypes : action == Request.MailCart ? 2 * TransferLimits.MaximumItemTypes : TransferLimits.MaximumItemTypes))
+                {
+
                     throw new System.IO.InvalidDataException("Invalid submission size");
+                }
+
                 var amounts = new int[length];
                 for (int i = 0; i < length; i++)
+                {
                     amounts[i] = pkg.ReadInt();
+                }
+
                 long player = ResolvePeerPlayerID(peer);
                 if (player <= 0L)
                 {
@@ -60,10 +77,15 @@ namespace valeriusYAMM
                 {
                     bool newlyRequested = _serverAdminRequested.Add(sender);
                     if (newlyRequested && !ServerAllowsAdminTest(peer))
+                    {
                         Log.LogWarning("AdminMode requested by a peer not on the server admin list. Normal mail delivery applies.");
+                    }
                 }
                 else
+                {
                     _serverAdminRequested.Remove(sender);
+                }
+
                 bool isAdmin = ServerAllowsAdminTest(peer);
                 bool adminChanged = wasAdmin != isAdmin;
                 if (sync)
@@ -74,13 +96,21 @@ namespace valeriusYAMM
                         return;
                     }
                     if (action == Request.Check && count == World.Revision && !adminChanged)
+                    {
                         Respond(sender, Reply.Unchanged, token);
+                    }
                     else
+                    {
                         SendState(sender, token);
+                    }
+
                     return;
                 }
                 if (adminChanged)
+                {
                     SendState(sender, token);
+                }
+
                 if (action == Request.TxRecover)
                 {
                     RecoverTransaction(sender, player, token);
@@ -102,9 +132,15 @@ namespace valeriusYAMM
                     if (!MerchantAccess.CanInteract(peer, merchant, Request.ViewBounty) &&
                         !(Tuning.Progression.HasRemoteTrading(State.Tier(merchant)) && MailLocations.TryPeerPosition(peer, out var mailboxOrigin) &&
                           MailLocations.NearMailbox(mailboxOrigin, out _)))
+                    {
                         return;
+                    }
+
                     if (!isAdmin && State.MarkMarketViewed(merchant, player, prefab, DateTime.UtcNow.Ticks))
+                    {
                         Save();
+                    }
+
                     return;
                 }
                 if (action == Request.Abort)
@@ -161,7 +197,10 @@ namespace valeriusYAMM
                         return;
                     }
                     if (BountyOffers.RefreshOffers(State, player, ContractCooldownMinutes.Value))
+                    {
                         Save();
+                    }
+
                     Respond(sender, Reply.UpgradesReset, token);
                     SendState(sender, token);
                     return;
@@ -235,9 +274,15 @@ namespace valeriusYAMM
                     return;
                 }
                 if (action == Request.MailDepositCommission)
+                {
                     action = Request.DepositCommission;
+                }
+
                 if (action == Request.MailTrade)
+                {
                     action = Request.Trade;
+                }
+
                 if (BountyOffers.RefreshOffers(State, player, ContractCooldownMinutes.Value) && !Save())
                 {
                     Reject(sender, token, "Economy change could not be saved. No change committed.");
@@ -385,10 +430,14 @@ namespace valeriusYAMM
                         Packet.WriteAmounts(p, names, payment);
                     }
                     else if (tx.Kind == Request.AdjustUpgrade || tx.Kind == Request.DepositCommission || tx.Kind == Request.Trade)
+                    {
                         Packet.WriteAmounts(p, tx.Free ? System.Array.Empty<string>() : tx.Items.Where((name, i) => tx.Amounts[i] > 0).ToArray(),
                             tx.Free ? System.Array.Empty<int>() : tx.Amounts.Where(n => n > 0).ToArray());
+                    }
                     else
+                    {
                         Packet.WriteAmounts(p, tx.Free ? System.Array.Empty<string>() : tx.Items, tx.Free ? System.Array.Empty<int>() : tx.Amounts);
+                    }
                 });
             }
             catch (Exception ex) { Log.LogError(string.Format("[ECON-NET] Merchant request failed: {0}", ex)); }
@@ -397,7 +446,10 @@ namespace valeriusYAMM
         private void ReceiveMerchantReply(long sender, ZPackage pkg)
         {
             if (!RemoteClient || WorldUid == 0L || ZNet.instance?.GetServerPeer()?.m_uid != sender)
+            {
                 return;
+            }
+
             Reply status = Reply.Unknown;
             try
             {
@@ -414,13 +466,20 @@ namespace valeriusYAMM
                         return;
                     }
                     if (State != null && RevisionOrder.IsNewer(_clientRevision, version))
+                    {
                         return;
+                    }
 
                     // Parse every section before replacing the current client data.
+
                     string xml = System.Text.Encoding.UTF8.GetString(Utils.Decompress(pkg.ReadByteArray()));
                     EconomyState snapshot = WorldStorage.DeserializeSnapshot(xml);
                     if (snapshot.MarketTuning == null)
+                    {
+
                         throw new System.FormatException("Server market settings are missing.");
+                    }
+
                     snapshot.MarketTuning.Validate();
                     var listings = MerchantBuyCatalog.ReadSnapshot(pkg);
                     bool requireWorldKey = pkg.ReadBool();
@@ -435,17 +494,29 @@ namespace valeriusYAMM
                     _nativeStatePending = true;
                     _forceSnapshot = false;
                     if (!RevisionOrder.IsNewer(_highestAnnouncedRevision, version))
+                    {
                         _highestAnnouncedRevision = version;
+                    }
+
                     _nextNetworkSync = RevisionOrder.IsNewer(_highestAnnouncedRevision, version) ? 0f :
                         Time.unscaledTime + (AdminTestMode.Value && !adminTestAllowed ? SyncRetrySeconds : SyncCheckSeconds);
                     if (_remoteAdminTestAllowed != adminTestAllowed)
+                    {
                         _nativeDirty = true;
+                    }
+
                     _remoteAdminTestAllowed = adminTestAllowed;
                     _remoteRequireWorldKey = requireWorldKey;
                     if (previousReset >= 0 && previousReset != State.MerchantResetSerial)
+                    {
                         RefreshAfterMerchantReset();
+                    }
+
                     if (!GalleryActive && _navigation.IsTrading && !_navigation.Has(MenuDialog.Settlement))
+                    {
                         _contract = CurrentContract();
+                    }
+
                     return;
                 }
                 if (status == Reply.MailQuote)
@@ -457,7 +528,9 @@ namespace valeriusYAMM
                     {
                         _mailQuoteToken = 0;
                         if (IsMenuOpen && IsMailbox)
+                        {
                             EnterMailMerchant(merchant, km, fee);
+                        }
                     }
                     return;
                 }
@@ -469,12 +542,18 @@ namespace valeriusYAMM
                 if (status == Reply.TxNotCommitted)
                 {
                     if (_paymentJournal == null || _paymentJournal.Token != token)
+                    {
                         return;
+                    }
+
                     _mailDispatches.Remove(token);
                     bool refunded = RefundPayment(token);
                     FinishSettlement(token, false);
                     if (token == _commissionDepositToken)
+                    {
                         _commissionDepositToken = 0;
+                    }
+
                     CancelMailCheckout(token);
                     CartPurchaseError(token);
                     BuyFeedback(refunded ? "Uncommitted transaction recovered; payment returned." : "Recovery incomplete. Contact the server admin.", !refunded);
@@ -484,11 +563,17 @@ namespace valeriusYAMM
                 if (status == Reply.MailSent)
                 {
                     if (!BeginPaymentOutcome(token))
+                    {
                         return;
+                    }
+
                     CompletePaymentOutcome(token, true);
                     CompleteMailDispatch(token);
                     if (token == _mailCartToken)
+                    {
                         FinishMailCheckout();
+                    }
+
                     _nextNetworkSync = 0f;
                     return;
                 }
@@ -509,7 +594,10 @@ namespace valeriusYAMM
                     string id = pkg.ReadString();
                     Packet.ReadAmounts(pkg, out var names, out var quantities, MaximumParcels * TransferLimits.MaximumItemTypes, int.MaxValue);
                     if (token != _mailClaimToken || _mailDiscardPending)
+                    {
                         return;
+                    }
+
                     _mailClaimToken = 0;
                     AcceptMailOffer(id, names.Select((name, i) => new MailItem { Prefab = name, Amount = quantities[i] }).ToArray());
                     return;
@@ -521,7 +609,10 @@ namespace valeriusYAMM
                     return;
                 }
                 if (status == Reply.Unchanged)
+                {
                     return;
+                }
+
                 if (status == Reply.Revision)
                 {
                     int announced = pkg.ReadInt();
@@ -557,7 +648,10 @@ namespace valeriusYAMM
                 {
                     _mailDispatches.Remove(token);
                     if (token == _commissionDepositToken)
+                    {
                         _commissionDepositToken = 0;
+                    }
+
                     string merchant = pkg.ReadString();
                     bool refunded = RefundPayment(token);
                     FinishSettlement(token, false);
@@ -572,14 +666,20 @@ namespace valeriusYAMM
                         _nativeDirty = true;
                     }
                     else if (!refunded)
+                    {
                         Log.LogError("Bounty refund failed; contact the server admin.");
+                    }
+
                     _nextNetworkSync = 0f;
                     return;
                 }
                 if (status == Reply.Error)
                 {
                     if (token == _commissionDepositToken)
+                    {
                         _commissionDepositToken = 0;
+                    }
+
                     string reason = pkg.ReadString();
                     ErrorCode error = (ErrorCode)pkg.ReadInt();
                     if (token == _mailQuoteToken || token == _mailClaimToken)
@@ -596,7 +696,10 @@ namespace valeriusYAMM
                         return;
                     }
                     if (_paymentJournal != null && _paymentJournal.Token == token && _paymentJournal.Status == PaymentStage.Paid)
+                    {
                         _nextPaymentRecovery = 0f; // A generic connection error does not prove that payment was uncommitted.
+                    }
+
                     else if (_paymentJournal == null || _paymentJournal.Token != token)
                     {
                         _mailDispatches.Remove(token);
@@ -607,9 +710,14 @@ namespace valeriusYAMM
                     _nativeDirty = true;
                     CartPurchaseError(token);
                     if (State != null || error != ErrorCode.WaitingForCharacter)
+                    {
                         BuyFeedback(reason);
+                    }
                     else if (token <= 3L || token % 12L == 0L)
+                    {
                         Log.LogWarning(string.Format("[ECON-NET] {0}", reason));
+                    }
+
                     return;
                 }
                 if (status == Reply.Prepared)
@@ -647,10 +755,16 @@ namespace valeriusYAMM
                     if (!PreparePayment(token, items, amounts))
                     {
                         if (_paymentJournal == null || _paymentJournal.Token != token)
+                        {
                             FinishSettlement(token, false);
+                        }
+
                         CancelMailCheckout(token);
                         if (token == _commissionDepositToken)
+                        {
                             _commissionDepositToken = 0;
+                        }
+
                         _nativeDirty = true;
                         CartPurchaseError(token);
                     }
@@ -683,15 +797,23 @@ namespace valeriusYAMM
                     int count = pkg.ReadInt(), coins = pkg.ReadInt();
                     Packet.ReadAmounts(pkg, out var items, out var amounts);
                     if (!BeginPaymentOutcome(token))
+                    {
                         return;
+                    }
+
                     bool payoutSucceeded = true;
                     if (kind == Request.Buy)
                     {
                         bool delivered = DeliverReward(Player.m_localPlayer, prefab, count);
                         if (!delivered)
+                        {
                             Log.LogError(string.Format("PURCHASE AWARD FAILURE: {0}; admin intervention required.", prefab));
+                        }
                         else
+                        {
                             BuyFeedback("Purchased " + count + " x " + ItemLabel(prefab) + " for " + coins + " Coins.", false);
+                        }
+
                         payoutSucceeded = delivered;
                         CompletePaymentOutcome(token, delivered);
                         CartPurchaseComplete(token, prefab, delivered);
@@ -711,19 +833,31 @@ namespace valeriusYAMM
                     {
                         bool bounty = kind == Request.DepositCommission;
                         if (bounty)
+                        {
                             _commissionDepositToken = 0;
+                        }
+
                         payoutSucceeded = DeliverTransactionRewards(Player.m_localPlayer,
                             items.Select((name, i) => new RewardItemSpec { Prefab = name, Amount = amounts[i] }),
                             bounty ? "BOUNTY WITHDRAWAL DELIVERY FAILURE: {0}" : "WITHDRAWAL DELIVERY FAILURE: {0}");
                         if (bounty)
+                        {
                             _buyFeedback = null;
+                        }
+
                         _tradeMessage = null;
                         _nativeDirty = true;
                     }
                     if (kind != Request.Buy)
+                    {
                         CompletePaymentOutcome(token, payoutSucceeded);
+                    }
+
                     if (payoutSucceeded)
+                    {
                         CompleteMailDispatch(token);
+                    }
+
                     _nextNetworkSync = 0f;
                 }
             }
@@ -741,18 +875,25 @@ namespace valeriusYAMM
         {
             bool delivered = true;
             foreach (var reward in rewards)
+            {
+
                 if (reward.Amount > 0 && !DeliverReward(player, reward))
                 {
                     delivered = false;
                     Log.LogError(string.Format(failure, reward.Prefab));
                 }
+            }
+
             return delivered;
         }
 
         private void CancelMailCheckout(long token)
         {
             if (token != _mailCartToken)
+            {
                 return;
+            }
+
             _mailCartToken = 0;
             StopCartCheckout();
         }
@@ -760,7 +901,10 @@ namespace valeriusYAMM
         private void BeginRemoteTrade()
         {
             if (!RemoteClient || !NetworkReady || _contract == null)
+            {
                 return;
+            }
+
             if (!BountyOffer.SameContract(CurrentContract(), _confirmedContract))
             {
                 _navigation.Set(MenuDialog.StaleOffer, true);

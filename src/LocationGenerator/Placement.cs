@@ -1,9 +1,14 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
 
 namespace ValeriusLocationGenerator
 {
-    using global::System;
 
     public static partial class Generator
     {
@@ -24,29 +29,44 @@ namespace ValeriusLocationGenerator
         [HarmonyPatch(typeof(ZoneSystem), "SpawnLocation")]
         private static class Placement
         {
+            [HarmonyPrefix]
             [HarmonyPriority(Priority.Last)]
             private static void Prefix(ZoneSystem.ZoneLocation location,
-                ref Vector3 pos, ZoneSystem.SpawnMode mode, out PlacementContext __state)
+                            ref Vector3 pos, ZoneSystem.SpawnMode mode, out PlacementContext __state)
             {
                 __state = _placement;
                 _placement = null;
                 Definition definition = Find(location);
                 if (definition == null)
+                {
                     return;
+                }
+
                 location.m_prefab.Load();
                 try
                 {
                     GameObject asset = location.m_prefab.Asset;
                     if (asset == null)
+                    {
                         return;
+                    }
+
                     definition.PrepareAsset?.Invoke(asset);
                     if (mode == ZoneSystem.SpawnMode.Client)
+                    {
                         return;
+                    }
+
                     Site site = FindSite(definition.Name, pos);
                     if (site != null && site.Smooth)
+                    {
                         pos.y = site.Center.y;
+                    }
                     else
+                    {
                         pos.y = Sample(pos);
+                    }
+
                     SetPlacement(definition, pos, asset);
                 }
                 finally { location.m_prefab.Release(); }
@@ -54,8 +74,12 @@ namespace ValeriusLocationGenerator
 
             private static float Sample(Vector3 point)
             {
-                if (TryGround(point, out float height) && !float.IsNaN(height) && !float.IsInfinity(height))
+                if (TryGround(point, out float height) && Finite(height))
+                {
+
                     return height;
+                }
+
                 return WorldGenerator.instance.GetHeight(point);
             }
 
@@ -63,11 +87,17 @@ namespace ValeriusLocationGenerator
             {
                 _placement = new PlacementContext(definition, point);
                 if (definition.IsAnchor == null)
+                {
                     return;
+                }
+
                 foreach (ZNetView view in asset.GetComponentsInChildren<ZNetView>(true))
                 {
                     if (!definition.IsAnchor(view.gameObject))
+                    {
                         continue;
+                    }
+
                     view.transform.localPosition = Vector3.zero;
                     view.transform.localRotation = Quaternion.identity;
                     view.transform.localScale = Vector3.one;
@@ -75,6 +105,7 @@ namespace ValeriusLocationGenerator
                 }
             }
 
+            [HarmonyFinalizer]
             private static Exception Finalizer(Exception __exception, PlacementContext __state)
             {
                 _placement = __state;
@@ -85,31 +116,28 @@ namespace ValeriusLocationGenerator
         [HarmonyPatch(typeof(ZNetView), "Awake")]
         private static class Anchor
         {
+            [HarmonyPostfix]
             private static void Postfix(ZNetView __instance)
             {
                 PlacementContext context = _placement;
                 if (context == null || context.Definition.IsAnchor == null ||
                     !context.Definition.IsAnchor(__instance.gameObject))
+                {
                     return;
+                }
+
                 ZDO zdo = __instance.GetZDO();
                 if (zdo == null || !zdo.IsOwner())
+                {
                     return;
+                }
+
                 __instance.transform.position = context.Point;
                 zdo.SetPosition(context.Point);
             }
         }
 
-    }
-}
-
-namespace ValeriusLocationGenerator
-{
-    using global::System.Collections.Generic;
-    using global::System.Linq;
-
-    public static partial class Generator
-    {
-        private static readonly System.Reflection.FieldInfo GeneratedZones = AccessTools.Field(typeof(ZoneSystem), "m_generatedZones");
+        private static readonly FieldInfo GeneratedZones = AccessTools.Field(typeof(ZoneSystem), "m_generatedZones");
 
         private static float Footprint(ZoneSystem.ZoneLocation location)
         {
@@ -136,8 +164,15 @@ namespace ValeriusLocationGenerator
             if (definition == null)
             {
                 foreach (var existing in stats.Managed)
+                {
+
                     if (Inside(center, existing.m_position, radius + Footprint(existing.m_location)))
+                    {
+
                         return true;
+                    }
+                }
+
                 return false;
             }
 
@@ -146,34 +181,36 @@ namespace ValeriusLocationGenerator
             Vector2s first = ZoneSystem.GetZone(center - new Vector3(reach, 0f, reach));
             Vector2s last = ZoneSystem.GetZone(center + new Vector3(reach, 0f, reach));
             for (int z = first.y; z <= last.y; z++)
+            {
+
                 for (int x = first.x; x <= last.x; x++)
                 {
                     var zone = new Vector2s(x, z);
                     if (stats.System.m_locationInstances.TryGetValue(zone, out var existing) && existing.m_location != null &&
                         Inside(center, existing.m_position, radius + Footprint(existing.m_location)))
+                    {
                         return true;
+                    }
+
                     if (radius <= definition.PlacementRadius || !stats.Generated.Contains(zone))
+                    {
                         continue;
+                    }
+
                     Vector3 zoneCenter = ZoneSystem.GetZonePos(zone);
                     float dx = Mathf.Max(0f, Mathf.Abs(center.x - zoneCenter.x) - 32f);
                     float dz = Mathf.Max(0f, Mathf.Abs(center.z - zoneCenter.z) - 32f);
                     if (dx * dx + dz * dz < radius * radius)
+                    {
+
                         return true;
+                    }
                 }
+            }
+
             return false;
         }
-    }
-}
 
-namespace ValeriusLocationGenerator
-{
-    using global::System.Collections.Generic;
-    using global::System.Collections;
-    using global::System.Reflection;
-    using global::System;
-
-    public static partial class Generator
-    {
         private static SelectionStats _selection;
 
         private sealed class SelectionStats
@@ -187,33 +224,32 @@ namespace ValeriusLocationGenerator
             internal int DenseRejected;
         }
 
-        [HarmonyPatch(typeof(ZoneSystem), "GenerateLocationsTimeSliced", new Type[]
-        {
-            typeof(ZoneSystem.ZoneLocation), typeof(System.Diagnostics.Stopwatch), typeof(ZPackage)
-        })]
+        [HarmonyPatch(typeof(ZoneSystem), "GenerateLocationsTimeSliced",
+            typeof(ZoneSystem.ZoneLocation),
+            typeof(Stopwatch),
+            typeof(ZPackage))]
         private static class Selection
         {
             private static bool _creatingFallback;
 
+            [HarmonyPostfix]
             private static void Postfix(ZoneSystem __instance, ZoneSystem.ZoneLocation location,
-                System.Diagnostics.Stopwatch timeSliceStopwatch, ZPackage iterationsPkg,
-                MethodBase __originalMethod, ref IEnumerator __result)
+                            Stopwatch timeSliceStopwatch, ZPackage iterationsPkg,
+                            MethodBase __originalMethod, ref IEnumerator __result)
             {
                 if (!_creatingFallback)
+                {
                     __result = Scope(__instance, location, timeSliceStopwatch, iterationsPkg, __originalMethod, __result);
+                }
             }
 
-            private static int Count(ZoneSystem system, ZoneSystem.ZoneLocation location)
-            {
-                int count = 0;
-                foreach (var instance in system.GetLocationList())
-                    if (instance.m_location != null && instance.m_location.m_prefabName == location.m_prefabName)
-                        count++;
-                return count;
-            }
+            private static int CountLocations(ZoneSystem system, ZoneSystem.ZoneLocation location) =>
+                system.GetLocationList().Count(instance =>
+                    instance.m_location != null &&
+                    instance.m_location.m_prefabName == location.m_prefabName);
 
             private static IEnumerator Scope(ZoneSystem system, ZoneSystem.ZoneLocation location,
-                System.Diagnostics.Stopwatch stopwatch, ZPackage iterations, MethodBase method, IEnumerator source)
+                Stopwatch stopwatch, ZPackage iterations, MethodBase method, IEnumerator source)
             {
                 var stats = CreateStats(system, location, true);
                 try
@@ -229,20 +265,30 @@ namespace ValeriusLocationGenerator
                         }
                         finally { _selection = previous; }
                         if (!next)
+                        {
                             break;
+                        }
+
                         yield return source.Current;
                     }
                 }
                 finally { (source as IDisposable)?.Dispose(); }
 
                 if (Find(location) == null)
+                {
                     yield break;
-                int count = Count(system, location);
+                }
+
+                int count = CountLocations(system, location);
                 if (count >= location.m_quantity || (location.m_unique && count > 0) || stats.DenseRejected == 0)
+                {
+
                     yield break;
+                }
 
                 // Fall back to native generation without relaxing user settings.
                 // Keep existing locations; generate only the missing quantity.
+
                 iterations.SetPos(0);
                 int firstPassIterations = iterations.ReadInt();
                 var retryIterations = new ZPackage();
@@ -267,7 +313,10 @@ namespace ValeriusLocationGenerator
                         }
                         finally { _selection = previous; }
                         if (!next)
+                        {
                             break;
+                        }
+
                         yield return retry.Current;
                     }
                 }
@@ -276,32 +325,45 @@ namespace ValeriusLocationGenerator
                 iterations.SetPos(0);
                 iterations.Write(firstPassIterations + retryIterations.ReadInt());
                 iterations.SetPos(0);
-                if (Count(system, location) < location.m_quantity)
+                if (CountLocations(system, location) < location.m_quantity)
+                {
+
                     _log.LogWarning(string.Format("Location placement incomplete: {0}", location.m_prefabName));
+                }
             }
         }
 
         [HarmonyPatch(typeof(WorldGenerator), nameof(WorldGenerator.GetTerrainDelta))]
         private static class Suitability
         {
+            [HarmonyPostfix]
             private static void Postfix(WorldGenerator __instance, Vector3 center, float radius, ref float delta)
             {
                 SelectionStats stats = _selection;
                 if (stats == null || radius != stats.Location.m_exteriorRadius)
+                {
                     return;
+                }
+
                 ZoneSystem.ZoneLocation location = stats.Location;
                 Definition definition = Find(location);
                 if (delta > location.m_maxTerrainDelta || delta < location.m_minTerrainDelta)
+                {
                     return;
+                }
+
                 if (Conflicts(stats, center, definition))
                 {
                     delta = float.PositiveInfinity;
                     return;
                 }
                 if (definition == null || !stats.PreferDense)
+                {
                     return;
+                }
 
                 // Sample each point in its own zone so biome interpolation remains valid.
+
                 radius = definition.PlatformRadius + SuitabilityMargin;
                 float limit = location.m_maxTerrainDelta;
                 var terrain = new NaturalTerrain(__instance);
@@ -337,7 +399,10 @@ namespace ValeriusLocationGenerator
                         float dx = x * step;
                         float dz = z * step;
                         if (dx * dx + dz * dz > radius * radius)
+                        {
                             continue;
+                        }
+
                         if (!Accept(center.x + dx, center.z + dz))
                         {
                             stats.DenseRejected++;
@@ -349,6 +414,5 @@ namespace ValeriusLocationGenerator
                 delta = Mathf.Max(delta, maximum - minimum);
             }
         }
-
     }
 }

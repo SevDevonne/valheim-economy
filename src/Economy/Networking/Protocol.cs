@@ -1,4 +1,4 @@
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.Collections.Generic;
     using global::System.Linq;
@@ -128,7 +128,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     internal static class Packet
     {
@@ -136,7 +136,10 @@ namespace valeriusYAMM
         {
             pkg.Write(names == null ? 0 : names.Length);
             if (names == null)
+            {
                 return;
+            }
+
             for (int i = 0; i < names.Length; i++)
             {
                 pkg.Write(names[i]);
@@ -147,7 +150,11 @@ namespace valeriusYAMM
         {
             int length = pkg.ReadInt();
             if (length < 0 || length > maxItems)
+            {
+
                 throw new System.IO.InvalidDataException("Invalid item count");
+            }
+
             names = new string[length];
             amounts = new int[length];
             for (int i = 0; i < length; i++)
@@ -155,7 +162,10 @@ namespace valeriusYAMM
                 names[i] = pkg.ReadString();
                 amounts[i] = pkg.ReadInt();
                 if (names[i].Length > 100 || amounts[i] < 0 || amounts[i] > maxAmount)
+                {
+
                     throw new System.IO.InvalidDataException("Invalid item amount");
+                }
             }
         }
         internal static ZPackage Create(Request request, long token) => Create(Protocol.Name(request), token);

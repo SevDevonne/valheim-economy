@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.Linq;
     using global::UnityEngine;
@@ -84,11 +84,17 @@ namespace valeriusYAMM
             }
             long world = WorldUid;
             if (world == 0L)
+            {
                 return;
+            }
+
             if (RemoteClient)
             {
                 if (Player.m_localPlayer == null)
+                {
                     return;
+                }
+
                 if (world != _clientWorld)
                 {
                     MerchantBuyCatalog.Initialize();
@@ -136,7 +142,10 @@ namespace valeriusYAMM
         private void SendMerchantRequest(Request action, string merchant, string prefab, int count, int[] amounts)
         {
             if (!RemoteClient || !NetworkReady || WorldUid == 0L)
+            {
                 return;
+            }
+
             long token = ++_requestSequence;
             TrackMailDispatch(action, token);
             SendRequestPacket(action, token, merchant, prefab, count, amounts);
@@ -152,8 +161,14 @@ namespace valeriusYAMM
             pkg.Write(count);
             pkg.Write(amounts?.Length ?? 0);
             if (amounts != null)
+            {
+
                 foreach (int amount in amounts)
+                {
                     pkg.Write(amount);
+                }
+            }
+
             pkg.Write(AdminTestMode.Value);
             ZRoutedRpc.instance.InvokeRoutedRPC(RequestRpc, pkg);
         }
@@ -175,13 +190,22 @@ namespace valeriusYAMM
         private void SendState(long peer, long token)
         {
             if (!World.IsHost(WorldUid) || World.SavePending)
+            {
                 return;
+            }
+
             ZNetPeer destination = ZNet.instance.GetPeer(peer);
             if (destination == null)
+            {
                 return;
+            }
+
             long player = ResolvePeerPlayerID(destination);
             if (player <= 0L)
+            {
                 return;
+            }
+
             Respond(peer, Reply.State, token, p =>
             {
                 p.Write(World.HostUid);
@@ -197,7 +221,10 @@ namespace valeriusYAMM
         private void NotifyEconomyChanged()
         {
             if (!NetworkReady || RemoteClient)
+            {
                 return;
+            }
+
             _snapshotCache.Clear();
             Respond(ZRoutedRpc.Everybody, Reply.Revision, 0L, p => p.Write(World.Revision));
         }
@@ -212,14 +239,20 @@ namespace valeriusYAMM
         private void BroadcastStockRefresh()
         {
             if (!NetworkReady || RemoteClient)
+            {
                 return;
+            }
             // Use event time because interval changes can move deadlines backwards.
+
             Respond(ZRoutedRpc.Everybody, Reply.StockRefreshNotice, 0L, p => p.Write(DateTime.UtcNow.Ticks));
         }
         private void BroadcastUpgrade(string merchant, int tier)
         {
             if (!NetworkReady || RemoteClient)
+            {
                 return;
+            }
+
             Respond(ZRoutedRpc.Everybody, Reply.MerchantNotice, 0L, p =>
             {
                 p.Write(merchant);
@@ -239,18 +272,28 @@ namespace valeriusYAMM
         private static long ResolvePeerPlayerID(ZNetPeer peer)
         {
             if (peer == null)
+            {
                 return 0L;
+            }
+
             if (peer.m_playerID > 0L)
+            {
                 return peer.m_playerID;
+            }
+
             if (peer.m_characterID.IsNone() || ZDOMan.instance == null)
+            {
+
                 return 0L;
+            }
+
             ZDO zdo = ZDOMan.instance.GetZDO(peer.m_characterID);
             return zdo == null ? 0L : zdo.GetLong(ZDOVars.s_playerID, 0L);
         }
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     internal sealed class RequestLimiter
     {
@@ -272,10 +315,19 @@ namespace valeriusYAMM
             {
                 var expired = new List<long>();
                 foreach (var entry in _windows)
+                {
+
                     if (now - entry.Value.Started >= ExpiryTicks)
+                    {
                         expired.Add(entry.Key);
+                    }
+                }
+
                 foreach (long key in expired)
+                {
                     _windows.Remove(key);
+                }
+
                 _nextCleanup = now + ExpiryTicks;
             }
             if (!_windows.TryGetValue(peer, out Window window))
@@ -289,7 +341,11 @@ namespace valeriusYAMM
                 window.Count = 0;
             }
             if (window.Count >= MaximumRequests)
+            {
+
                 return false;
+            }
+
             window.Count++;
             return true;
         }

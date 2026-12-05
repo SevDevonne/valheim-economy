@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     // Contributions share a key across players.
     internal sealed class GroupedRecordIndex<TKey, TRecord> where TRecord : class
@@ -24,7 +24,10 @@ namespace valeriusYAMM
         {
             TKey key = _key(record);
             if (!_entries.TryGetValue(key, out var records))
+            {
                 _entries.Add(key, records = new List<TRecord>());
+            }
+
             records.Add(record);
         }
 
@@ -34,15 +37,22 @@ namespace valeriusYAMM
             var records = _entries[key];
             records.Remove(record);
             if (records.Count == 0)
+            {
                 _entries.Remove(key);
+            }
         }
 
         internal void RemoveAll(Predicate<TRecord> match)
         {
             foreach (var records in _entries.Values)
+            {
                 records.RemoveAll(match);
+            }
+
             foreach (var key in _entries.Where(pair => pair.Value.Count == 0).Select(pair => pair.Key).ToArray())
+            {
                 _entries.Remove(key);
+            }
         }
 
         internal void Clear() => _entries.Clear();
@@ -50,7 +60,10 @@ namespace valeriusYAMM
         {
             var index = new GroupedRecordIndex<TKey, TRecord>(_key);
             foreach (var pair in _entries)
+            {
                 index._entries.Add(pair.Key, pair.Value.Select(copy).ToList());
+            }
+
             return index;
         }
         internal TRecord[] Export(Func<TRecord, TRecord> copy) => Records.Select(copy).ToArray();
@@ -60,9 +73,19 @@ namespace valeriusYAMM
         {
             var index = new GroupedRecordIndex<TKey, TRecord>(key);
             if (records != null)
+            {
+
                 foreach (var record in records)
+                {
+
                     if (record != null)
+                    {
+
                         index.Add(copy(record));
+                    }
+                }
+            }
+
             return index;
         }
     }
@@ -90,7 +113,10 @@ namespace valeriusYAMM
         {
             var keys = _entries.Where(pair => match(pair.Value)).Select(pair => pair.Key).ToArray();
             foreach (var key in keys)
+            {
                 _entries.Remove(key);
+            }
+
             return keys.Length;
         }
 
@@ -98,7 +124,10 @@ namespace valeriusYAMM
         {
             var index = new RecordIndex<TKey, TRecord>(_key, _entries.Comparer);
             foreach (var pair in _entries)
+            {
                 index._entries.Add(pair.Key, copy(pair.Value));
+            }
+
             return index;
         }
 
@@ -109,9 +138,19 @@ namespace valeriusYAMM
         {
             var index = new RecordIndex<TKey, TRecord>(key, comparer);
             if (records != null)
+            {
+
                 foreach (var record in records)
+                {
+
                     if (record != null)
+                    {
+
                         index.Add(copy(record));
+                    }
+                }
+            }
+
             return index;
         }
     }

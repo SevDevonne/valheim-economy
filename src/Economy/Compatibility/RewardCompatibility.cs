@@ -1,7 +1,7 @@
 using System.Linq;
 using UnityEngine;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     internal static class Compatibility
     {
@@ -15,7 +15,11 @@ namespace valeriusYAMM
         {
             var enchanting = EpicLoot.Rewards(tier, grand, units, random);
             if (enchanting.Length > 0 || EpicLoot.Present)
+            {
+
                 return enchanting;
+            }
+
             return Jewelcrafting.Rewards(tier, grand, random);
         }
 

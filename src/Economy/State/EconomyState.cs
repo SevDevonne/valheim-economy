@@ -1,4 +1,4 @@
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.Collections.Generic;
     using global::System.Linq;
@@ -33,7 +33,11 @@ namespace valeriusYAMM
                 var index = GroupedRecordIndex<(string Merchant, int Tier, string Prefab), OwnedMerchantContribution>
                     .Import(value, ContributionKey, entry => entry.Copy());
                 if (index.Records.GroupBy(entry => (entry.Merchant, entry.Tier, entry.Prefab, entry.Player)).Any(group => group.Count() > 1))
+                {
+
                     throw new FormatException("Duplicate owned contribution.");
+                }
+
                 _contributions = index;
             }
         }
@@ -87,7 +91,11 @@ namespace valeriusYAMM
                 var merchants = value?.Where(entry => entry != null).ToDictionary(entry => entry.Id, entry => entry.Copy(), StringComparer.Ordinal)
                     ?? new Dictionary<string, MerchantState>(StringComparer.Ordinal);
                 if (merchants.Values.Any(merchant => merchant.Contributions.GroupBy(entry => entry.Prefab).Any(group => group.Count() > 1)))
+                {
+
                     throw new FormatException("Duplicate merchant contribution.");
+                }
+
                 _merchants = merchants;
             }
         }
@@ -96,7 +104,11 @@ namespace valeriusYAMM
         internal bool UnlockMailbox()
         {
             if (MailboxUnlocked || !_merchants.Values.Any(m => Tuning.Progression.HasRemoteTrading(m.Level)))
+            {
+
                 return false;
+            }
+
             MailboxUnlocked = true;
             return true;
         }
@@ -115,7 +127,10 @@ namespace valeriusYAMM
             }
             _contributions.Clear();
             foreach (var entry in _leaders.Records)
+            {
                 entry.UpgradesStarted = 0;
+            }
+
             MerchantResetSerial = MerchantResetSerial == int.MaxValue ? 1 : MerchantResetSerial + 1;
             RotatePremiumOffers();
             // Keep deposited bounties recoverable; regenerate unstarted ones at Tier I.
@@ -128,10 +143,18 @@ namespace valeriusYAMM
             _assignments.RemoveAll(x => string.IsNullOrEmpty(x.ContractId));
             _completed.RemoveAll(x => x.CompletedUtcTicks <= 0L);
             foreach (string id in Types)
+            {
+
                 if (!_merchants.ContainsKey(id))
+                {
                     _merchants.Add(id, new MerchantState { Id = id });
+                }
+            }
+
             foreach (var m in _merchants.Values)
+            {
                 m.Level = Math.Max(1, Math.Min(Progression.MaximumTier, m.Level));
+            }
         }
         internal MerchantState FindMerchant(string id) => _merchants[id];
         internal int Tier(string merchant) => FindMerchant(merchant).Level;
@@ -196,7 +219,9 @@ namespace valeriusYAMM
             long end = test ? now : now + TimeSpan.FromMinutes(Math.Max(1, minutes)).Ticks;
             SetConstruction(merchant.Id, target, now, end);
             if (!test && player > 0)
+            {
                 RecordUpgrade(merchant.Id, player, playerName);
+            }
         }
 
         internal bool AdvanceSchedule(long now, int refreshMinutes, out bool refreshed)
@@ -224,7 +249,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System;
 
@@ -244,7 +269,11 @@ namespace valeriusYAMM
         private bool TryPersist(Action change, Action rollback = null)
         {
             if (ZNet.instance == null || RemoteClient || !World.IsHost(WorldUid))
+            {
+
                 return false;
+            }
+
             try
             {
                 if (rollback == null)
@@ -269,14 +298,21 @@ namespace valeriusYAMM
         private bool PersistPurchase(BuyListing listing, TransactionReceipt receipt)
         {
             if (ZNet.instance == null || RemoteClient || !World.IsHost(WorldUid))
+            {
+
                 return false;
+            }
+
             Action restore = State.PurchaseCheckpoint(listing.Merchant, listing.Prefab);
             return XmlFiles.Commit(() =>
             {
                 int remaining = State.Stock(listing.Merchant, listing.Prefab, listing.BaseStock);
                 State.SetStock(listing.Merchant, listing.Prefab, remaining - receipt.Count);
                 if (!TestModeActive)
+                {
                     State.RecordShopSale(listing.Merchant, listing.Prefab, receipt.Count);
+                }
+
                 State.AddReceipt(receipt);
             }, Save, () =>
             {
@@ -333,7 +369,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.Collections.Generic;
     using global::System.Linq;
@@ -370,7 +406,10 @@ namespace valeriusYAMM
                 _leaders.Add(entry);
             }
             if (!string.IsNullOrEmpty(name))
+            {
                 entry.PlayerName = name;
+            }
+
             return entry;
         }
 

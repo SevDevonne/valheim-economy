@@ -5,7 +5,7 @@ using System.Xml;
 using System.Xml.Serialization;
 using System.Collections.Generic;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     // Send host tuning so client price quotes match.
     [Serializable]
@@ -37,7 +37,10 @@ namespace valeriusYAMM
         private static void Check(double value, double min, double max, string name)
         {
             if (!Finite(value) || value < min || value > max)
+            {
+
                 throw new FormatException("Invalid market setting: " + name);
+            }
         }
         internal void Validate()
         {
@@ -61,14 +64,25 @@ namespace valeriusYAMM
             Check(ShopStockFactor, .25d, 4d, "shopStockFactor");
             if (SensitivityLow > SensitivityMid || SensitivityMid > SensitivityHigh ||
                 MinimumUnitValue / Math.Min(InitialLowValue, 2d) > MaximumMultiplier)
+            {
+
                 throw new FormatException("Inconsistent market limits or sensitivity anchors.");
+            }
+
             if (Overrides == null)
+            {
                 Overrides = Array.Empty<MarketSensitivityOverride>();
+            }
+
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var item in Overrides)
             {
                 if (item == null || string.IsNullOrWhiteSpace(item.Prefab) || !names.Add(item.Prefab))
+                {
+
                     throw new FormatException("Invalid or duplicate sensitivity override.");
+                }
+
                 Check(item.Sensitivity, 0, 1000000, item.Prefab);
             }
         }
@@ -76,8 +90,12 @@ namespace valeriusYAMM
         {
             var item = Overrides.FirstOrDefault(x => string.Equals(x.Prefab, prefab, StringComparison.OrdinalIgnoreCase));
             if (item != null)
+            {
+
                 return item.Sensitivity;
+            }
             // Use original catalogue buckets even when tuning anchors change.
+
             double s = .005 + .995 * Math.Log(Math.Max(1, value)) / Math.Log(3000);
             return s < .2 ? SensitivityLow : s < .4 ? (SensitivityLow + SensitivityMid) / 2 :
                 s < .6 ? SensitivityMid : s < .8 ? (SensitivityMid + SensitivityHigh) / 2 : SensitivityHigh;
@@ -86,21 +104,38 @@ namespace valeriusYAMM
         {
             string path = Path.Combine(root, "Market.xml");
             if (!File.Exists(path))
+            {
+
                 return new MarketSettings();
+            }
+
             var doc = new XmlDocument { XmlResolver = null };
             using (var reader = XmlReader.Create(path, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, MaxCharactersInDocument = 1000000 }))
+            {
                 doc.Load(reader);
+            }
+
             var element = doc.DocumentElement;
             if (element == null || element.Name != "EconomyTuning")
+            {
                 throw new FormatException("Expected EconomyTuning: " + path);
+            }
+
             var markets = element.SelectNodes("Market");
             if (markets.Count != 1)
+            {
                 throw new FormatException("Expected exactly one Market element.");
+            }
+
             var market = (XmlElement)markets[0];
             double Read(string name)
             {
                 if (!market.HasAttribute(name))
+                {
+
                     throw new FormatException("Missing market setting: " + name);
+                }
+
                 double value = XmlConvert.ToDouble(market.GetAttribute(name));
                 market.RemoveAttribute(name);
                 return value;
@@ -129,14 +164,26 @@ namespace valeriusYAMM
             };
             market.RemoveAttribute("enabled");
             if (market.Attributes.Count != 0)
+            {
+
                 throw new FormatException("Unknown market setting: " + market.Attributes[0].Name);
+            }
+
             var overrides = element.SelectNodes("ItemSensitivityOverrides");
             if (overrides.Count != 1 || element.ChildNodes.OfType<XmlElement>().Count() != 2)
+            {
+
                 throw new FormatException("Expected one ItemSensitivityOverrides element.");
+            }
+
             settings.Overrides = ((XmlElement)overrides[0]).ChildNodes.OfType<XmlElement>().Select(x =>
             {
                 if (x.Name != "Item" || !x.HasAttribute("prefab") || !x.HasAttribute("sensitivity") || x.Attributes.Count != 2)
+                {
+
                     throw new FormatException("Invalid sensitivity override.");
+                }
+
                 return new MarketSensitivityOverride { Prefab = x.GetAttribute("prefab"), Sensitivity = XmlConvert.ToDouble(x.GetAttribute("sensitivity")) };
             }).ToArray();
             return settings;

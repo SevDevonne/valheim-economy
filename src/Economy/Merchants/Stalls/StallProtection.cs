@@ -1,7 +1,7 @@
 using HarmonyLib;
 using UnityEngine;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.Collections.Generic;
     using global::System.Reflection;
@@ -33,7 +33,11 @@ namespace valeriusYAMM
             private static bool Prefix(Piece __instance, ref bool __result)
             {
                 if (!StallInteractables.IsManaged(__instance))
+                {
+
                     return true;
+                }
+
                 __result = false;
                 return false;
             }
@@ -53,7 +57,11 @@ namespace valeriusYAMM
         private static bool IsDecorative(Component component)
         {
             if (component is Switch && component.GetComponentInParent<ArmorStand>() == null)
+            {
+
                 return false;
+            }
+
             return StallInteractables.IsManaged(component);
         }
 
@@ -71,7 +79,11 @@ namespace valeriusYAMM
             private static bool Prefix(Component __instance, ref bool __result)
             {
                 if (!IsDecorative(__instance))
+                {
+
                     return true;
+                }
+
                 __result = false;
                 return false;
             }
@@ -83,14 +95,20 @@ namespace valeriusYAMM
             private static IEnumerable<MethodBase> TargetMethods()
             {
                 foreach (var type in DecorativeTypes)
+                {
+
                     yield return AccessTools.Method(type, "GetHoverText");
+                }
             }
 
             [HarmonyPriority(Priority.Last)]
             private static void Postfix(Component __instance, ref string __result)
             {
                 if (IsDecorative(__instance))
+                {
+
                     __result = string.Empty;
+                }
             }
         }
 
@@ -100,7 +118,11 @@ namespace valeriusYAMM
             private static bool Prefix(Fireplace __instance, ref bool ___m_blocked, ref bool ___m_wet)
             {
                 if (!StallInteractables.IsManaged(__instance))
+                {
+
                     return true;
+                }
+
                 ___m_blocked = false;
                 ___m_wet = false;
                 return false;
@@ -114,18 +136,30 @@ namespace valeriusYAMM
             {
                 ZNetView view = __instance.GetComponentInParent<ZNetView>();
                 if (view == null || !StallInteractables.IsManaged(view.GetZDO()))
+                {
                     return;
+                }
+
                 __instance.m_infiniteFuel = true;
                 __instance.m_disableCoverCheck = true;
                 __instance.m_canTurnOff = false;
                 __instance.m_canRefill = false;
                 if (!view.IsOwner())
+                {
                     return;
+                }
+
                 ZDO zdo = view.GetZDO();
                 if (zdo.GetInt(ZDOVars.s_state, 1) != 1)
+                {
                     zdo.Set(ZDOVars.s_state, 1);
+                }
+
                 if (zdo.GetFloat(ZDOVars.s_fuel) != __instance.m_maxFuel)
+                {
+
                     zdo.Set(ZDOVars.s_fuel, __instance.m_maxFuel);
+                }
             }
         }
 
@@ -142,7 +176,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System.Collections.Generic;
     using global::System;
@@ -188,10 +222,16 @@ namespace valeriusYAMM
         internal static void Reconcile(ZNetView view, List<Part> desired, string stamp)
         {
             if (view == null || !view.IsValid() || !view.IsOwner() || ZDOMan.instance == null || string.IsNullOrEmpty(stamp))
+            {
                 return;
+            }
+
             ZDO parent = view.GetZDO();
             if (parent.GetString(Applied) == stamp)
+            {
                 return;
+            }
+
             string identity = parent.GetString(Identity);
             if (string.IsNullOrEmpty(identity))
             {
@@ -212,9 +252,15 @@ namespace valeriusYAMM
             {
                 string record = child.GetString(Record);
                 if (string.IsNullOrEmpty(record) || child.GetBool(Retired))
+                {
                     continue;
+                }
+
                 if (!existing.TryGetValue(record, out Queue<ZDO> queue))
+                {
                     existing[record] = queue = new Queue<ZDO>();
+                }
+
                 queue.Enqueue(child);
             }
             var missing = new List<Part>();
@@ -228,7 +274,10 @@ namespace valeriusYAMM
                     {
                         ZDO candidate = queue.Dequeue();
                         if (candidate.GetPrefab() != hash || (candidate.GetPosition() - part.Position).sqrMagnitude > .01f)
+                        {
                             continue;
+                        }
+
                         match = candidate;
                         break;
                     }
@@ -242,10 +291,18 @@ namespace valeriusYAMM
             }
             bool finished = true;
             foreach (ZDO child in previous)
+            {
+
                 if (!keep.Contains(child) && !Retire(child, true))
+                {
                     finished = false;
+                }
+            }
+
             if (!finished)
+            {
                 return;
+            }
 
             foreach (Part part in missing)
             {
@@ -271,7 +328,11 @@ namespace valeriusYAMM
             GameObject prefab = ZNetScene.instance.GetPrefab(child.GetPrefab());
             bool hasContents = prefab != null && (Has<Smelter>(prefab) || Has<CookingStation>(prefab) || Has<Fermenter>(prefab));
             if (recover && hasContents && instance == null && !child.GetBool(Retired))
+            {
+
                 return false;
+            }
+
             child.SetOwner(ZDOMan.GetSessionID());
             if (recover && hasContents && !child.GetBool(Retired))
             {
@@ -279,7 +340,10 @@ namespace valeriusYAMM
                 foreach (MonoBehaviour component in instance.GetComponentsInChildren<MonoBehaviour>(true))
                 {
                     if (!(component is Smelter) && !(component is CookingStation) && !(component is Fermenter))
+                    {
                         continue;
+                    }
+
                     try
                     {
                         AccessTools.Method(component.GetType(), "DropAllItems", Type.EmptyTypes)?.Invoke(component, null);
@@ -289,9 +353,15 @@ namespace valeriusYAMM
             }
             child.Set(Retired, true);
             if (instance != null)
+            {
                 ZNetScene.instance.Destroy(instance);
+            }
             else
+            {
+
                 ZDOMan.instance.DestroyZDO(child);
+            }
+
             return true;
         }
 
@@ -307,15 +377,27 @@ namespace valeriusYAMM
             private static void Prefix(ZDOMan __instance, ZDOID uid)
             {
                 if (ZNet.instance == null || !ZNet.instance.IsServer() || ZNetScene.instance == null)
+                {
                     return;
+                }
+
                 ZDO parent = __instance.GetZDO(uid);
                 if (parent == null)
+                {
                     return;
+                }
+
                 string identity = parent.GetString(Identity);
                 if (string.IsNullOrEmpty(identity))
+                {
                     return;
+                }
+
                 foreach (ZDO child in Children(parent, identity))
+                {
+
                     Retire(child, false);
+                }
             }
         }
 
@@ -327,13 +409,16 @@ namespace valeriusYAMM
             {
                 ZDO zdo = __instance.GetZDO();
                 if (IsManaged(zdo))
+                {
+
                     __instance.transform.localScale = zdo.GetVec3(ZDOVars.s_scaleHash, __instance.transform.localScale);
+                }
             }
         }
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::System;
 
@@ -351,7 +436,10 @@ namespace valeriusYAMM
             foreach (WearNTear wear in root.GetComponentsInChildren<WearNTear>(true))
             {
                 if (wear == null)
+                {
                     continue;
+                }
+
                 RestoreVisual(wear);
                 UnityEngine.Object.DestroyImmediate(wear);
             }
@@ -360,17 +448,28 @@ namespace valeriusYAMM
         private static void RestoreVisual(WearNTear wear)
         {
             if (wear.m_new == null)
+            {
                 return;
+            }
+
             if (wear.m_worn != null && wear.m_worn != wear.m_new &&
                 wear.m_worn != wear.gameObject && wear.m_worn.transform.IsChildOf(wear.transform) &&
                 !wear.m_new.transform.IsChildOf(wear.m_worn.transform))
+            {
                 wear.m_worn.SetActive(false);
+            }
+
             if (wear.m_broken != null && wear.m_broken != wear.m_new &&
                 wear.m_broken != wear.gameObject && wear.m_broken.transform.IsChildOf(wear.transform) &&
                 !wear.m_new.transform.IsChildOf(wear.m_broken.transform))
+            {
                 wear.m_broken.SetActive(false);
+            }
+
             if (wear.m_new != wear.gameObject && wear.m_new.transform.IsChildOf(wear.transform))
+            {
                 wear.m_new.SetActive(true);
+            }
         }
 
         private static bool IsEconomyObject(Component component)
@@ -381,7 +480,10 @@ namespace valeriusYAMM
                     node.GetComponent<MerchantTerminal>() != null ||
                     node.GetComponent<MailboxTerminal>() != null ||
                     node.GetComponent<LeaderboardTerminal>() != null)
+                {
+
                     return true;
+                }
             }
             return false;
         }
@@ -394,7 +496,10 @@ namespace valeriusYAMM
             {
                 GameObject prefab = __instance.GetPrefab(zdo.GetPrefab());
                 if (prefab != null && IsEconomyPrefab(prefab.name))
+                {
+
                     Strip(prefab);
+                }
             }
         }
 
@@ -406,7 +511,11 @@ namespace valeriusYAMM
             private static bool Prefix(WearNTear __instance)
             {
                 if (!IsEconomyObject(__instance))
+                {
+
                     return true;
+                }
+
                 RestoreVisual(__instance);
                 __instance.enabled = false;
                 UnityEngine.Object.Destroy(__instance);

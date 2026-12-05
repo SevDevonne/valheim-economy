@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     public partial class Plugin
     {
@@ -30,7 +30,9 @@ namespace valeriusYAMM
             }
             SendTransactionReceipt(tx.Peer, receipt);
             if (tx.Postage > 0)
+            {
                 SendState(tx.Peer, tx.Token);
+            }
         }
 
         private void CommitMerchantRequest(long sender, long token, ZNetPeer peer)
@@ -84,7 +86,11 @@ namespace valeriusYAMM
                 CommitOutcome(tx, () =>
                 {
                     if (!ServerAllowsAdminTest(peer))
+                    {
+
                         State.RecordShopSale(tx.Merchant, tx.Prefab, tx.Quantity);
+                    }
+
                     return RecordReceipt(tx, tx.Prefab, tx.Quantity, tx.Coins, new[] { tx.Prefab }, new[] { tx.Quantity });
                 });
             }
@@ -170,12 +176,18 @@ namespace valeriusYAMM
         private void ReleaseReservation(StockReservation reservation)
         {
             if (reservation.Epoch != State.NextGlobalOfferRefreshUtcTicks)
+            {
                 return;
+            }
+
             foreach (MailItem item in reservation.Items)
             {
                 BuyListing listing = MerchantBuyCatalog.Find(reservation.Merchant, item.Prefab);
                 if (listing == null)
+                {
                     continue;
+                }
+
                 State.SetStock(listing.Merchant, listing.Prefab, (int)Math.Min(
                     State.StockCapacity(listing.Merchant, listing.Prefab, listing.BaseStock),
                     (long)State.Stock(listing.Merchant, listing.Prefab, listing.BaseStock) + item.Amount));
@@ -186,7 +198,10 @@ namespace valeriusYAMM
         {
             var reservation = State.Reservation(tx.Player, tx.Token);
             if (reservation == null)
+            {
                 return;
+            }
+
             ReleaseReservation(reservation);
             State.RemoveReservation(tx.Player, tx.Token);
             Save();
@@ -196,10 +211,20 @@ namespace valeriusYAMM
         {
             var reservations = State.StockReservations;
             if (reservations.Length == 0)
+            {
+
                 return false;
+            }
+
             foreach (var reservation in reservations)
+            {
+
                 if (reservation != null)
+                {
                     ReleaseReservation(reservation);
+                }
+            }
+
             State.ClearReservations();
             return true;
         }
@@ -227,8 +252,11 @@ namespace valeriusYAMM
         private void SendTransactionReceipt(long peer, TransactionReceipt receipt)
         {
             if (Protocol.ReadRequest(receipt.Kind) == Request.MailCart)
+            {
                 Respond(peer, Reply.MailSent, receipt.Token);
+            }
             else
+            {
                 Respond(peer, Reply.Completed, receipt.Token, p =>
             {
                 p.Write(receipt.Kind);
@@ -238,6 +266,7 @@ namespace valeriusYAMM
                 p.Write(receipt.Coins);
                 Packet.WriteAmounts(p, receipt.Items, receipt.Amounts);
             });
+            }
         }
 
         // Replays the saved result of a transaction instead of charging again.
@@ -261,11 +290,18 @@ namespace valeriusYAMM
         {
             var receipt = State.Receipt(player, token);
             if (receipt == null)
+            {
                 return true;
+            }
+
             State.RemoveReceipt(player, token);
             // Receipts are excluded from snapshots, so acknowledging one changes no visible state.
             if (SaveJournal())
+            {
+
                 return true;
+            }
+
             State.AddReceipt(receipt);
             return false;
         }
@@ -273,7 +309,10 @@ namespace valeriusYAMM
         private void AcknowledgeTransaction(long peer, long player, long token)
         {
             if (AcknowledgeReceipt(player, token))
+            {
+
                 Respond(peer, Reply.TxAcked, token);
+            }
         }
     }
 }

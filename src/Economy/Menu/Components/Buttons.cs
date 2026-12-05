@@ -2,7 +2,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using UnityEngine;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     using global::Jotunn.Managers;
     using global::System.Linq;
@@ -18,12 +18,18 @@ namespace valeriusYAMM
         private static void SetNativeButtonState(Button button, bool enabled, ButtonKind kind = ButtonKind.Normal, bool force = false)
         {
             if (button == null || (!force && button.interactable == enabled))
+            {
                 return;
+            }
+
             button.interactable = enabled;
             foreach (Graphic graphic in button.GetComponentsInChildren<Graphic>(true))
             {
                 if (!(graphic is Text) && !(graphic is TMPro.TMP_Text))
+                {
                     continue;
+                }
+
                 graphic.color = !enabled ? NativeDisabledText :
                     kind == ButtonKind.Decrease ? NativeNegativeColor :
                     kind == ButtonKind.Increase ? NativePositiveColor : NativeButtonText;
@@ -38,8 +44,12 @@ namespace valeriusYAMM
             SetRect(go, rect);
             Button button = go.GetComponent<Button>();
             if (button == null)
+            {
+
                 return null;
+            }
             // Keep Jötunn’s native button transitions; caption colours are intentional.
+
             SetNativeButtonState(button, enabled, kind, force: true);
             bool stepRepeat = kind != ButtonKind.Normal;
             if (stepRepeat)
@@ -56,12 +66,16 @@ namespace valeriusYAMM
                     button.onClick.AddListener(repeat.Click);
                 }
                 else
+                {
                     button.onClick.AddListener(() =>
                 {
                     handler();
                     if (rebuild)
+                    {
                         _nativeDirty = true;
+                    }
                 });
+                }
             }
             return button;
         }
@@ -69,7 +83,10 @@ namespace valeriusYAMM
         private static void NativeTrimStepperBorder(Button button, Rect rect)
         {
             if (!(button.targetGraphic is Image original) || original.sprite == null)
+            {
                 return;
+            }
+
             const float crop = 5f;
             GameObject clip = AddContainer(button.transform, new Rect(0, 0, rect.width, rect.height), false);
             clip.transform.SetAsFirstSibling();
@@ -89,10 +106,17 @@ namespace valeriusYAMM
         {
             Button button = AddButton(parent, rect, "", null);
             if (button == null)
+            {
+
                 return null;
+            }
+
             Graphic original = button.targetGraphic;
             if (original != null)
+            {
                 original.enabled = false;
+            }
+
             button.transition = Selectable.Transition.None;
             Navigation navigation = button.navigation;
             navigation.mode = Navigation.Mode.None;
@@ -120,21 +144,35 @@ namespace valeriusYAMM
         {
             Button button = AddButton(parent, rect, caption, handler, enabled);
             if (button == null)
+            {
+
                 return null;
+            }
+
             if (enabled)
+            {
+
                 foreach (Graphic graphic in button.GetComponentsInChildren<Graphic>(true))
                 {
                     if (!(graphic is Text) && !(graphic is TMPro.TMP_Text))
+                    {
                         continue;
+                    }
+
                     graphic.color = NativeHeadingColor;
                     if (!pulseCaption)
+                    {
                         continue;
+                    }
+
                     var pulse = graphic.gameObject.AddComponent<NativePulseGraphic>();
                     pulse.Target = graphic;
                     pulse.BaseColor = NativeHeadingColor;
                     pulse.PulseColor = Color.white;
                     pulse.Speed = 1f / 1.4f; // 1.4 seconds for a full colour cycle.
                 }
+            }
+
             return button;
         }
 
@@ -145,7 +183,10 @@ namespace valeriusYAMM
         private static Sprite NativeSprite(string name, ref Sprite cached)
         {
             if (cached == null)
+            {
                 cached = Resources.FindObjectsOfTypeAll<Sprite>().FirstOrDefault(sprite => sprite != null && sprite.name == name);
+            }
+
             return cached;
         }
 
@@ -163,14 +204,20 @@ namespace valeriusYAMM
                 icon.color = NativeResetTint;
             }
             if (button != null)
+            {
                 NativeHoverLabel(button, rect, label);
+            }
+
             return button;
         }
 
         private static void NativeHoverLabel(Button button, Rect rect, string caption)
         {
             if (button == null || TryNativeTooltip(button.gameObject, caption))
+            {
                 return;
+            }
+
             float width = 120f;
             float x = Mathf.Clamp(rect.x + (rect.width - width) / 2f, 0f, Mathf.Max(0f, ((RectTransform)button.transform.parent).rect.width - width));
             NativeFallbackTooltip(button.gameObject, button.transform.parent, new Rect(x,
@@ -189,7 +236,10 @@ namespace valeriusYAMM
         public void OnPointerDown(PointerEventData data)
         {
             if (data.button != PointerEventData.InputButton.Left || Button == null || !Button.interactable)
+            {
                 return;
+            }
+
             _held = true;
             _repeated = false;
             _next = Time.unscaledTime + .35f;
@@ -210,14 +260,20 @@ namespace valeriusYAMM
         private void Update()
         {
             if (!_held)
+            {
                 return;
+            }
+
             if (!Input.GetMouseButton(0) || Button == null || !Button.interactable)
             {
                 _held = false;
                 return;
             }
             if (Time.unscaledTime < _next)
+            {
                 return;
+            }
+
             _repeated = true;
             _next = Time.unscaledTime + .075f;
             Action?.Invoke();
@@ -225,7 +281,10 @@ namespace valeriusYAMM
         internal void Click()
         {
             if (!_repeated)
+            {
                 Action?.Invoke();
+            }
+
             _repeated = false;
         }
     }
@@ -240,7 +299,10 @@ namespace valeriusYAMM
         private void Update()
         {
             if (Target == null)
+            {
                 return;
+            }
+
             float t = (Mathf.Sin(Time.unscaledTime * Speed * Mathf.PI * 2f) + 1f) * 0.5f;
             Target.color = Color.Lerp(BaseColor, PulseColor, t);
         }
@@ -272,7 +334,10 @@ namespace valeriusYAMM
                 Face.SetVerticesDirty();
             }
             if (Caption != null)
+            {
+
                 Caption.color = hover ? TextHover : TextIdle;
+            }
         }
 
         public void OnPointerEnter(PointerEventData eventData) => Apply(true);
@@ -282,7 +347,7 @@ namespace valeriusYAMM
     }
 }
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     public partial class Plugin
     {
@@ -290,15 +355,24 @@ namespace valeriusYAMM
         private static bool TryNativeTooltip(GameObject target, string caption)
         {
             if (target == null || InventoryGui.instance == null)
+            {
                 return false;
+            }
+
             Button craftButton = InventoryGui.instance.m_craftButton;
             UITooltip source = craftButton == null ? null : craftButton.GetComponent<UITooltip>();
             if (source == null || source.m_tooltipPrefab == null)
+            {
+
                 return false;
+            }
 
             UITooltip tooltip = target.GetComponent<UITooltip>();
             if (tooltip == null)
+            {
                 tooltip = target.AddComponent<UITooltip>();
+            }
+
             tooltip.m_tooltipPrefab = source.m_tooltipPrefab;
             tooltip.Set("", caption ?? "", null, Vector2.zero);
             tooltip.enabled = true;
@@ -329,11 +403,17 @@ namespace valeriusYAMM
         private void PositionTip()
         {
             if (Anchor == null || Tip == null)
+            {
                 return;
+            }
+
             var tip = Tip.GetComponent<RectTransform>();
             var panel = tip.parent as RectTransform;
             if (panel == null)
+            {
                 return;
+            }
+
             Vector3 local = panel.InverseTransformPoint(Anchor.TransformPoint(Vector3.zero));
             float x = Mathf.Clamp(local.x, 8f, Mathf.Max(8f, panel.rect.width - tip.rect.width - 8f));
             float y = Mathf.Clamp(local.y + 3f + tip.rect.height, -panel.rect.height + tip.rect.height, 0f);
@@ -343,7 +423,9 @@ namespace valeriusYAMM
         private void LateUpdate()
         {
             if (Tip != null && Tip.activeSelf)
+            {
                 PositionTip();
+            }
         }
         public void OnPointerEnter(PointerEventData eventData)
         {
@@ -357,12 +439,17 @@ namespace valeriusYAMM
         public void OnPointerExit(PointerEventData eventData)
         {
             if (Tip != null)
+            {
                 Tip.SetActive(false);
+            }
         }
         private void OnDisable()
         {
             if (Tip != null)
+            {
+
                 Tip.SetActive(false);
+            }
         }
     }
 }

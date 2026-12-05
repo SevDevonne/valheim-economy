@@ -4,7 +4,7 @@ using System.Linq;
 using System.Xml;
 using System;
 
-namespace valeriusYAMM
+namespace ValeriusYAMM
 {
     internal static class Tuning
     {
@@ -87,11 +87,19 @@ namespace valeriusYAMM
             using (var stream = typeof(Tuning).Assembly.GetManifestResourceStream(resource))
             {
                 if (stream == null)
+                {
+
                     throw new InvalidOperationException(string.Format("Missing embedded tuning file {0}.", resource));
+                }
+
                 document.Load(stream);
             }
             if (document.DocumentElement == null || document.DocumentElement.Name != "EconomyTuning")
+            {
+
                 throw new FormatException(string.Format("{0} must have an EconomyTuning root.", resource));
+            }
+
             return document.DocumentElement;
         }
 
@@ -99,7 +107,11 @@ namespace valeriusYAMM
         {
             XmlElement[] sections = Children(root, name).ToArray();
             if (sections.Length != 1)
+            {
+
                 throw new FormatException($"Tuning: expected exactly one {name} section.");
+            }
+
             return sections[0];
         }
         private static IEnumerable<XmlElement> Children(XmlElement parent, string name) =>
@@ -111,9 +123,16 @@ namespace valeriusYAMM
             foreach (XmlElement child in parent.ChildNodes.OfType<XmlElement>())
             {
                 if (child.Name == name)
+                {
+
                     yield return child;
+                }
+
                 else if (child.Name != additional)
+                {
+
                     throw new FormatException(string.Format("Tuning: unexpected element {1} in {0}.", parent.Name, child.Name));
+                }
             }
         }
 
@@ -123,14 +142,21 @@ namespace valeriusYAMM
             {
                 int level = Int(tier, "level");
                 foreach (XmlElement item in CatalogChildren(tier, "Item"))
+                {
+
                     yield return read(level, item);
+                }
             }
         }
 
         private static string Text(XmlElement row, string name)
         {
             if (!row.HasAttribute(name))
+            {
+
                 throw new FormatException(string.Format("Tuning: missing {0}.{1}", row.Name, name));
+            }
+
             return row.GetAttribute(name);
         }
         private static int Int(XmlElement row, string name) => XmlConvert.ToInt32(Text(row, name));
@@ -157,66 +183,136 @@ namespace valeriusYAMM
         internal static void Check(int maximumTier)
         {
             if (BountyRewards.GrandDenominator <= 0 || BountyRewards.GrandNumerator <= 0)
+            {
+
                 throw new FormatException("Tuning: Grand reward multipliers must be positive.");
+            }
+
             if (!Upgrades.Stages.Select(x => x.FromTier).OrderBy(x => x).SequenceEqual(Enumerable.Range(1, maximumTier - 1)))
+            {
+
                 throw new FormatException("Tuning: invalid upgrade stages.");
+            }
+
             var tiers = Enumerable.Range(1, maximumTier);
             if (!BountyRewards.ByTier.Keys.OrderBy(x => x).SequenceEqual(tiers) ||
                 !EpicLoot.ByTier.Keys.OrderBy(x => x).SequenceEqual(tiers) ||
                 !Jewelcrafting.ByTier.Keys.OrderBy(x => x).SequenceEqual(tiers))
+            {
+
                 throw new FormatException("Tuning: missing or invalid reward tiers.");
+            }
+
             foreach (var tier in BountyRewards.ByTier.Values)
+            {
+
                 if (tier.MinimumReward < 0 || tier.MaximumReward == int.MaxValue ||
                     tier.MaximumReward < (long)tier.MinimumReward + BountyRewards.BudgetPadding ||
                     tier.StandardSlots < 2 || tier.StandardSlots > 6 || tier.GrandSlots < 2 || tier.GrandSlots > 6)
+                {
+
                     throw new FormatException(string.Format("Tuning: invalid bounty limits for tier {0}", tier.Tier));
+                }
+            }
+
             if (Shop.MinimumPremiumOffers < 0 || Shop.MaximumPremiumOffers < Shop.MinimumPremiumOffers || Shop.MaximumPremiumOffers == int.MaxValue)
+            {
+
                 throw new FormatException("Tuning: invalid premium offer range.");
+            }
+
             var merchants = MerchantIdentity.Names().OrderBy(x => x, StringComparer.Ordinal);
             if (!Generation.Merchants.Select(x => MerchantIdentity.Name(x.Id)).OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(merchants) ||
                 !Appearance.Merchants.Select(x => MerchantIdentity.Name(x.Id)).OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(merchants))
+            {
+
                 throw new FormatException("Tuning: invalid merchant definitions.");
+            }
+
             if (Mail.MinimumPostage <= 0 || Mail.PostagePerKilometre < 0 || Mail.DeliveryMinutes < 0)
+            {
+
                 throw new FormatException("Tuning: invalid mail costs or delivery time.");
+            }
+
             if (Commodities.Items.Concat(Monstrum.Items).Any(item => item.UnlockTier < 1 || item.UnlockTier > maximumTier ||
                 item.BaseQuantity <= 0 || item.MaxTierQuantity <= 0 || item.GrandQuantityCap <= 0 || item.CoinsPerUnit <= 0) ||
                 Shop.Items.Any(item => item.UnlockTier < 1 || item.UnlockTier > maximumTier ||
                 !ShopLimits.Valid(item.BaseUnitPrice, item.BaseStock)))
+            {
+
                 throw new FormatException("Tuning: invalid commodity or shop values.");
+            }
+
             if (Monstrum.Items.Any(item => item.BaseStock < 0 || item.BaseStock > ShopLimits.MaximumBaseStock ||
                 item.BaseUnitPrice < 0 || item.BaseUnitPrice > ShopLimits.MaximumUnitPrice ||
                 (item.BaseStock > 0 && !ShopLimits.Valid(item.BaseUnitPrice, item.BaseStock))))
+            {
+
                 throw new FormatException("Tuning: invalid Monstrum values.");
+            }
+
             if (Upgrades.Stages.Any(stage => stage.Materials.Count == 0 ||
                 !Unique(stage.Materials.Select(item => item.Prefab)) ||
                 stage.Materials.Any(item => item.Amount <= 0 || item.Amount > TransferLimits.MaximumItemAmount)))
+            {
+
                 throw new FormatException("Tuning: invalid Upgrades settings.");
+            }
+
             if (!Unique(Commodities.Items.Concat(Monstrum.Items).Select(item =>
                 string.IsNullOrWhiteSpace(item.Prefab) ? null : MerchantIdentity.Name(item.Merchant) + ":" + item.Prefab)))
+            {
+
                 throw new FormatException("Tuning: invalid Commodities settings.");
+            }
+
             if (Shop.Items.Any(item => string.IsNullOrWhiteSpace(item.Prefab)) ||
                 !Unique(Shop.Items.Select(item => MerchantIdentity.Name(item.Merchant) + ":" + item.Prefab)
                 .Concat(Monstrum.Items.Where(item => item.BaseStock > 0).Select(item => MerchantIdentity.Name(item.Merchant) + ":" + item.Prefab))))
+            {
+
                 throw new FormatException("Tuning: invalid Shop settings.");
+            }
+
             if (Mail.Materials.Count == 0 || !Unique(Mail.Materials.Select(item => item.Prefab)) || Mail.Materials.Any(item => item.Amount <= 0))
+            {
+
                 throw new FormatException("Tuning: invalid Mail settings.");
+            }
+
             if (!Unique(Elevation.Stalls.Select(item => item.Blueprint)) || Elevation.Stalls.Any(item => !Finite(item.Offset)))
+            {
+
                 throw new FormatException("Tuning: invalid Elevation settings.");
+            }
+
             if (Generation.Quantity <= 0 || Generation.PlatformRadius <= 0 || Generation.MinimumDistance < 0 ||
                 Generation.MaximumDistance < Generation.MinimumDistance || Generation.MaximumDistance <= 0 ||
                 Generation.MinimumSpacing < 0 || Generation.MaximumTerrainDelta < 0 || Generation.BlendPadding < 0 ||
                 !new double[] { Generation.PlatformRadius, Generation.MinimumDistance, Generation.MaximumDistance, Generation.MinimumSpacing,
                     Generation.MaximumTerrainDelta, Generation.BlendPadding, Generation.MinimumAltitude }.All(Finite))
+            {
+
                 throw new FormatException("Tuning: invalid Generation settings.");
+            }
+
             Progression.Check(maximumTier);
             if (!Finite(BountyRewards.PreferredWeight) || BountyRewards.PreferredWeight <= 0 ||
                 BountyRewards.BulkValueLimit <= 0 || BountyRewards.RareValueThreshold <= 0 ||
                 BountyRewards.VeryRareValueThreshold < BountyRewards.RareValueThreshold ||
                 BountyRewards.RareQuantityMultiplier <= 0 || BountyRewards.VeryRareQuantityMultiplier <= 0 || BountyRewards.BudgetPadding < 0)
+            {
+
                 throw new FormatException("Tuning: invalid BountyRewards settings.");
+            }
+
             if (EpicLoot.ByTier.Values.Any(x => x.BonusChance < 0 || x.BonusChance > 100) ||
                 Jewelcrafting.ByTier.Values.Any(x => x.Standard < 0 || x.Grand < 0))
+            {
+
                 throw new FormatException("Tuning: invalid optional reward settings.");
+            }
         }
         internal sealed class CommoditiesSettings
         {
@@ -532,11 +628,19 @@ namespace valeriusYAMM
                     MerchantId merchant = Merchant(entry, "id");
                     var text = CatalogChildren(entry, "Line").Select(line => line.InnerText.Trim()).ToArray();
                     if (text.Length == 0 || text.Any(string.IsNullOrWhiteSpace))
+                    {
+
                         throw new FormatException("Tuning: invalid Dialogue settings.");
+                    }
+
                     lines.Add(merchant, Array.AsReadOnly(text));
                 }
                 if (lines.Count != MerchantIdentity.Names().Length)
+                {
+
                     throw new FormatException("Tuning: invalid Dialogue settings.");
+                }
+
                 Lines = new ReadOnlyDictionary<MerchantId, IReadOnlyList<string>>(lines);
             }
         }
@@ -589,7 +693,10 @@ namespace valeriusYAMM
                     _discounts.Values.Any(discount => discount < 0 || discount >= 100) ||
                     GrandTier < 1 || GrandTier > maximumTier || ThrivingEconomyTier < 1 || ThrivingEconomyTier > maximumTier ||
                     MailTier < 1 || MailTier > maximumTier)
+                {
+
                     throw new FormatException("Tuning: invalid Progression settings.");
+                }
             }
         }
         internal class CommodityDefinition

@@ -32,8 +32,15 @@ namespace ValeriusLocationGenerator
         public static bool TryGround(Vector3 point, out float height)
         {
             foreach (Heightmap map in Heightmap.GetAllHeightmaps())
+            {
+
                 if (map != null && !map.IsDistantLod && map.IsPointInside(point) && map.GetWorldHeight(point, out height))
+                {
+
                     return true;
+                }
+            }
+
             height = 0f;
             return false;
         }
@@ -41,21 +48,32 @@ namespace ValeriusLocationGenerator
         internal static void ReportBlend(Vector3 center, float radius, BlendProfile profile)
         {
             if (profile.UnresolvedDirections > 0)
+            {
                 _log.LogWarning(string.Format("Adaptive terrain at {0:0},{1:0}: {2} directions could not meet the gradient within the safety limit (platform radius {3:0.0}m).", center.x, center.z, profile.UnresolvedDirections, radius));
+            }
         }
 
         [HarmonyPatch(typeof(Heightmap), "ApplyModifier")]
         private static class Blend
         {
+            [HarmonyPrefix]
             private static bool Prefix(Heightmap __instance, TerrainModifier modifier)
             {
                 if (modifier == null)
+                {
                     return true;
+                }
+
                 Terrain terrain = modifier.GetComponent<Terrain>();
                 if (terrain == null || WorldGenerator.instance == null)
+                {
                     return true;
+                }
+
                 if (!modifier.m_level || modifier.m_playerModifiction || modifier.m_paintCleared)
+                {
                     return true;
+                }
 
                 Vector3 center = modifier.transform.position + Vector3.up * modifier.m_levelOffset;
                 Apply(__instance, center, modifier.m_levelRadius, modifier.m_smooth ? terrain.Profile(modifier) : null);
@@ -66,11 +84,16 @@ namespace ValeriusLocationGenerator
         [HarmonyPatch(typeof(Heightmap), "ApplyModifiers")]
         private static class PersistentBlend
         {
+            [HarmonyPrefix]
             private static void Prefix(Heightmap __instance)
             {
                 foreach (Site site in Sites)
+                {
                     if (site.Smooth && Intersects(__instance, site))
+                    {
                         Apply(__instance, site.Center, site.PlatformRadius, site.BlendProfile);
+                    }
+                }
             }
         }
 
@@ -97,7 +120,10 @@ namespace ValeriusLocationGenerator
                     float dx = startX + x * scale - center.x;
                     float distance = Mathf.Sqrt(dx * dx + dz * dz);
                     if (distance > outer)
+                    {
                         continue;
+                    }
+
                     if (distance <= inner)
                     {
                         map.SetHeight(x, z, target);
@@ -105,10 +131,16 @@ namespace ValeriusLocationGenerator
                     }
 
                     if (profile == null)
+                    {
                         continue;
+                    }
+
                     float blendWidth = profile.Width(dx, dz);
                     if (distance >= inner + blendWidth)
+                    {
                         continue;
+                    }
+
                     float blend = BlendProfile.Weight((distance - inner) / blendWidth);
                     float height = Mathf.Lerp(target, map.GetHeight(x, z), blend);
                     map.SetHeight(x, z, height);
@@ -147,7 +179,11 @@ namespace ValeriusLocationGenerator
             }
             float sw = _world.GetBiomeHeight(corners[0], x, z, out _);
             if (corners[0] == corners[1] && corners[0] == corners[2] && corners[0] == corners[3])
+            {
+
                 return sw;
+            }
+
             float tx = Mathf.SmoothStep(0f, 1f, (x - left) / 64f);
             float tz = Mathf.SmoothStep(0f, 1f, (z - bottom) / 64f);
             float se = _world.GetBiomeHeight(corners[1], x, z, out _);
@@ -162,15 +198,21 @@ namespace ValeriusLocationGenerator
             int steps = Mathf.Max(1, Mathf.CeilToInt(radius / 2f));
             float step = radius / steps;
             for (int z = -steps; z <= steps; z++)
+            {
+
                 for (int x = -steps; x <= steps; x++)
                 {
                     float dx = x * step, dz = z * step;
                     if (dx * dx + dz * dz > radius * radius)
+                    {
                         continue;
+                    }
+
                     float height = Sample(center.x + dx, center.z + dz);
                     minimum = Mathf.Min(minimum, height);
                     maximum = Mathf.Max(maximum, height);
                 }
+            }
         }
     }
 
@@ -198,7 +240,10 @@ namespace ValeriusLocationGenerator
         {
             float angle = Mathf.Atan2(dz, dx);
             if (angle < 0f)
+            {
                 angle += 2f * Mathf.PI;
+            }
+
             float index = angle * _widths.Length / (2f * Mathf.PI);
             int first = Mathf.FloorToInt(index);
             return Mathf.Lerp(_widths[first % _widths.Length], _widths[(first + 1) % _widths.Length], index - first);
@@ -248,21 +293,36 @@ namespace ValeriusLocationGenerator
                     }
                 }
                 if (!changed)
+                {
                     break;
+                }
             }
             widths = SmoothWidths(widths, radius, maximum);
             int unresolved = 0;
             for (int i = 0; i < directions; i++)
+            {
+
                 if (!Accept(heights[i], center.y, gradient, spacing, widths[i]))
+                {
                     unresolved++;
+                }
+            }
+
             return new BlendProfile(widths, unresolved);
         }
 
         private static int FindWidth(float[] ray, float target, float gradient, float spacing, int start)
         {
             for (int step = start; step < ray.Length; step++)
+            {
+
                 if (Accept(ray, target, gradient, spacing, step * spacing))
+                {
+
                     return step;
+                }
+            }
+
             return ray.Length - 1;
         }
 
@@ -277,7 +337,11 @@ namespace ValeriusLocationGenerator
                 float slope = Mathf.Abs(height - previous) / spacing;
                 // Preserve natural cliffs without exceeding the target or existing slope.
                 if (slope > Mathf.Max(gradient, naturalSlope) + 0.01f)
+                {
+
                     return false;
+                }
+
                 previous = height;
             }
             return true;
@@ -323,12 +387,14 @@ namespace ValeriusLocationGenerator
         [HarmonyPatch(typeof(ZoneSystem), "PlaceVegetation")]
         private static class VegetationScope
         {
+            [HarmonyPrefix]
             private static void Prefix(out bool __state)
             {
                 __state = _placingVegetation;
                 _placingVegetation = true;
             }
 
+            [HarmonyFinalizer]
             private static Exception Finalizer(Exception __exception, bool __state)
             {
                 _placingVegetation = __state;
@@ -339,14 +405,21 @@ namespace ValeriusLocationGenerator
         [HarmonyPatch(typeof(ZoneSystem), "InsideClearArea")]
         private static class VegetationCheck
         {
+            [HarmonyPostfix]
             private static void Postfix(Vector3 point, ref bool __result)
             {
                 if (__result || !_placingVegetation)
+                {
                     return;
+                }
+
                 foreach (Site site in Sites)
                 {
                     if (!site.Clear || !Inside(point, site.Center, site.PlatformRadius))
+                    {
                         continue;
+                    }
+
                     __result = true;
                     return;
                 }
