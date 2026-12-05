@@ -346,6 +346,7 @@ namespace ValeriusLocationGenerator
             private static void Postfix(WorldGenerator __instance, Vector3 center, float radius, ref float delta)
             {
                 SelectionStats stats = _selection;
+
 #pragma warning disable S1244 // Exact radius matching is intentional.
                 if (stats == null || radius != stats.Location.m_exteriorRadius)
                 {
@@ -355,6 +356,7 @@ namespace ValeriusLocationGenerator
 
                 ZoneSystem.ZoneLocation location = stats.Location;
                 Definition definition = Find(location);
+
                 if (delta > location.m_maxTerrainDelta || delta < location.m_minTerrainDelta)
                 {
                     return;
@@ -365,60 +367,24 @@ namespace ValeriusLocationGenerator
                     delta = float.PositiveInfinity;
                     return;
                 }
+
                 if (definition == null || !stats.PreferDense)
                 {
                     return;
                 }
 
-                // Sample each point in its own zone so biome interpolation remains valid.
-
                 radius = definition.PlatformRadius + SuitabilityMargin;
-                float limit = location.m_maxTerrainDelta;
                 var terrain = new NaturalTerrain(__instance);
-                float minimum = terrain.Sample(center.x, center.z);
-                float maximum = minimum;
 
-                bool Accept(float x, float z)
+                if (!terrain.PlatformRange(center, radius,
+                    out float minimum, out float maximum,
+                    location.m_maxTerrainDelta, sampleEdge: true))
                 {
-                    float height = terrain.Sample(x, z);
-                    minimum = Mathf.Min(minimum, height);
-                    maximum = Mathf.Max(maximum, height);
-                    return maximum - minimum <= limit;
+                    stats.DenseRejected++;
+                    delta = maximum - minimum;
+                    return;
                 }
 
-                const float spacing = 2f;
-                int steps = Mathf.Max(1, Mathf.CeilToInt(radius / spacing));
-                float step = radius / steps;
-                int edges = Mathf.Max(8, Mathf.CeilToInt(2f * Mathf.PI * radius / spacing));
-                for (int i = 0; i < edges; i++)
-                {
-                    float angle = i * 2f * Mathf.PI / edges;
-                    if (!Accept(center.x + radius * Mathf.Cos(angle), center.z + radius * Mathf.Sin(angle)))
-                    {
-                        stats.DenseRejected++;
-                        delta = maximum - minimum;
-                        return;
-                    }
-                }
-                for (int z = -steps; z <= steps; z++)
-                {
-                    for (int x = -steps; x <= steps; x++)
-                    {
-                        float dx = x * step;
-                        float dz = z * step;
-                        if (dx * dx + dz * dz > radius * radius)
-                        {
-                            continue;
-                        }
-
-                        if (!Accept(center.x + dx, center.z + dz))
-                        {
-                            stats.DenseRejected++;
-                            delta = maximum - minimum;
-                            return;
-                        }
-                    }
-                }
                 delta = Mathf.Max(delta, maximum - minimum);
             }
         }

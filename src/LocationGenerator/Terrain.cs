@@ -150,6 +150,7 @@ namespace ValeriusLocationGenerator
         internal const float ZoneWidth = 64f;
         internal const float ZoneHalfWidth = ZoneWidth / 2f;
         private const float SampleSpacing = 2f;
+        private const int MinimumEdgeSamples = 8;
         private readonly WorldGenerator _world;
         private readonly Dictionary<Vector2s, Heightmap.Biome[]> _corners = new();
 
@@ -192,27 +193,69 @@ namespace ValeriusLocationGenerator
             return Mathf.Lerp(Mathf.Lerp(sw, se, tx), Mathf.Lerp(nw, ne, tx), tz);
         }
 
-        internal void PlatformRange(Vector3 center, float radius, out float minimum, out float maximum)
+        internal bool PlatformRange(Vector3 center, float radius,
+    out float minimum, out float maximum,
+    float limit = float.PositiveInfinity, bool sampleEdge = false)
         {
-            minimum = maximum = Sample(center.x, center.z);
+            float low = Sample(center.x, center.z);
+            float high = low;
+
+            bool Accept(float x, float z)
+            {
+                float height = Sample(x, z);
+                low = Mathf.Min(low, height);
+                high = Mathf.Max(high, height);
+                return high - low <= limit;
+            }
+
+            minimum = low;
+            maximum = high;
+
+            if (sampleEdge)
+            {
+                int edges = Mathf.Max(MinimumEdgeSamples,
+                    Mathf.CeilToInt(2f * Mathf.PI * radius / SampleSpacing));
+
+                for (int i = 0; i < edges; i++)
+                {
+                    float angle = i * 2f * Mathf.PI / edges;
+                    if (!Accept(center.x + radius * Mathf.Cos(angle),
+                                center.z + radius * Mathf.Sin(angle)))
+                    {
+                        minimum = low;
+                        maximum = high;
+                        return false;
+                    }
+                }
+            }
+
             int steps = Mathf.Max(1, Mathf.CeilToInt(radius / SampleSpacing));
             float step = radius / steps;
+
             for (int z = -steps; z <= steps; z++)
             {
-
                 for (int x = -steps; x <= steps; x++)
                 {
-                    float dx = x * step, dz = z * step;
+                    float dx = x * step;
+                    float dz = z * step;
+
                     if (dx * dx + dz * dz > radius * radius)
                     {
                         continue;
                     }
 
-                    float height = Sample(center.x + dx, center.z + dz);
-                    minimum = Mathf.Min(minimum, height);
-                    maximum = Mathf.Max(maximum, height);
+                    if (!Accept(center.x + dx, center.z + dz))
+                    {
+                        minimum = low;
+                        maximum = high;
+                        return false;
+                    }
                 }
             }
+
+            minimum = low;
+            maximum = high;
+            return true;
         }
     }
 
