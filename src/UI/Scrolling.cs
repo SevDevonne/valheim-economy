@@ -1,13 +1,13 @@
 using UnityEngine;
 using UnityEngine.UI;
-namespace ValeriusYAMM
+namespace ValeriusUI
 {
     using global::Jotunn.Managers;
     using global::UnityEngine.EventSystems;
 
-    public partial class Plugin
+    internal static partial class UI
     {
-        private static NativeListScroll CreateScroll(Transform parent, Rect rect,
+        internal static NativeListScroll CreateScroll(Transform parent, Rect rect,
             float contentHeight, bool backgroundVisible, float wheelStep,
             float maximumSpeed, bool snapToChildRows)
         {

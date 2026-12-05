@@ -3,11 +3,11 @@ using Jotunn.Managers;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace ValeriusYAMM
+namespace ValeriusUI
 {
-    public partial class Plugin
+    internal static partial class UI
     {
-        private static void SetRect(GameObject element, Rect rect)
+        internal static void SetRect(GameObject element, Rect rect)
         {
             RectTransform rt = element.GetComponent<RectTransform>();
 
@@ -17,7 +17,7 @@ namespace ValeriusYAMM
             rt.sizeDelta = new Vector2(rect.width, rect.height);
         }
 
-        private static GameObject AddContainer(Transform parent, Rect rect, bool background = true)
+        internal static GameObject AddContainer(Transform parent, Rect rect, bool background = true)
         {
             GameObject go = new GameObject("UI_Group", typeof(RectTransform));
             go.transform.SetParent(parent, false);
@@ -32,14 +32,14 @@ namespace ValeriusYAMM
             return go;
         }
 
-        private static GameObject AddMainPanel(Transform parent, Rect rect)
+        internal static GameObject AddMainPanel(Transform parent, Rect rect)
         {
             GameObject group = AddContainer(parent, rect);
             group.GetComponent<Image>().color = NativePanelColor;
             return group;
         }
 
-        private static GameObject AddOutlinedPanel(Transform parent, Rect rect)
+        internal static GameObject AddOutlinedPanel(Transform parent, Rect rect)
         {
             GameObject group = AddContainer(parent, rect, false);
             Sprite sprite = GUIManager.Instance.GetSprite("panel_border_128");
@@ -89,7 +89,7 @@ namespace ValeriusYAMM
             return _cachedNativeHeadingFont != null ? _cachedNativeHeadingFont : GUIManager.Instance.AveriaSerifBold;
         }
 
-        private static Text AddText(Transform parent, Rect rect, string value, int size = 16,
+        internal static Text AddText(Transform parent, Rect rect, string value, int size = 16,
             bool heading = false, Color? tint = null, TextAnchor alignment = TextAnchor.MiddleLeft)
         {
             GameObject go = GUIManager.Instance.CreateText(value ?? "", parent,
@@ -113,7 +113,7 @@ namespace ValeriusYAMM
             text.raycastTarget = false;
         }
 
-        private static Image AddIcon(Transform parent, Rect rect, string prefabName)
+        internal static Image AddIcon(Transform parent, Rect rect, string prefabName)
         {
             if (ObjectDB.instance == null || string.IsNullOrEmpty(prefabName))
             {
@@ -140,7 +140,7 @@ namespace ValeriusYAMM
             return image;
         }
 
-        private static Image AddSprite(Transform parent, Rect rect, Sprite sprite)
+        internal static Image AddSprite(Transform parent, Rect rect, Sprite sprite)
         {
             Image image = AddImage(parent, rect, Color.white);
             image.sprite = sprite;
@@ -148,13 +148,13 @@ namespace ValeriusYAMM
             return image;
         }
 
-        private static RectTransform AddFill(Transform parent, Rect rect, Color color)
+        internal static RectTransform AddFill(Transform parent, Rect rect, Color color)
         {
             return AddImage(parent, rect, color).rectTransform;
         }
 
         // Unity Text has no TMP strikethrough support, so draw over the glyphs.
-        private static void NativeStrikeText(Text label)
+        internal static void NativeStrikeText(Text label)
         {
             var go = AddContainer(label.transform, new Rect(0, 0, 0, 0), false);
             RectTransform rt = go.GetComponent<RectTransform>();

@@ -1,3 +1,5 @@
+using ValeriusUI;
+using static ValeriusUI.UI;
 using System;
 using Jotunn.Managers;
 using UnityEngine;

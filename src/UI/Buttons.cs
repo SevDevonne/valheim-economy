@@ -6,21 +6,21 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using System.Collections.Generic;
 
-namespace ValeriusYAMM
+namespace ValeriusUI
 {
-    public partial class Plugin
+    internal static partial class UI
     {
-        private enum ButtonKind
+        internal enum ButtonKind
         {
             Normal, Increase, Decrease
         }
 
-        private static IEnumerable<Graphic> ButtonCaptions(Button button)
+        internal static IEnumerable<Graphic> ButtonCaptions(Button button)
         {
             return button.GetComponentsInChildren<Graphic>(true)
                 .Where(graphic => graphic is Text or TMPro.TMP_Text);
         }
-        private static void SetNativeButtonState(Button button, bool enabled,
+        internal static void SetNativeButtonState(Button button, bool enabled,
     ButtonKind kind = ButtonKind.Normal, bool force = false)
         {
             if (button == null || (!force && button.interactable == enabled))
@@ -43,7 +43,7 @@ namespace ValeriusYAMM
             }
         }
 
-        private static Button CreateButton(Transform parent, Rect rect, string caption, Action handler, bool enabled = true, bool repeat = false, ButtonKind kind = ButtonKind.Normal)
+        internal static Button CreateButton(Transform parent, Rect rect, string caption, Action handler, bool enabled = true, bool repeat = false, ButtonKind kind = ButtonKind.Normal)
         {
             GameObject go = GUIManager.Instance.CreateButton(caption ?? "", parent,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero,
@@ -96,9 +96,9 @@ namespace ValeriusYAMM
             button.targetGraphic = face;
         }
 #pragma warning disable S2325 // Unity interface callback requires an instance method.
-        private Button NativeInfoButton(Transform parent, Rect rect)
+        internal static Button NativeInfoButton(Transform parent, Rect rect)
         {
-            Button button = AddButton(parent, rect, "", null);
+            Button button = CreateButton(parent, rect, "", null);
             if (button == null)
             {
 
@@ -134,39 +134,7 @@ namespace ValeriusYAMM
             return button;
         }
 
-        private Button AddPrimaryButton(Transform parent, Rect rect,
-    string caption, Action handler, bool enabled = true,
-    bool pulseCaption = false)
-        {
-            Button button = AddButton(parent, rect, caption, handler, enabled);
-
-            if (button == null || !enabled)
-            {
-                return button;
-            }
-
-            foreach (Graphic graphic in ButtonCaptions(button))
-            {
-                graphic.color = NativeHeadingColor;
-
-                if (pulseCaption)
-                {
-                    var pulse = graphic.gameObject.AddComponent<NativePulseGraphic>();
-                    pulse.Target = graphic;
-                    pulse.BaseColor = NativeHeadingColor;
-                    pulse.PulseColor = Color.white;
-                    pulse.Speed = 1f / 1.4f;
-                }
-            }
-
-            return button;
-        }
-
-        private static Sprite _refreshSprite;
-        private static Sprite _journalSprite;
-        private static Sprite _mailSprite;
-
-        private static Sprite NativeSprite(string name, ref Sprite cached)
+        internal static Sprite NativeSprite(string name, ref Sprite cached)
         {
             if (cached == null)
             {
@@ -176,28 +144,7 @@ namespace ValeriusYAMM
             return cached;
         }
 
-        // Fall back to text if the native refresh sprite is missing.
-        private Button NativeResetButton(Transform parent, Rect rect, Action reset, bool enabled = true, bool rebuild = true, bool refresh = false)
-        {
-            Sprite sprite = NativeSprite("refresh_icon", ref _refreshSprite);
-            string label = refresh ? "Refresh" : "Reset";
-            string fallback = refresh ? "↻" : label;
-            Button button = AddButton(parent, rect, sprite == null ? fallback : "", reset, enabled, rebuild);
-            if (button != null && sprite != null)
-            {
-                float size = Mathf.Min(8f, Mathf.Min(rect.width, rect.height) - 20f);
-                Image icon = AddSprite(button.transform, new Rect((rect.width - size) / 2f, (rect.height - size) / 2f, size, size), sprite);
-                icon.color = NativeResetTint;
-            }
-            if (button != null)
-            {
-                NativeHoverLabel(button, rect, label);
-            }
-
-            return button;
-        }
-
-        private static void NativeHoverLabel(Button button, Rect rect, string caption)
+        internal static void NativeHoverLabel(Button button, Rect rect, string caption)
         {
             if (button == null || TryNativeTooltip(button.gameObject, caption))
             {
@@ -211,7 +158,7 @@ namespace ValeriusYAMM
         }
 
         // Reuse the tooltip without callbacks or cross-world caching.
-        private static bool TryNativeTooltip(GameObject target, string caption)
+        internal static bool TryNativeTooltip(GameObject target, string caption)
         {
             if (target == null || InventoryGui.instance == null)
             {
@@ -238,7 +185,7 @@ namespace ValeriusYAMM
             return true;
         }
 
-        private static void NativeFallbackTooltip(GameObject target, Transform panel, Rect rect,
+        internal static void NativeFallbackTooltip(GameObject target, Transform panel, Rect rect,
             string caption, RectTransform anchor = null)
         {
             GameObject tip = AddContainer(panel, rect);

@@ -4,13 +4,13 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace ValeriusYAMM
+namespace ValeriusUI
 {
 
-    public partial class Plugin
+    internal static partial class UI
     {
         // Keep Jötunn’s input behaviour and artwork; change only the text layout.
-        private static InputField AddInput(Transform parent, Rect rect, Rect textRect,
+        internal static InputField AddInput(Transform parent, Rect rect, Rect textRect,
             string value, int size, TextAnchor alignment, InputField.ContentType contentType,
             bool heading = false, string placeholderText = "")
         {
@@ -49,7 +49,7 @@ namespace ValeriusYAMM
             text.supportRichText = false;
         }
 
-        private sealed class NativeQuantityStepper
+        internal sealed class NativeQuantityStepper
         {
             internal GameObject Root;
             internal InputField Field;
@@ -104,7 +104,7 @@ namespace ValeriusYAMM
             }
         }
 
-        private static NativeQuantityStepper CreateStepper(Transform parent, Rect rect, bool showStock,
+        internal static NativeQuantityStepper CreateStepper(Transform parent, Rect rect, bool showStock,
             int amount, int minimum, int maximum, bool enabled, Action<int> changed, bool preview)
         {
             const float height = 28f;
@@ -147,7 +147,7 @@ namespace ValeriusYAMM
         }
 
         // Clip the full-width artwork so its texture does not stretch.
-        private sealed class NativeSliderSegment
+        internal sealed class NativeSliderSegment
         {
             internal RectTransform Clip;
             internal Image Artwork;
@@ -208,7 +208,7 @@ namespace ValeriusYAMM
             };
         }
 
-        private sealed class NativeContributionSlider
+        internal sealed class NativeContributionSlider
         {
             internal Slider Slider;
             internal NativeSliderSegment Base;
@@ -255,8 +255,8 @@ namespace ValeriusYAMM
             }
         }
 
-        private NativeContributionSlider NativeBoundedSlider(Transform parent, Rect rect, int min, int maximum,
-            int cap, int amount, int deposited, int required, Transform tooltipParent, Image artwork)
+        internal static NativeContributionSlider NativeBoundedSlider(Transform parent, Rect rect, int min, int maximum,
+            int cap, int amount, bool complete, Func<int, string> caption, Transform tooltipParent, Image artwork, bool preview)
         {
             GameObject root = AddContainer(parent, rect, false);
             Image hit = root.AddComponent<Image>();
@@ -268,7 +268,7 @@ namespace ValeriusYAMM
             slider.minValue = min;
             int visualMax = Math.Max(maximum, min + 1);
             slider.maxValue = visualMax;
-            slider.interactable = !GalleryActive && cap > min;
+            slider.interactable = !preview && cap > min;
             var navigation = slider.navigation;
             navigation.mode = Navigation.Mode.None;
             slider.navigation = navigation;
@@ -304,7 +304,7 @@ namespace ValeriusYAMM
                     .Set(0, control.TrackWidth, NativeSliderUnavailable);
             }
 
-            if (cap > min || (deposited >= required && required > 0))
+            if (cap > min || complete)
             {
                 NativeShadedSliderSegment(track, control.TrackWidth, trackHeight, artwork, shade)
                     .Set(0, cap > min ? availableEnd : control.TrackWidth, NativeSliderAvailable);
@@ -330,7 +330,7 @@ namespace ValeriusYAMM
             slider.targetGraphic = hit;
             control.Set(amount);
 
-            if (!GalleryActive && cap > min && tooltipParent != null)
+            if (!preview && cap > min && tooltipParent != null)
             {
                 const float tipWidth = 128f, tipHeight = 21f;
                 GameObject tip = AddContainer(tooltipParent, new Rect(0, 0, tipWidth, tipHeight), false);
@@ -348,82 +348,13 @@ namespace ValeriusYAMM
                 feedback.Face = face;
                 feedback.Tip = tip.GetComponent<RectTransform>();
                 feedback.Caption = text;
-                feedback.Deposited = deposited;
-                feedback.Required = required;
+                feedback.FormatCaption = caption;
                 feedback.Idle = NativeProgressTrack;
                 feedback.Pressed = NativeGoldBorder;
             }
             return control;
         }
 
-        private const float ContributionWidth = 823f;
-        private const float ContributionStride = 44f;
-        private const float ContributionListWidth = ContributionWidth - 40f;
-        private const float ContributionRowWidth = ContributionListWidth - 18f;
-
-        private static void RefreshContributionAddAll(Button button, int[] amounts, int[] caps)
-        {
-            bool available = false;
-
-            for (int i = 0; i < amounts.Length; i++)
-            {
-                if (caps[i] > 0 && amounts[i] < caps[i])
-                {
-                    available = true;
-                    break;
-                }
-            }
-
-            SetNativeButtonState(button, available);
-        }
-
-        private NativeQuantityStepper NativeContributionRow(Transform rows, int rowIndex, string prefab, string name,
-            int deposited, int required, int min, int cap,
-            int[] amounts, int index, Action changed, Image artwork, bool grand = false)
-        {
-            amounts[index] = Mathf.Clamp(amounts[index], min, cap);
-            Transform row = AddContainer(rows, new Rect(4, 2 + rowIndex * ContributionStride, ContributionRowWidth, 40)).transform;
-            AddIcon(row, new Rect(7, 6, 28, 28), prefab);
-            AddText(row, new Rect(47, 0, 209, 40), name, 17, false, grand ? NativeProgressColor : Color.white);
-
-            // Show the full requirement but limit travel to available inventory.
-            int maximum = Math.Max(cap, Math.Max(0, required - deposited));
-            bool adjustable = cap > min;
-            var slider = NativeBoundedSlider(row, new Rect(286, 8, 304, 24), min, maximum, cap, amounts[index], deposited, required, rows.parent.parent, artwork);
-
-            NativeQuantityStepper stepper = AddStepper(row, new Rect(614, 6, 144, 28), false,
-                amounts[index], min, cap, adjustable, value =>
-                {
-                    amounts[index] = value;
-                    slider.Set(value);
-                    changed?.Invoke();
-                });
-            if (!GalleryActive && adjustable)
-            {
-                slider.Slider.onValueChanged.AddListener(value => stepper.Select(Mathf.Clamp(Mathf.RoundToInt(value), min, cap), true));
-            }
-
-            slider.Set(amounts[index]);
-            return stepper;
-        }
-
-        private static void RefreshPrimaryConfirm(Button button, bool available)
-        {
-            if (button == null || button.interactable == available)
-            {
-                return;
-            }
-
-            SetNativeButtonState(button, available);
-
-            if (available)
-            {
-                foreach (Graphic graphic in ButtonCaptions(button))
-                {
-                    graphic.color = NativeHeadingColor;
-                }
-            }
-        }
     }
 
     // Store the plain integer; formatting is visual only.
@@ -464,7 +395,7 @@ namespace ValeriusYAMM
                 _lastText = Field.text;
                 if (int.TryParse(_lastText, out int value))
                 {
-                    Display.text = Plugin.NativeSignedQuantity(value, true, "0");
+                    Display.text = UI.NativeSignedQuantity(value, true, "0");
                     if (_displayRect != null)
                     {
                         _displayRect.anchoredPosition = _basePosition + new Vector2(value < 0 ? -4f : 0f, 0f);
@@ -490,7 +421,7 @@ namespace ValeriusYAMM
         internal NativeTierDiscGraphic Face;
         internal RectTransform Tip;
         internal Text Caption;
-        internal int Deposited, Required;
+        internal Func<int, string> FormatCaption;
         internal Color Idle, Pressed;
         private bool _held;
 
@@ -545,7 +476,7 @@ namespace ValeriusYAMM
                 return;
             }
 
-            Caption.text = Math.Max(0L, (long)Deposited + Mathf.RoundToInt(Slider.value)).ToString("N0") + " / " + Required.ToString("N0");
+            Caption.text = FormatCaption(Mathf.RoundToInt(Slider.value));
             Tip.sizeDelta = new Vector2(Mathf.Ceil(Caption.preferredWidth) + 12f, Tip.sizeDelta.y);
             Caption.rectTransform.sizeDelta = new Vector2(Tip.sizeDelta.x - 6f, Tip.sizeDelta.y);
             RectTransform parent = Tip.parent as RectTransform;
