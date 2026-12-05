@@ -6,10 +6,6 @@ Discover the Woodland, Agricultural, Beastmaster, Mountaineer, and Industrial me
 <img width="4416" height="520" alt="image" src="https://github.com/user-attachments/assets/b06b9cc5-e8b9-4314-9c82-e489db436f14" />
 
 
-
-| | |
-| :--- | :--- |
-
 | | |
 | :--- | :--- |
 | <img height="450" alt="Bounties and shops" src="https://github.com/user-attachments/assets/41e11bb1-ab54-4aea-93e3-58b23a430c50"> | **Bounties & Shops**<br>Fulfil personal bounties to earn coins and additional rewards, and spend your earnings on merchant goods. Bounties are unique to each player, while shop stock is shared and replenishes periodically. |
