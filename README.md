@@ -3,10 +3,8 @@
 Adds 5 upgradable merchants with 25 unique buildings, bounties, shops, and a dynamic economy where player trading shapes prices, stock, and bounty requirements.
 
 Discover the Woodland, Agricultural, Beastmaster, Mountaineer, and Industrial merchants across Valheim. Invest in their development across seven tiers as you defeat world bosses, transforming humble stalls into established settlements and unlocking new goods, better bounty rewards, purchase discounts, and trading features.
+<img width="4416" height="520" alt="image" src="https://github.com/user-attachments/assets/b06b9cc5-e8b9-4314-9c82-e489db436f14" />
 
-![Merchant building variety](https://raw.githubusercontent.com/SevDevonne/REPOSITORY/main/docs/images/banner-merchant-variety.png)
-
-![Building progression](https://raw.githubusercontent.com/SevDevonne/REPOSITORY/main/docs/images/banner-building-progression.png)
 
 
 | | |
