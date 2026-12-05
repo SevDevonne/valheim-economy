@@ -1,21 +1,15 @@
 using System;
-using UnityEngine.UI;
+using Jotunn.Managers;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace ValeriusYAMM
 {
-    using global::Jotunn.Managers;
-    using global::System.Linq;
-
     public partial class Plugin
     {
         private static void SetRect(GameObject element, Rect rect)
         {
             RectTransform rt = element.GetComponent<RectTransform>();
-            if (rt == null)
-            {
-                return;
-            }
 
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
@@ -25,7 +19,7 @@ namespace ValeriusYAMM
 
         private static GameObject AddContainer(Transform parent, Rect rect, bool background = true)
         {
-            GameObject go = new GameObject("Economy_Group", typeof(RectTransform));
+            GameObject go = new GameObject("UI_Group", typeof(RectTransform));
             go.transform.SetParent(parent, false);
             go.layer = parent.gameObject.layer;
             SetRect(go, rect);
@@ -138,22 +132,25 @@ namespace ValeriusYAMM
             return AddSprite(parent, rect, sprite);
         }
 
-        private static Image AddSprite(Transform parent, Rect rect, Sprite sprite)
+        private static Image AddImage(Transform parent, Rect rect, Color color)
         {
             Image image = AddContainer(parent, rect, false).AddComponent<Image>();
+            image.color = color;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        private static Image AddSprite(Transform parent, Rect rect, Sprite sprite)
+        {
+            Image image = AddImage(parent, rect, Color.white);
             image.sprite = sprite;
             image.preserveAspect = true;
-            image.raycastTarget = false;
             return image;
         }
 
         private static RectTransform AddFill(Transform parent, Rect rect, Color color)
         {
-            GameObject go = AddContainer(parent, rect, false);
-            Image image = go.AddComponent<Image>();
-            image.color = color;
-            image.raycastTarget = false;
-            return go.GetComponent<RectTransform>();
+            return AddImage(parent, rect, color).rectTransform;
         }
 
         // Unity Text has no TMP strikethrough support, so draw over the glyphs.
