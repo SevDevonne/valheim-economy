@@ -1,13 +1,13 @@
+using System;
+using System.Linq;
+using Jotunn.Managers;
+using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
-using UnityEngine;
+using System.Collections.Generic;
 
 namespace ValeriusYAMM
 {
-    using global::Jotunn.Managers;
-    using global::System.Linq;
-    using global::System;
-
     public partial class Plugin
     {
         private enum ButtonKind
@@ -15,7 +15,13 @@ namespace ValeriusYAMM
             Normal, Increase, Decrease
         }
 
-        private static void SetNativeButtonState(Button button, bool enabled, ButtonKind kind = ButtonKind.Normal, bool force = false)
+        private static IEnumerable<Graphic> ButtonCaptions(Button button)
+        {
+            return button.GetComponentsInChildren<Graphic>(true)
+                .Where(graphic => graphic is Text or TMPro.TMP_Text);
+        }
+        private static void SetNativeButtonState(Button button, bool enabled,
+    ButtonKind kind = ButtonKind.Normal, bool force = false)
         {
             if (button == null || (!force && button.interactable == enabled))
             {
@@ -23,58 +29,46 @@ namespace ValeriusYAMM
             }
 
             button.interactable = enabled;
-            foreach (Graphic graphic in button.GetComponentsInChildren<Graphic>(true))
-            {
-                if (!(graphic is Text) && !(graphic is TMPro.TMP_Text))
-                {
-                    continue;
-                }
 
-                graphic.color = !enabled ? NativeDisabledText :
-                    kind == ButtonKind.Decrease ? NativeNegativeColor :
-                    kind == ButtonKind.Increase ? NativePositiveColor : NativeButtonText;
+            Color color = !enabled ? NativeDisabledText : kind switch
+            {
+                ButtonKind.Decrease => NativeNegativeColor,
+                ButtonKind.Increase => NativePositiveColor,
+                _ => NativeButtonText
+            };
+
+            foreach (Graphic graphic in ButtonCaptions(button))
+            {
+                graphic.color = color;
             }
         }
 
-        private Button AddButton(Transform parent, Rect rect, string caption, Action handler, bool enabled = true, bool rebuild = true, ButtonKind kind = ButtonKind.Normal)
+        private static Button CreateButton(Transform parent, Rect rect, string caption, Action handler, bool enabled = true, bool repeat = false, ButtonKind kind = ButtonKind.Normal)
         {
             GameObject go = GUIManager.Instance.CreateButton(caption ?? "", parent,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero,
                 rect.width, rect.height);
             SetRect(go, rect);
             Button button = go.GetComponent<Button>();
-            if (button == null)
-            {
-
-                return null;
-            }
             // Keep Jötunn’s native button transitions; caption colours are intentional.
 
             SetNativeButtonState(button, enabled, kind, force: true);
-            bool stepRepeat = kind != ButtonKind.Normal;
-            if (stepRepeat)
+            if (kind != ButtonKind.Normal)
             {
                 NativeTrimStepperBorder(button, rect);
             }
-            if (handler != null && !GalleryActive)
+            if (handler != null)
             {
-                if (stepRepeat && !rebuild)
+                if (repeat)
                 {
-                    var repeat = go.AddComponent<NativeRepeatButton>();
-                    repeat.Button = button;
-                    repeat.Action = handler;
-                    button.onClick.AddListener(repeat.Click);
+                    var component = go.AddComponent<NativeRepeatButton>();
+                    component.Button = button;
+                    component.Action = handler;
+                    button.onClick.AddListener(component.Click);
                 }
                 else
                 {
-                    button.onClick.AddListener(() =>
-                {
-                    handler();
-                    if (rebuild)
-                    {
-                        _nativeDirty = true;
-                    }
-                });
+                    button.onClick.AddListener(() => handler());
                 }
             }
             return button;
@@ -101,7 +95,7 @@ namespace ValeriusYAMM
             original.enabled = false;
             button.targetGraphic = face;
         }
-
+#pragma warning disable S2325 // Unity interface callback requires an instance method.
         private Button NativeInfoButton(Transform parent, Rect rect)
         {
             Button button = AddButton(parent, rect, "", null);
@@ -140,36 +134,28 @@ namespace ValeriusYAMM
             return button;
         }
 
-        private Button AddPrimaryButton(Transform parent, Rect rect, string caption, Action handler, bool enabled = true, bool pulseCaption = false)
+        private Button AddPrimaryButton(Transform parent, Rect rect,
+    string caption, Action handler, bool enabled = true,
+    bool pulseCaption = false)
         {
             Button button = AddButton(parent, rect, caption, handler, enabled);
-            if (button == null)
-            {
 
-                return null;
+            if (button == null || !enabled)
+            {
+                return button;
             }
 
-            if (enabled)
+            foreach (Graphic graphic in ButtonCaptions(button))
             {
+                graphic.color = NativeHeadingColor;
 
-                foreach (Graphic graphic in button.GetComponentsInChildren<Graphic>(true))
+                if (pulseCaption)
                 {
-                    if (!(graphic is Text) && !(graphic is TMPro.TMP_Text))
-                    {
-                        continue;
-                    }
-
-                    graphic.color = NativeHeadingColor;
-                    if (!pulseCaption)
-                    {
-                        continue;
-                    }
-
                     var pulse = graphic.gameObject.AddComponent<NativePulseGraphic>();
                     pulse.Target = graphic;
                     pulse.BaseColor = NativeHeadingColor;
                     pulse.PulseColor = Color.white;
-                    pulse.Speed = 1f / 1.4f; // 1.4 seconds for a full colour cycle.
+                    pulse.Speed = 1f / 1.4f;
                 }
             }
 
@@ -224,6 +210,48 @@ namespace ValeriusYAMM
                 rect.y + (rect.y < 50f ? rect.height + 3f : -27f), width, 24), caption);
         }
 
+        // Reuse the tooltip without callbacks or cross-world caching.
+        private static bool TryNativeTooltip(GameObject target, string caption)
+        {
+            if (target == null || InventoryGui.instance == null)
+            {
+                return false;
+            }
+
+            Button craftButton = InventoryGui.instance.m_craftButton;
+            UITooltip source = craftButton == null ? null : craftButton.GetComponent<UITooltip>();
+            if (source == null || source.m_tooltipPrefab == null)
+            {
+
+                return false;
+            }
+
+            UITooltip tooltip = target.GetComponent<UITooltip>();
+            if (tooltip == null)
+            {
+                tooltip = target.AddComponent<UITooltip>();
+            }
+
+            tooltip.m_tooltipPrefab = source.m_tooltipPrefab;
+            tooltip.Set("", caption ?? "", null, Vector2.zero);
+            tooltip.enabled = true;
+            return true;
+        }
+
+        private static void NativeFallbackTooltip(GameObject target, Transform panel, Rect rect,
+            string caption, RectTransform anchor = null)
+        {
+            GameObject tip = AddContainer(panel, rect);
+            tip.GetComponent<Image>().color = NativeTooltipColor;
+            Text label = AddText(tip.transform, new Rect(3, 0, rect.width - 6, rect.height),
+                caption, 14, false, Color.white, TextAnchor.MiddleCenter);
+            label.supportRichText = false;
+            tip.SetActive(false);
+            var hint = target.AddComponent<NativeHoverHint>();
+            hint.Tip = tip;
+            hint.Anchor = anchor;
+        }
+
         private static bool ShiftHeld => Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
     }
 
@@ -233,9 +261,9 @@ namespace ValeriusYAMM
         internal Action Action;
         private bool _held, _repeated;
         private float _next;
-        public void OnPointerDown(PointerEventData data)
+        public void OnPointerDown(PointerEventData eventData)
         {
-            if (data.button != PointerEventData.InputButton.Left || Button == null || !Button.interactable)
+            if (eventData.button != PointerEventData.InputButton.Left || Button == null || !Button.interactable)
             {
                 return;
             }
@@ -345,54 +373,6 @@ namespace ValeriusYAMM
         private void OnDisable() => Apply(false);
         private void Start() => Apply(false);
     }
-}
-
-namespace ValeriusYAMM
-{
-    public partial class Plugin
-    {
-        // Reuse the tooltip without callbacks or cross-world caching.
-        private static bool TryNativeTooltip(GameObject target, string caption)
-        {
-            if (target == null || InventoryGui.instance == null)
-            {
-                return false;
-            }
-
-            Button craftButton = InventoryGui.instance.m_craftButton;
-            UITooltip source = craftButton == null ? null : craftButton.GetComponent<UITooltip>();
-            if (source == null || source.m_tooltipPrefab == null)
-            {
-
-                return false;
-            }
-
-            UITooltip tooltip = target.GetComponent<UITooltip>();
-            if (tooltip == null)
-            {
-                tooltip = target.AddComponent<UITooltip>();
-            }
-
-            tooltip.m_tooltipPrefab = source.m_tooltipPrefab;
-            tooltip.Set("", caption ?? "", null, Vector2.zero);
-            tooltip.enabled = true;
-            return true;
-        }
-
-        private static void NativeFallbackTooltip(GameObject target, Transform panel, Rect rect,
-            string caption, RectTransform anchor = null)
-        {
-            GameObject tip = AddContainer(panel, rect);
-            tip.GetComponent<Image>().color = NativeTooltipColor;
-            Text label = AddText(tip.transform, new Rect(3, 0, rect.width - 6, rect.height),
-                caption, 14, false, Color.white, TextAnchor.MiddleCenter);
-            label.supportRichText = false;
-            tip.SetActive(false);
-            var hint = target.AddComponent<NativeHoverHint>();
-            hint.Tip = tip;
-            hint.Anchor = anchor;
-        }
-    }
 
     internal sealed class NativeHoverHint : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
@@ -451,5 +431,7 @@ namespace ValeriusYAMM
                 Tip.SetActive(false);
             }
         }
+
+#pragma warning restore S2325
     }
 }

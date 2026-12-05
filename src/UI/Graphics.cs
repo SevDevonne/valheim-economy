@@ -1,10 +1,11 @@
-using UnityEngine.UI;
+using System;
+using System.Collections.Generic;
+using Jotunn.Managers;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace ValeriusYAMM
 {
-    using global::System;
-
     public partial class Plugin
     {
         private static void NativeGate(Transform parent, Rect rect, string label, bool met, string iconPrefab = null)
@@ -39,7 +40,7 @@ namespace ValeriusYAMM
         private static Color NativeInactiveTierColor => Color.Lerp(NativeProgressTrack,
             Color.Lerp(NativeHeadingColor, NativeProgressTrack, NativeMutedTierBlend), .35f);
 
-        private static Graphic NativeTierDisc(Transform parent, Rect rect, Color color, bool goldRim = true)
+        private static NativeTierDiscGraphic NativeTierDisc(Transform parent, Rect rect, Color color, bool goldRim = true)
         {
             var disc = AddContainer(parent, rect, false).AddComponent<NativeTierDiscGraphic>();
             disc.color = color;
@@ -51,20 +52,28 @@ namespace ValeriusYAMM
             return disc;
         }
 
-        private static void NativeMarkerFace(Transform parent, Rect rect, int tier, int current, bool highlightNext, out GameObject marker)
+        private static GameObject NativeMarkerFace(Transform parent, Rect rect, int tier, int current, bool highlightNext)
         {
-            marker = AddContainer(parent, rect, false);
+            GameObject marker = AddContainer(parent, rect, false);
             Image hit = marker.AddComponent<Image>();
             hit.color = NativeHitArea;
-            Color face = tier == current ? NativeActiveTierColor : tier < current
-                ? Color.Lerp(NativeHeadingColor, NativeProgressTrack, NativeMutedTierBlend) : NativeInactiveTierColor;
+            Color face = NativeInactiveTierColor;
+            if (tier == current)
+            {
+                face = NativeActiveTierColor;
+            }
+            else if (tier < current)
+            {
+                face = Color.Lerp(NativeHeadingColor, NativeProgressTrack, NativeMutedTierBlend);
+            }
             bool outlined = tier == current || (highlightNext && tier == current + 1);
             NativeTierDisc(marker.transform, new Rect(0, 0, rect.width, rect.height), face, outlined);
+            return marker;
         }
 
         private void NativeTierMarker(Transform parent, Rect rect, int tier, int current, Text hint, bool highlightNext = false)
         {
-            NativeMarkerFace(parent, rect, tier, current, highlightNext, out GameObject marker);
+            GameObject marker = NativeMarkerFace(parent, rect, tier, current, highlightNext);
             NativeMarkerTooltip(marker, hint, () => "Tier " + ToRoman(tier) + "  " +
                 BountyCatalog.CommodityCount(_merchant, tier) + " commodities");
         }
@@ -91,153 +100,7 @@ namespace ValeriusYAMM
             leave.callback.AddListener(_ => { if (tooltip != null) { tooltip.text = ""; } });
             trigger.triggers.Add(leave);
         }
-    }
 
-    internal sealed class NativeTierDiscGraphic : MaskableGraphic
-    {
-        internal Color Track;
-        internal Color Rim;
-        internal Color FaceInner;
-        internal Color FaceOuter;
-        private const int Steps = 64;
-        private static readonly Vector2[] Directions = CreateDirections();
-
-        private static Vector2[] CreateDirections()
-        {
-            var directions = new Vector2[Steps];
-            for (int i = 0; i < Steps; i++)
-            {
-                float angle = -2f * Mathf.PI * i / Steps;
-                directions[i] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-            }
-            return directions;
-        }
-
-        protected override void OnPopulateMesh(VertexHelper mesh)
-        {
-            mesh.Clear();
-            Rect rect = rectTransform.rect;
-            float radius = Mathf.Min(rect.width, rect.height) * .5f;
-            if (radius < 3f)
-            {
-                return;
-            }
-
-            const int steps = Steps;
-            Vector2 center = rect.center;
-            float faceRadius = radius * .54f;
-            float innerRim = radius - 1.35f;
-            Color faceInner = FaceInner.a > 0f ? FaceInner : Color.Lerp(color, Color.white, .16f);
-            Color faceOuter = FaceOuter.a > 0f ? FaceOuter : Color.Lerp(color, Track, .18f);
-            float[] radii = { faceRadius * .40f, faceRadius - .35f, faceRadius + .35f, innerRim - .35f,
-                innerRim + .25f, radius - .55f, radius };
-            Color rimTransparent = Rim;
-            rimTransparent.a = 0f;
-            Color[] colors = { faceInner, color, faceOuter, Track, Rim, Rim, rimTransparent };
-            mesh.AddVert(center, faceInner, Vector2.zero);
-            for (int band = 0; band < radii.Length; band++)
-            {
-                for (int i = 0; i < steps; i++)
-                {
-                    mesh.AddVert(center + Directions[i] * radii[band], colors[band], Vector2.zero);
-                }
-            }
-            for (int i = 0; i < steps; i++)
-            {
-                int next = (i + 1) % steps;
-                mesh.AddTriangle(0, 1 + i, 1 + next);
-                for (int band = 1; band < radii.Length; band++)
-                {
-                    int inner = 1 + (band - 1) * steps;
-                    int outer = inner + steps;
-                    mesh.AddTriangle(inner + i, outer + i, outer + next);
-                    mesh.AddTriangle(inner + i, outer + next, inner + next);
-                }
-            }
-        }
-    }
-
-    internal sealed class NativeRoundedSurface : MaskableGraphic
-    {
-        internal float Radius = 4f;
-        internal float Feather;
-
-        protected override void OnPopulateMesh(VertexHelper mesh)
-        {
-            mesh.Clear();
-            Rect rect = rectTransform.rect;
-            if (rect.width <= 0f || rect.height <= 0f)
-            {
-                return;
-            }
-
-            float radius = Mathf.Clamp(Radius, 0f, Mathf.Min(rect.width, rect.height) * .5f);
-            float feather = Mathf.Clamp(Feather, 0f, radius);
-            mesh.AddVert(rect.center, color, Vector2.zero);
-            const int steps = 6;
-            const int count = 4 * (steps + 1);
-            AddRing(mesh, rect, radius, radius - feather, color);
-            for (int i = 0; i < count; i++)
-            {
-                mesh.AddTriangle(0, 1 + i, 1 + (i + 1) % count);
-            }
-
-            if (feather <= 0f)
-            {
-                return;
-            }
-
-            Color transparent = color;
-            transparent.a = 0f;
-            AddRing(mesh, rect, radius, radius, transparent);
-            for (int i = 0; i < count; i++)
-            {
-                int next = (i + 1) % count;
-                mesh.AddTriangle(1 + i, 1 + count + i, 1 + count + next);
-                mesh.AddTriangle(1 + i, 1 + count + next, 1 + next);
-            }
-        }
-
-        private static void AddRing(VertexHelper mesh, Rect rect, float radius, float ringRadius, Color tint)
-        {
-            const int steps = 6;
-            for (int corner = 0; corner < 4; corner++)
-            {
-                float x = corner < 2 ? rect.xMax - radius : rect.xMin + radius;
-                float y = corner == 0 || corner == 3 ? rect.yMin + radius : rect.yMax - radius;
-                for (int i = 0; i <= steps; i++)
-                {
-                    float angle = (-90f + corner * 90f + 90f * i / steps) * Mathf.Deg2Rad;
-                    mesh.AddVert(new Vector2(x + Mathf.Cos(angle) * ringRadius, y + Mathf.Sin(angle) * ringRadius), tint, Vector2.zero);
-                }
-            }
-        }
-    }
-    // Native-style sort caret independent of font glyph availability.
-    internal sealed class NativeSortTriangle : MaskableGraphic
-    {
-        internal bool Ascending;
-        protected override void OnPopulateMesh(VertexHelper mesh)
-        {
-            mesh.Clear();
-            Rect rect = rectTransform.rect;
-            float edge = Ascending ? rect.yMin : rect.yMax;
-            float tip = Ascending ? rect.yMax : rect.yMin;
-            mesh.AddVert(new Vector2(rect.xMin, edge), color, Vector2.zero);
-            mesh.AddVert(new Vector2(rect.xMax, edge), color, Vector2.zero);
-            mesh.AddVert(new Vector2(rect.center.x, tip), color, Vector2.zero);
-            mesh.AddTriangle(0, 1, 2);
-        }
-    }
-}
-
-namespace ValeriusYAMM
-{
-    using global::System.Collections.Generic;
-    using global::System;
-
-    public partial class Plugin
-    {
         private sealed class NativeProgressBar
         {
             internal RectTransform Fill;
@@ -277,7 +140,6 @@ namespace ValeriusYAMM
                 return cached;
             }
 
-            cache[source] = null;
             Color tint = neutral ? Color.white : NativeProgressColor;
             Sprite recolored = RecolourSprite(source, neutral ? "Economy_NeutralProgress" : "Economy_AmberProgress", pixels =>
             {
@@ -417,15 +279,7 @@ namespace ValeriusYAMM
         {
             NativeProgress(parent, rect, ratio, Mathf.Min(99, Mathf.FloorToInt(Mathf.Clamp01(ratio) * 100f)) + "% Complete");
         }
-    }
-}
 
-namespace ValeriusYAMM
-{
-    using global::Jotunn.Managers;
-
-    public partial class Plugin
-    {
         private enum CoinAmountLayout
         {
             Price, Wallet, Total
@@ -510,6 +364,143 @@ namespace ValeriusYAMM
             var badge = new NativeCoinAmount { Icon = icon, Label = label, Prefix = prefix, Bounds = rect, Layout = layout };
             badge.Set(amount);
             return badge;
+        }
+    }
+
+    internal sealed class NativeTierDiscGraphic : MaskableGraphic
+    {
+        internal Color Track;
+        internal Color Rim;
+        internal Color FaceInner;
+        internal Color FaceOuter;
+        private const int Steps = 64;
+        private static readonly Vector2[] Directions = CreateDirections();
+
+        private static Vector2[] CreateDirections()
+        {
+            var directions = new Vector2[Steps];
+            for (int i = 0; i < Steps; i++)
+            {
+                float angle = -2f * Mathf.PI * i / Steps;
+                directions[i] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+            }
+            return directions;
+        }
+
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            mesh.Clear();
+            Rect rect = rectTransform.rect;
+            float radius = Mathf.Min(rect.width, rect.height) * .5f;
+            if (radius < 3f)
+            {
+                return;
+            }
+
+            const int steps = Steps;
+            Vector2 center = rect.center;
+            float faceRadius = radius * .54f;
+            float innerRim = radius - 1.35f;
+            Color faceInner = FaceInner.a > 0f ? FaceInner : Color.Lerp(color, Color.white, .16f);
+            Color faceOuter = FaceOuter.a > 0f ? FaceOuter : Color.Lerp(color, Track, .18f);
+            float[] radii = { faceRadius * .40f, faceRadius - .35f, faceRadius + .35f, innerRim - .35f,
+                innerRim + .25f, radius - .55f, radius };
+            Color rimTransparent = Rim;
+            rimTransparent.a = 0f;
+            Color[] colors = { faceInner, color, faceOuter, Track, Rim, Rim, rimTransparent };
+            mesh.AddVert(center, faceInner, Vector2.zero);
+            for (int band = 0; band < radii.Length; band++)
+            {
+                for (int i = 0; i < steps; i++)
+                {
+                    mesh.AddVert(center + Directions[i] * radii[band], colors[band], Vector2.zero);
+                }
+            }
+            for (int i = 0; i < steps; i++)
+            {
+                int next = (i + 1) % steps;
+                mesh.AddTriangle(0, 1 + i, 1 + next);
+                for (int band = 1; band < radii.Length; band++)
+                {
+                    int inner = 1 + (band - 1) * steps;
+                    int outer = inner + steps;
+                    mesh.AddTriangle(inner + i, outer + i, outer + next);
+                    mesh.AddTriangle(inner + i, outer + next, inner + next);
+                }
+            }
+        }
+    }
+
+    internal sealed class NativeRoundedSurface : MaskableGraphic
+    {
+        internal float Radius = 4f;
+        internal float Feather;
+
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            mesh.Clear();
+            Rect rect = rectTransform.rect;
+            if (rect.width <= 0f || rect.height <= 0f)
+            {
+                return;
+            }
+
+            float radius = Mathf.Clamp(Radius, 0f, Mathf.Min(rect.width, rect.height) * .5f);
+            float feather = Mathf.Clamp(Feather, 0f, radius);
+            mesh.AddVert(rect.center, color, Vector2.zero);
+            const int steps = 6;
+            const int count = 4 * (steps + 1);
+            AddRing(mesh, rect, radius, radius - feather, color);
+            for (int i = 0; i < count; i++)
+            {
+                mesh.AddTriangle(0, 1 + i, 1 + (i + 1) % count);
+            }
+
+            if (feather <= 0f)
+            {
+                return;
+            }
+
+            Color transparent = color;
+            transparent.a = 0f;
+            AddRing(mesh, rect, radius, radius, transparent);
+            for (int i = 0; i < count; i++)
+            {
+                int next = (i + 1) % count;
+                mesh.AddTriangle(1 + i, 1 + count + i, 1 + count + next);
+                mesh.AddTriangle(1 + i, 1 + count + next, 1 + next);
+            }
+        }
+
+        private static void AddRing(VertexHelper mesh, Rect rect, float radius, float ringRadius, Color tint)
+        {
+            const int steps = 6;
+            for (int corner = 0; corner < 4; corner++)
+            {
+                float x = corner < 2 ? rect.xMax - radius : rect.xMin + radius;
+                float y = corner == 0 || corner == 3 ? rect.yMin + radius : rect.yMax - radius;
+                for (int i = 0; i <= steps; i++)
+                {
+                    float angle = (-90f + corner * 90f + 90f * i / steps) * Mathf.Deg2Rad;
+                    mesh.AddVert(new Vector2(x + Mathf.Cos(angle) * ringRadius, y + Mathf.Sin(angle) * ringRadius), tint, Vector2.zero);
+                }
+            }
+        }
+    }
+    // Native-style sort caret independent of font glyph availability.
+    internal sealed class NativeSortTriangle : MaskableGraphic
+    {
+        internal bool Ascending;
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            mesh.Clear();
+            Rect rect = rectTransform.rect;
+            float edge = Ascending ? rect.yMin : rect.yMax;
+            float tip = Ascending ? rect.yMax : rect.yMin;
+            mesh.AddVert(new Vector2(rect.xMin, edge), color, Vector2.zero);
+            mesh.AddVert(new Vector2(rect.xMax, edge), color, Vector2.zero);
+            mesh.AddVert(new Vector2(rect.center.x, tip), color, Vector2.zero);
+            mesh.AddTriangle(0, 1, 2);
         }
     }
 }

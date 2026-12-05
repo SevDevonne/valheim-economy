@@ -67,7 +67,6 @@ namespace ValeriusLocationGenerator
             }
         }
 
-
         [HarmonyPatch(typeof(Heightmap), "ApplyModifiers")]
         private static class PersistentBlend
         {

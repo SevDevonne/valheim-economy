@@ -6,7 +6,6 @@ namespace ValeriusYAMM
 {
     public partial class Plugin
 
-
     {
 
         private const string GeneralSection = "General";

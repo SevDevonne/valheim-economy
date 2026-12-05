@@ -107,6 +107,5 @@ namespace ValeriusYAMM
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
             return Mathf.Ceil(text.preferredWidth);
         }
-
     }
 }

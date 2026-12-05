@@ -7,85 +7,64 @@ namespace ValeriusYAMM
 
     public partial class Plugin
     {
-        private const string CommodityScrollId = "commodity_list";
-
-        private enum ScrollStyle
-        {
-            Default, Shop, Contributions, Ranking, CommodityList
-        }
-
-        // Creates a scroll area that remembers its position.
-        private Transform AddScroll(Transform parent, Rect rect, float contentHeight, string id,
-            bool backgroundVisible = true, ScrollStyle style = ScrollStyle.Default)
+        private static NativeListScroll CreateScroll(Transform parent, Rect rect,
+            float contentHeight, bool backgroundVisible, float wheelStep,
+            float maximumSpeed, bool snapToChildRows)
         {
             GameObject host = AddContainer(parent, rect, false);
-            host.name = "Economy_Scroll_" + id;
             Image background = host.AddComponent<Image>();
             background.color = backgroundVisible ? NativeScrollBackground : Color.clear;
             background.raycastTarget = true;
+
             host.AddComponent<RectMask2D>();
-            var wheel = host.AddComponent<NativeListScroll>();
-            switch (style)
-            {
-                case ScrollStyle.Shop:
-                    wheel.WheelStep = ShopRowPitch;
-                    break;
-                case ScrollStyle.Contributions:
-                    wheel.WheelStep = ContributionStride;
-                    break;
-                case ScrollStyle.Ranking:
-                    wheel.WheelStep = 35f;
-                    break;
-                case ScrollStyle.CommodityList:
-                    wheel.WheelStep = 26f;
-                    break;
-                default:
-                    wheel.WheelStep = 36f;
-                    break;
-            }
-            wheel.SnapToChildRows = style == ScrollStyle.Shop;
-            wheel.MaximumSpeed = style == ScrollStyle.Ranking || style == ScrollStyle.CommodityList ? 20f : 6f;
-            ScrollRect scroll = wheel;
+
+            var scroll = host.AddComponent<NativeListScroll>();
+            scroll.WheelStep = wheelStep;
+            scroll.SnapToChildRows = snapToChildRows;
+            scroll.MaximumSpeed = maximumSpeed;
             scroll.horizontal = false;
             scroll.vertical = true;
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.scrollSensitivity = 85f;
             scroll.inertia = false;
+
             GameObject content = AddContainer(host.transform,
                 new Rect(0, 0, rect.width - 8f, Mathf.Max(rect.height, contentHeight)), false);
+
             scroll.content = content.GetComponent<RectTransform>();
             scroll.viewport = host.GetComponent<RectTransform>();
-            GameObject track = AddContainer(host.transform, new Rect(rect.width - 9, 0, 9, rect.height), false);
+
+            GameObject track = AddContainer(host.transform,
+                new Rect(rect.width - 9, 0, 9, rect.height), false);
+
             Image trackImage = track.AddComponent<Image>();
-            GameObject slide = AddContainer(track.transform, new Rect(0, 0, 9, rect.height), false);
+
+            GameObject slide = AddContainer(track.transform,
+                new Rect(0, 0, 9, rect.height), false);
+
             RectTransform slideRect = slide.GetComponent<RectTransform>();
             slideRect.anchorMin = Vector2.zero;
             slideRect.anchorMax = Vector2.one;
             slideRect.offsetMin = slideRect.offsetMax = Vector2.zero;
+
             Image grip = slide.AddComponent<Image>();
             Scrollbar bar = track.AddComponent<Scrollbar>();
             bar.handleRect = slideRect;
             bar.targetGraphic = grip;
             bar.direction = Scrollbar.Direction.BottomToTop;
-            // Style only the scrollbar to preserve viewport styling and scroll speed.
+
             GUIManager.Instance.ApplyScrollbarStyle(bar);
+
             SetRect(track, new Rect(rect.width - 9, 0, 9, rect.height));
             trackImage.sprite = null;
             trackImage.type = Image.Type.Simple;
             trackImage.color = NativeScrollbarTrack;
             grip.type = Image.Type.Sliced;
+
             scroll.verticalScrollbar = bar;
             scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
-            if (style != ScrollStyle.CommodityList)
-            {
-                if (_nativeScrollPositions.TryGetValue(id, out float position))
-                {
-                    scroll.verticalNormalizedPosition = position;
-                }
 
-                scroll.onValueChanged.AddListener(_ => _nativeScrollPositions[id] = scroll.verticalNormalizedPosition);
-            }
-            return content.transform;
+            return scroll;
         }
     }
 

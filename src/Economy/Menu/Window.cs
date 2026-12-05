@@ -41,6 +41,76 @@ namespace ValeriusYAMM
             new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly List<InputField> _nativeQuantityFields = new List<InputField>();
 
+        private const string CommodityScrollId = "commodity_list";
+
+        private enum ScrollStyle
+        {
+            Default, Shop, Contributions, Ranking, CommodityList
+        }
+
+        // Creates a scroll area that remembers its position.
+        private Transform AddScroll(Transform parent, Rect rect, float contentHeight, string id,
+     bool backgroundVisible = true, ScrollStyle style = ScrollStyle.Default)
+        {
+            float step = style switch
+            {
+                ScrollStyle.Shop => ShopRowPitch,
+                ScrollStyle.Contributions => ContributionStride,
+                ScrollStyle.Ranking => 35f,
+                ScrollStyle.CommodityList => 26f,
+                _ => 36f
+            };
+
+            float speed = style is ScrollStyle.Ranking or ScrollStyle.CommodityList ? 20f : 6f;
+
+            NativeListScroll scroll = CreateScroll(parent, rect, contentHeight,
+                backgroundVisible, step, speed, style == ScrollStyle.Shop);
+
+            scroll.gameObject.name = "Economy_Scroll_" + id;
+
+            if (style != ScrollStyle.CommodityList)
+            {
+                if (_nativeScrollPositions.TryGetValue(id, out float position))
+                {
+                    scroll.verticalNormalizedPosition = position;
+                }
+
+                scroll.onValueChanged.AddListener(_ =>
+                    _nativeScrollPositions[id] = scroll.verticalNormalizedPosition);
+            }
+
+            return scroll.content;
+        }
+
+        private Button AddButton(Transform parent, Rect rect, string caption, Action handler,
+            bool enabled = true, bool rebuild = true, ButtonKind kind = ButtonKind.Normal)
+        {
+            Action callback = null;
+            if (handler != null && !GalleryActive)
+            {
+                callback = () =>
+                {
+                    handler();
+                    if (rebuild)
+                    {
+                        _nativeDirty = true;
+                    }
+                };
+            }
+
+            return CreateButton(parent, rect, caption, callback, enabled,
+                kind != ButtonKind.Normal && !rebuild, kind);
+        }
+
+        private NativeQuantityStepper AddStepper(Transform parent, Rect rect, bool showStock,
+            int amount, int minimum, int maximum, bool enabled, Action<int> changed)
+        {
+            var stepper = CreateStepper(parent, rect, showStock,
+                amount, minimum, maximum, enabled, changed, GalleryActive);
+            _nativeQuantityFields.Add(stepper.Field);
+            return stepper;
+        }
+
         private bool NativeMenuAvailable => !GUIManager.IsHeadless() &&
             GUIManager.Instance != null && GUIManager.CustomGUIFront != null;
 

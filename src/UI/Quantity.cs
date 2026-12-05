@@ -1,10 +1,11 @@
 using System;
-using UnityEngine.UI;
+using Jotunn.Managers;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace ValeriusYAMM
 {
-    using global::Jotunn.Managers;
 
     public partial class Plugin
     {
@@ -98,12 +99,13 @@ namespace ValeriusYAMM
 
             internal void Step(int direction)
             {
-                Select(ShiftHeld ? (direction < 0 ? _minimum : _maximum) : _value + direction, true);
+                int target = direction < 0 ? _minimum : _maximum;
+                Select(ShiftHeld ? target : _value + direction, true);
             }
         }
 
-        private NativeQuantityStepper AddStepper(Transform parent, Rect rect, bool showStock,
-            int amount, int minimum, int maximum, bool enabled, Action<int> changed)
+        private static NativeQuantityStepper CreateStepper(Transform parent, Rect rect, bool showStock,
+            int amount, int minimum, int maximum, bool enabled, Action<int> changed, bool preview)
         {
             const float height = 28f;
             float buttonWidth = showStock ? 24f : 28f;
@@ -133,83 +135,17 @@ namespace ValeriusYAMM
                 signedDisplay.Field = field;
                 signedDisplay.Display = display;
             }
-            stepper.Minus = AddButton(root.transform, new Rect(0, 0, buttonWidth, height), "−", () => stepper.Step(-1), true, false, ButtonKind.Decrease);
-            stepper.Plus = AddButton(root.transform, new Rect(rect.width - buttonWidth, 0, buttonWidth, height), "+", () => stepper.Step(1), true, false, ButtonKind.Increase);
-            if (!GalleryActive)
+            stepper.Minus = CreateButton(root.transform, new Rect(0, 0, buttonWidth, height), "−", preview ? null : (Action)(() => stepper.Step(-1)), true, true, ButtonKind.Decrease);
+            stepper.Plus = CreateButton(root.transform, new Rect(rect.width - buttonWidth, 0, buttonWidth, height), "+", preview ? null : (Action)(() => stepper.Step(1)), true, true, ButtonKind.Increase);
+            if (!preview)
             {
                 field.onValueChanged.AddListener(raw => stepper.Edit(raw, false));
                 field.onEndEdit.AddListener(raw => stepper.Edit(raw, true));
             }
-            _nativeQuantityFields.Add(field);
             stepper.Set(amount, minimum, maximum, enabled, true);
             return stepper;
         }
-    }
 
-    // Store the plain integer; formatting is visual only.
-    public sealed class NativeSignedInputDisplay : MonoBehaviour
-    {
-        public InputField Field;
-        public Text Display;
-
-        private string _lastText;
-        private bool? _editing;
-        private RectTransform _displayRect;
-        private Vector2 _basePosition;
-
-        private void LateUpdate()
-        {
-            if (Field == null || Display == null)
-            {
-                return;
-            }
-
-            if (_displayRect == null)
-            {
-                _displayRect = Display.GetComponent<RectTransform>();
-                if (_displayRect != null)
-                {
-                    _basePosition = _displayRect.anchoredPosition;
-                }
-            }
-            bool editing = Field.isFocused;
-            if (_editing != editing)
-            {
-                _editing = editing;
-                Display.enabled = !editing;
-                Field.textComponent.color = editing ? Color.white : Color.clear;
-            }
-            if (!editing && _lastText != Field.text)
-            {
-                _lastText = Field.text;
-                if (int.TryParse(_lastText, out int value))
-                {
-                    Display.text = Plugin.NativeSignedQuantity(value, true, "0");
-                    if (_displayRect != null)
-                    {
-                        _displayRect.anchoredPosition = _basePosition + new Vector2(value < 0 ? -4f : 0f, 0f);
-                    }
-                }
-                else
-                {
-                    Display.text = _lastText;
-                    if (_displayRect != null)
-                    {
-
-                        _displayRect.anchoredPosition = _basePosition;
-                    }
-                }
-            }
-        }
-    }
-}
-
-namespace ValeriusYAMM
-{
-    using global::UnityEngine.EventSystems;
-
-    public partial class Plugin
-    {
         // Clip the full-width artwork so its texture does not stretch.
         private sealed class NativeSliderSegment
         {
@@ -259,7 +195,7 @@ namespace ValeriusYAMM
             }
             else
             {
-                image = AddFill(clip, new Rect(0, 0, trackWidth, trackHeight), Color.white).GetComponent<Image>();
+                image = AddImage(clip, new Rect(0, 0, trackWidth, trackHeight), Color.white);
             }
 
             image.raycastTarget = false;
@@ -308,8 +244,14 @@ namespace ValeriusYAMM
                 float end = FillPosition(value);
                 float start = Mathf.Min(zero, end);
                 float finish = Mathf.Max(zero, end);
-                Change.Set(start, finish - start, value < 0 ? NativeSliderWithdrawal :
-                    value > 0 ? NativeSliderAddition : NativeWithAlpha(Color.white, 0f));
+                Color tint = Math.Sign(value) switch
+                {
+                    -1 => NativeSliderWithdrawal,
+                    1 => NativeSliderAddition,
+                    _ => Color.clear
+                };
+
+                Change.Set(start, finish - start, tint);
             }
         }
 
@@ -383,7 +325,7 @@ namespace ValeriusYAMM
             handle.pivot = new Vector2(.5f, .5f);
             handle.sizeDelta = new Vector2(handleSize, 0f);
             handle.anchoredPosition = Vector2.zero;
-            var face = (NativeTierDiscGraphic)NativeTierDisc(handle, new Rect(0, 0, handleSize, handleSize), NativeActiveTierColor, false);
+            var face = NativeTierDisc(handle, new Rect(0, 0, handleSize, handleSize), NativeActiveTierColor, false);
             slider.handleRect = handle;
             slider.targetGraphic = hit;
             control.Set(amount);
@@ -421,15 +363,10 @@ namespace ValeriusYAMM
 
         private static void RefreshContributionAddAll(Button button, int[] amounts, int[] caps)
         {
-            if (button == null)
-            {
-                return;
-            }
-
             bool available = false;
+
             for (int i = 0; i < amounts.Length; i++)
             {
-
                 if (caps[i] > 0 && amounts[i] < caps[i])
                 {
                     available = true;
@@ -437,10 +374,7 @@ namespace ValeriusYAMM
                 }
             }
 
-            if (button.interactable != available)
-            {
-                SetNativeButtonState(button, available);
-            }
+            SetNativeButtonState(button, available);
         }
 
         private NativeQuantityStepper NativeContributionRow(Transform rows, int rowIndex, string prefab, string name,
@@ -481,16 +415,68 @@ namespace ValeriusYAMM
             }
 
             SetNativeButtonState(button, available);
+
             if (available)
             {
-
-                foreach (Graphic graphic in button.GetComponentsInChildren<Graphic>(true))
+                foreach (Graphic graphic in ButtonCaptions(button))
                 {
+                    graphic.color = NativeHeadingColor;
+                }
+            }
+        }
+    }
 
-                    if (graphic is Text || graphic is TMPro.TMP_Text)
+    // Store the plain integer; formatting is visual only.
+    public sealed class NativeSignedInputDisplay : MonoBehaviour
+    {
+        public InputField Field;
+        public Text Display;
+
+        private string _lastText;
+        private bool? _editing;
+        private RectTransform _displayRect;
+        private Vector2 _basePosition;
+
+        private void LateUpdate()
+        {
+            if (Field == null || Display == null)
+            {
+                return;
+            }
+
+            if (_displayRect == null)
+            {
+                _displayRect = Display.GetComponent<RectTransform>();
+                if (_displayRect != null)
+                {
+                    _basePosition = _displayRect.anchoredPosition;
+                }
+            }
+            bool editing = Field.isFocused;
+            if (_editing != editing)
+            {
+                _editing = editing;
+                Display.enabled = !editing;
+                Field.textComponent.color = editing ? Color.white : Color.clear;
+            }
+            if (!editing && _lastText != Field.text)
+            {
+                _lastText = Field.text;
+                if (int.TryParse(_lastText, out int value))
+                {
+                    Display.text = Plugin.NativeSignedQuantity(value, true, "0");
+                    if (_displayRect != null)
+                    {
+                        _displayRect.anchoredPosition = _basePosition + new Vector2(value < 0 ? -4f : 0f, 0f);
+                    }
+                }
+                else
+                {
+                    Display.text = _lastText;
+                    if (_displayRect != null)
                     {
 
-                        graphic.color = NativeHeadingColor;
+                        _displayRect.anchoredPosition = _basePosition;
                     }
                 }
             }
@@ -508,9 +494,9 @@ namespace ValeriusYAMM
         internal Color Idle, Pressed;
         private bool _held;
 
-        public void OnPointerDown(PointerEventData data)
+        public void OnPointerDown(PointerEventData eventData)
         {
-            if (data.button != PointerEventData.InputButton.Left || Slider == null || !Slider.interactable)
+            if (eventData.button != PointerEventData.InputButton.Left || Slider == null || !Slider.interactable)
             {
                 return;
             }
@@ -520,15 +506,16 @@ namespace ValeriusYAMM
             Tip.gameObject.SetActive(true);
             Refresh();
         }
-        public void OnBeginDrag(PointerEventData data)
+        public void OnBeginDrag(PointerEventData eventData)
         {
-            if (_held && data.button == PointerEventData.InputButton.Left && Slider != null && Slider.interactable)
+            if (_held && eventData.button == PointerEventData.InputButton.Left && Slider != null && Slider.interactable)
             {
                 SetRim(Pressed);
             }
         }
-        public void OnEndDrag(PointerEventData data) => Clear();
-        public void OnPointerUp(PointerEventData data) => Clear();
+
+        public void OnEndDrag(PointerEventData eventData) => Clear();
+        public void OnPointerUp(PointerEventData eventData) => Clear();
         private void OnDisable() => Clear();
         private void OnDestroy()
         {
