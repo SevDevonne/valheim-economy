@@ -161,54 +161,49 @@ namespace ValeriusLocationGenerator
         private static bool Conflicts(SelectionStats stats, Vector3 center, Definition definition)
         {
             float radius = Footprint(stats.Location);
+
             if (definition == null)
             {
-                foreach (var existing in stats.Managed)
-                {
-
-                    if (Inside(center, existing.m_position, radius + Footprint(existing.m_location)))
-                    {
-
-                        return true;
-                    }
-                }
-
-                return false;
+                return stats.Managed.Any(existing =>
+                    Inside(center, existing.m_position, radius + Footprint(existing.m_location)));
             }
 
-            // Check nearby native anchors as well as large footprints that extend into other zones.
             float reach = radius + stats.LargestRadius;
             Vector2s first = ZoneSystem.GetZone(center - new Vector3(reach, 0f, reach));
             Vector2s last = ZoneSystem.GetZone(center + new Vector3(reach, 0f, reach));
+
             for (int z = first.y; z <= last.y; z++)
             {
-
                 for (int x = first.x; x <= last.x; x++)
                 {
                     var zone = new Vector2s(x, z);
-                    if (stats.System.m_locationInstances.TryGetValue(zone, out var existing) && existing.m_location != null &&
+
+                    if (stats.System.m_locationInstances.TryGetValue(zone, out var existing) &&
+                        existing.m_location != null &&
                         Inside(center, existing.m_position, radius + Footprint(existing.m_location)))
                     {
                         return true;
                     }
 
-                    if (radius <= definition.PlacementRadius || !stats.Generated.Contains(zone))
+                    if (radius > definition.PlacementRadius &&
+                        stats.Generated.Contains(zone) &&
+                        IntersectsZone(center, radius, zone))
                     {
-                        continue;
-                    }
-
-                    Vector3 zoneCenter = ZoneSystem.GetZonePos(zone);
-                    float dx = Mathf.Max(0f, Mathf.Abs(center.x - zoneCenter.x) - 32f);
-                    float dz = Mathf.Max(0f, Mathf.Abs(center.z - zoneCenter.z) - 32f);
-                    if (dx * dx + dz * dz < radius * radius)
-                    {
-
                         return true;
                     }
                 }
             }
 
             return false;
+        }
+
+        private static bool IntersectsZone(Vector3 center, float radius, Vector2s zone)
+        {
+            Vector3 zoneCenter = ZoneSystem.GetZonePos(zone);
+            float dx = Mathf.Max(0f, Mathf.Abs(center.x - zoneCenter.x) - NaturalTerrain.ZoneHalfWidth);
+            float dz = Mathf.Max(0f, Mathf.Abs(center.z - zoneCenter.z) - NaturalTerrain.ZoneHalfWidth);
+
+            return dx * dx + dz * dz < radius * radius;
         }
 
         private static SelectionStats _selection;
@@ -248,31 +243,48 @@ namespace ValeriusLocationGenerator
                     instance.m_location != null &&
                     instance.m_location.m_prefabName == location.m_prefabName);
 
+            private static IEnumerable RunSelection(IEnumerator source, SelectionStats stats)
+            {
+                while (true)
+                {
+                    bool next;
+                    SelectionStats previous = _selection;
+                    _selection = stats;
+
+                    try
+                    {
+                        next = source.MoveNext();
+                    }
+                    finally
+                    {
+                        _selection = previous;
+                    }
+
+                    if (!next)
+                    {
+                        yield break;
+                    }
+
+                    yield return source.Current;
+                }
+            }
+
             private static IEnumerator Scope(ZoneSystem system, ZoneSystem.ZoneLocation location,
-                Stopwatch stopwatch, ZPackage iterations, MethodBase method, IEnumerator source)
+    Stopwatch stopwatch, ZPackage iterations, MethodBase method, IEnumerator source)
             {
                 var stats = CreateStats(system, location, true);
+
                 try
                 {
-                    while (true)
+                    foreach (var result in RunSelection(source, stats))
                     {
-                        bool next;
-                        SelectionStats previous = _selection;
-                        _selection = stats;
-                        try
-                        {
-                            next = source.MoveNext();
-                        }
-                        finally { _selection = previous; }
-                        if (!next)
-                        {
-                            break;
-                        }
-
-                        yield return source.Current;
+                        yield return result;
                     }
                 }
-                finally { (source as IDisposable)?.Dispose(); }
+                finally
+                {
+                    (source as IDisposable)?.Dispose();
+                }
 
                 if (Find(location) == null)
                 {
@@ -282,52 +294,46 @@ namespace ValeriusLocationGenerator
                 int count = CountLocations(system, location);
                 if (count >= location.m_quantity || (location.m_unique && count > 0) || stats.DenseRejected == 0)
                 {
-
                     yield break;
                 }
 
                 // Fall back to native generation without relaxing user settings.
                 // Keep existing locations; generate only the missing quantity.
-
                 iterations.SetPos(0);
                 int firstPassIterations = iterations.ReadInt();
                 var retryIterations = new ZPackage();
                 IEnumerator retry;
+
                 _creatingFallback = true;
                 try
                 {
                     retry = (IEnumerator)method.Invoke(system, new object[] { location, stopwatch, retryIterations });
                 }
-                finally { _creatingFallback = false; }
+                finally
+                {
+                    _creatingFallback = false;
+                }
+
                 try
                 {
                     var fallback = CreateStats(system, location, false);
-                    while (true)
+                    foreach (var result in RunSelection(retry, fallback))
                     {
-                        bool next;
-                        SelectionStats previous = _selection;
-                        _selection = fallback;
-                        try
-                        {
-                            next = retry.MoveNext();
-                        }
-                        finally { _selection = previous; }
-                        if (!next)
-                        {
-                            break;
-                        }
-
-                        yield return retry.Current;
+                        yield return result;
                     }
                 }
-                finally { (retry as IDisposable)?.Dispose(); }
+                finally
+                {
+                    (retry as IDisposable)?.Dispose();
+                }
+
                 retryIterations.SetPos(0);
                 iterations.SetPos(0);
                 iterations.Write(firstPassIterations + retryIterations.ReadInt());
                 iterations.SetPos(0);
+
                 if (CountLocations(system, location) < location.m_quantity)
                 {
-
                     _log.LogWarning(string.Format("Location placement incomplete: {0}", location.m_prefabName));
                 }
             }
@@ -340,10 +346,12 @@ namespace ValeriusLocationGenerator
             private static void Postfix(WorldGenerator __instance, Vector3 center, float radius, ref float delta)
             {
                 SelectionStats stats = _selection;
+#pragma warning disable S1244 // Exact radius matching is intentional.
                 if (stats == null || radius != stats.Location.m_exteriorRadius)
                 {
                     return;
                 }
+#pragma warning restore S1244
 
                 ZoneSystem.ZoneLocation location = stats.Location;
                 Definition definition = Find(location);

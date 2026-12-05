@@ -287,7 +287,7 @@ namespace ValeriusLocationGenerator
         {
             int length = packet.ReadInt();
 
-            if (smooth ? length < 64 || length > 256 : length != 0)
+            if (smooth ? length < BlendProfile.MinimumDirections || length > BlendProfile.MaximumDirections : length != 0)
             {
 
                 throw new InvalidDataException("Invalid blend profile length");

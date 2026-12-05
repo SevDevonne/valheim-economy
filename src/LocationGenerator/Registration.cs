@@ -90,29 +90,5 @@ namespace ValeriusLocationGenerator
             Definitions.Add(definition.Name, definition);
             return true;
         }
-
-        private static GameObject AddTerrainModifier(GameObject container, float platformRadius)
-        {
-            GameObject ground = new GameObject("LocationTerrain");
-            ground.SetActive(false);
-            ground.transform.SetParent(container.transform, false);
-            Terrain terrain = ground.AddComponent<Terrain>();
-            terrain.TargetGradient = TargetGradient;
-            terrain.MaximumBlendWidth = MaximumBlend;
-            TerrainModifier modifier = ground.AddComponent<TerrainModifier>();
-            modifier.m_useTerrainCompiler = false;
-            modifier.m_playerModifiction = false;
-            modifier.m_level = true;
-            modifier.m_levelRadius = platformRadius;
-            modifier.m_levelOffset = 0f;
-            modifier.m_square = false;
-            // Set maximum radius before Awake so all affected heightmaps update.
-            modifier.m_smooth = true;
-            modifier.m_smoothRadius = platformRadius + terrain.MaximumBlendWidth;
-            modifier.m_smoothPower = 3f;
-            modifier.m_paintCleared = false;
-            ground.SetActive(true);
-            return ground;
-        }
     }
 }
