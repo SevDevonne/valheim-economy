@@ -713,6 +713,11 @@ namespace ValeriusYAMM
                 prefab.AddComponent<LeaderboardTerminal>();
             }
             prefab.SetActive(true);
+            if (!mailbox)
+            {
+                PrefabManager.Instance.AddPrefab(prefab);
+                return;
+            }
             RegisterMerchantPrefabs.SetFallbackIcon(scene, piece);
             PieceConfig config = new PieceConfig
             {

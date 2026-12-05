@@ -31,7 +31,6 @@ namespace ValeriusYAMM
         private readonly HashSet<string> _galleryMailSelected = new HashSet<string>(StringComparer.Ordinal);
         private bool GalleryPostal => GalleryActive && _galleryIndex >= 18 && _galleryIndex <= 20;
         private bool GalleryActive => _galleryState != null;
-        private void OpenGalleryCommand(Terminal.ConsoleEventArgs args) => OpenGallery(args, false);
         private void OpenGalleryExportCommand(Terminal.ConsoleEventArgs args) => OpenGallery(args, true);
 
         private void OpenGallery(Terminal.ConsoleEventArgs args, bool export)

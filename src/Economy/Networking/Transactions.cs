@@ -84,7 +84,7 @@ namespace ValeriusYAMM
             {
                 CommitOutcome(tx, () =>
                 {
-                    CompleteMailCart(tx.Player, tx.Cart, tx.Coins, tx.Free);
+                    CompleteMailCart(tx.Player, tx.Cart, tx.Free);
                     return RecordReceipt(tx);
                 });
             }

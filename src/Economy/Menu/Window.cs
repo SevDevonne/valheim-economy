@@ -181,122 +181,123 @@ namespace ValeriusYAMM
                 {
                     ResetNativeMenu();
                 }
-
                 return;
             }
-            bool open = IsMenuOpen && Player.m_localPlayer != null && Hud.instance != null;
-            if (!open && _nativeRoot != null && _nativeRoot.activeSelf)
-            {
-                _nativeRoot.SetActive(false);
-            }
 
+            bool open = IsMenuOpen && Player.m_localPlayer != null && Hud.instance != null;
+            UpdateWindowVisibility(open);
+            ObserveMenuRevision(open);
+            if (open)
+            {
+                RefreshWindowContent();
+                FitWindow();
+                RefreshPurchaseFeedback();
+                if (!GalleryActive && Time.unscaledTime >= _nativeNextRefresh)
+                {
+                    _nativeNextRefresh = Time.unscaledTime + 0.35f;
+                    RefreshTimedControls();
+                }
+            }
+            RenderNativeNotice();
+        }
+
+        private void UpdateWindowVisibility(bool open)
+        {
             if (open && _nativeRoot == null)
             {
                 CreateNativeRoot();
             }
-
-            if (open && _nativeRoot != null && !_nativeRoot.activeSelf)
+            if (_nativeRoot != null && _nativeRoot.activeSelf != open)
             {
-                _nativeRoot.SetActive(true);
+                _nativeRoot.SetActive(open);
             }
-            // Allow players to walk away to close the menu.
-
             if (open != _nativeVisible)
             {
                 _nativeVisible = open;
                 _nativeDirty = true;
             }
+        }
+
+        private void ObserveMenuRevision(bool open)
+        {
             int revision = RemoteClient ? _clientRevision : World.Revision;
-            bool stateChanged = !GalleryActive && (_nativeStatePending || _nativeStateRevision != revision);
-            if (stateChanged)
+            if (GalleryActive || (!_nativeStatePending && _nativeStateRevision == revision))
             {
-                _nativeStatePending = false;
-                _nativeStateRevision = revision;
-                if (open && !_nativeDirty)
-                {
-                    if (_nativeContent == null || !_nativeContent.SequenceEqual(ReadMenuContent()))
-                    {
-
-                        _nativeDirty = true;
-                    }
-                    else if (_navigation.IsTrading)
-                    {
-                        _nativeStockDirty = true;
-                    }
-                }
+                return;
             }
-            // Delay row movement and rebuilds while the player is using controls.
-            bool editingQuantity = false;
-            for (int i = 0; open && i < _nativeQuantityFields.Count; i++)
+            _nativeStatePending = false;
+            _nativeStateRevision = revision;
+            if (!open || _nativeDirty)
             {
-
-                if (_nativeQuantityFields[i] != null && _nativeQuantityFields[i].isFocused)
-                {
-                    editingQuantity = true;
-                    break;
-                }
+                return;
             }
+            if (_nativeContent == null || !_nativeContent.SequenceEqual(ReadMenuContent()))
+            {
+                _nativeDirty = true;
+            }
+            else if (_navigation.IsTrading)
+            {
+                _nativeStockDirty = true;
+            }
+        }
 
+        private void RefreshWindowContent()
+        {
             bool navigationChanged = _renderedPage != _navigation.Page ||
                 _renderedDialog != _navigation.ActiveDialog ||
                 _renderedReview != _navigation.Has(MenuDialog.DepositReview);
-            bool interacting = editingQuantity || (_nativeSearchField != null && _nativeSearchField.isFocused) ||
-                Input.GetMouseButton(0);
-            if (open && (_nativeDirty || navigationChanged) && (GalleryActive || navigationChanged || !interacting))
+            bool interacting = Input.GetMouseButton(0) ||
+                (_nativeSearchField != null && _nativeSearchField.isFocused) ||
+                _nativeQuantityFields.Any(field => field != null && field.isFocused);
+            if ((_nativeDirty || navigationChanged) && (GalleryActive || navigationChanged || !interacting))
             {
                 _nativeDirty = false;
                 _nativeStockDirty = false;
                 RebuildNativeWindow();
             }
-            else if (open && _nativeStockDirty && !_nativeDirty && !interacting)
+            else if (_nativeStockDirty && !_nativeDirty && !interacting)
             {
                 _nativeStockDirty = false;
                 RefreshShopStock();
             }
-            if (open)
+        }
+
+        private void RefreshTimedControls()
+        {
+            if (_nativeRefreshTimer != null && State != null)
             {
-                FitWindow();
-                RefreshPurchaseFeedback();
+                _nativeRefreshTimer.text = "Refresh in " + ShortRemaining(
+                    Math.Max(0L, State.NextGlobalOfferRefreshUtcTicks - DateTime.UtcNow.Ticks));
             }
-            if (open && !GalleryActive && Time.unscaledTime >= _nativeNextRefresh)
+
+            if (_nativeCommissionTimer != null && State != null && Player.m_localPlayer != null)
             {
-                _nativeNextRefresh = Time.unscaledTime + 0.35f;
-                if (_nativeRefreshTimer != null && State != null)
-                {
-                    _nativeRefreshTimer.text = "Refresh in " + ShortRemaining(
-                        Math.Max(0L, State.NextGlobalOfferRefreshUtcTicks - DateTime.UtcNow.Ticks));
-                }
+                _nativeCommissionTimer.text = FormatCooldown(State.CooldownRemainingTicks(
+                    _merchant, Player.m_localPlayer.GetPlayerID(), DateTime.UtcNow.Ticks,
+                    ContractCooldownMinutes.Value));
+            }
 
-                if (_nativeCommissionTimer != null && State != null && Player.m_localPlayer != null)
-                {
-                    _nativeCommissionTimer.text = FormatCooldown(State.CooldownRemainingTicks(
-                        _merchant, Player.m_localPlayer.GetPlayerID(), DateTime.UtcNow.Ticks,
-                        ContractCooldownMinutes.Value));
-                }
+            if (_nativeConstructionProgress != null && State != null)
+            {
+                MerchantState construction = State.FindMerchant(_merchant);
+                _nativeConstructionProgress.Set(ConstructionFraction(construction), ConstructionProgressLabel(construction));
+            }
+            RefreshCartFooter();
+            if (_contributionInventory.HasValue && _navigation.ActiveDialog == MenuDialog.Contributions &&
+                !_navigation.Has(MenuDialog.DepositReview) && _contributionInventory.Value != ContributionInventory())
+            {
+                _nativeDirty = true;
+            }
 
-                if (_nativeConstructionProgress != null && State != null)
+            if (State != null && !IsMailbox && !IsLeaderboard && _navigation.ActiveDialog == MenuDialog.None)
+            {
+                int fingerprint = AvailabilityFingerprint();
+                if (fingerprint != _nativeAvailabilityFingerprint)
                 {
-                    MerchantState construction = State.FindMerchant(_merchant);
-                    _nativeConstructionProgress.Set(ConstructionFraction(construction), ConstructionProgressLabel(construction));
-                }
-                RefreshCartFooter();
-                if (_contributionInventory.HasValue && _navigation.ActiveDialog == MenuDialog.Contributions &&
-                    !_navigation.Has(MenuDialog.DepositReview) && _contributionInventory.Value != ContributionInventory())
-                {
+                    _nativeAvailabilityFingerprint = fingerprint;
                     _nativeDirty = true;
                 }
-
-                if (State != null && !IsMailbox && !IsLeaderboard && _navigation.ActiveDialog == MenuDialog.None)
-                {
-                    int fingerprint = AvailabilityFingerprint();
-                    if (fingerprint != _nativeAvailabilityFingerprint)
-                    {
-                        _nativeAvailabilityFingerprint = fingerprint;
-                        _nativeDirty = true;
-                    }
-                }
             }
-            RenderNativeNotice();
         }
 
         private void FitWindow()

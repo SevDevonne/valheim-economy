@@ -60,7 +60,6 @@ namespace ValeriusYAMM
         internal const string Hammer = "Hammer";
         internal const string Leaderboard = "YAMM_Leaderboard";
         internal const string MerchantPrefix = "YAMM_Merchant_";
-        internal const string StallPrefix = "YAMM_Stall_";
         internal const string LocationPrefix = "YAMM_Location_";
         internal const string DevelopmentSuffix = "_UpgradeStation";
         internal const string MerchantGroup = "YAMM_Merchant";
@@ -68,11 +67,9 @@ namespace ValeriusYAMM
 
         internal static string Merchant(string name, bool development = false) =>
             MerchantPrefix + name + (development ? DevelopmentSuffix : string.Empty);
-        internal static string Stall(string name) => StallPrefix + name;
         internal static string Location(string name) => LocationPrefix + name;
         internal static bool IsMerchant(string prefab) => prefab != null && prefab.StartsWith(MerchantPrefix, StringComparison.OrdinalIgnoreCase);
-        internal static bool RequiresAdmin(string prefab) => IsMerchant(prefab) ||
-            (prefab != null && prefab.StartsWith(StallPrefix, StringComparison.OrdinalIgnoreCase));
+        internal static bool RequiresAdmin(string prefab) => IsMerchant(prefab);
         internal static bool IsTrophy(string prefab) => prefab != null && prefab.StartsWith(TrophyPrefix, StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -23,8 +23,6 @@ namespace ValeriusYAMM
             foreach (string merchant in EconomyState.Types)
             {
                 result.Add(Prefabs.Merchant(merchant).GetStableHashCode(), new HashSet<ZDOID>());
-                result.Add(Prefabs.Merchant(merchant, true).GetStableHashCode(), new HashSet<ZDOID>());
-                result.Add(Prefabs.Stall(merchant).GetStableHashCode(), new HashSet<ZDOID>());
             }
             return result;
         }
@@ -157,13 +155,6 @@ namespace ValeriusYAMM
                 return true;
             }
 
-            // Standalone development stations can also identify merchant sites.
-            Search(Prefabs.Merchant(merchant, true).GetStableHashCode(), position, ref target, ref best, ref found);
-            if (found)
-            {
-                return true;
-            }
-
             // Generated locations remain recorded even before their stalls spawn.
 
             if (ZoneSystem.instance == null || ZNet.instance == null || !ZNet.instance.IsServer())
@@ -196,7 +187,6 @@ namespace ValeriusYAMM
         private static void SearchMerchant(string merchant, Vector3 position, ref Vector3 target, ref float best, ref bool found)
         {
             Search(Prefabs.Merchant(merchant).GetStableHashCode(), position, ref target, ref best, ref found);
-            Search(Prefabs.Stall(merchant).GetStableHashCode(), position, ref target, ref best, ref found);
         }
 
         internal static bool NearMerchantTerminal(string merchant, Vector3 position, bool development)
@@ -206,17 +196,7 @@ namespace ValeriusYAMM
                 return false;
             }
 
-            Vector3 target = Vector3.zero;
-            float best = MerchantAccess.InteractionRangeSquared;
-            bool found = false;
-            Search(Prefabs.Merchant(merchant, development).GetStableHashCode(), position, ref target, ref best, ref found);
-            if (found)
-            {
-
-                return true;
-            }
-
-            return NearStall(merchant, Prefabs.Stall(merchant).GetStableHashCode(), position, development);
+            return NearStall(merchant, Prefabs.Merchant(merchant).GetStableHashCode(), position, development);
         }
 
         private static bool NearStall(string merchant, int hash, Vector3 position, bool development)

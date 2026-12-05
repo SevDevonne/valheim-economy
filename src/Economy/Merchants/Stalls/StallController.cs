@@ -179,10 +179,10 @@ namespace ValeriusYAMM
             string path = StallBlueprints.Resolve(file);
             if (path == null)
             {
-                WarnOnce(string.Format("Stall blueprint not found: {0} (searched ValeriusYAMM/Stalls, PlanBuild/blueprints and assets/Stalls)", file));
+                WarnOnce(string.Format("Stall blueprint not found: {0} (searched assets/Stalls)", file));
                 return false;
             }
-            float correction = StallHeight.Offset(this, file);
+            float correction = Elevation.Offset(file);
             if (_structure != null && _loadedState == state && _loadedBlueprint == path && _correction == correction)
             {
 
@@ -340,12 +340,6 @@ namespace ValeriusYAMM
             }
 
             return true;
-        }
-
-        internal bool TryGetHeightTarget(out string file)
-        {
-            file = _loadedState < 0 ? null : StallBlueprints.ForState(MerchantId, _loadedState);
-            return _structure != null && file != null && _view != null && _view.IsValid() && _view.IsOwner();
         }
 
         private static bool IsTerminalMarker(string prefab) =>

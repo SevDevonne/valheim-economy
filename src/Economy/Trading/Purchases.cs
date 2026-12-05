@@ -108,6 +108,33 @@ namespace ValeriusYAMM
             return PurchaseStatus.Ready;
         }
 
+        private PurchaseStatus ValidateOrder(BuyListing listing, int quantity, long player, bool unrestricted, out int unit)
+        {
+            unit = 0;
+            if (listing == null || quantity <= 0 || quantity > TransferLimits.MaximumCartQuantity ||
+                !MerchantBuyCatalog.IsRegistered(listing) || listing.BaseStock <= 0)
+            {
+                return PurchaseStatus.InvalidListing;
+            }
+
+            int tier = State.Tier(listing.Merchant);
+            if (!MerchantBuyCatalog.IsUnlocked(listing, tier, State))
+            {
+                return PurchaseStatus.NotOffered;
+            }
+            if (ItemRequestedByActiveCommission(listing.Merchant, player, listing.Prefab, unrestricted))
+            {
+                return PurchaseStatus.BountyReserved;
+            }
+            if (State.AvailableStock(listing.Merchant, listing.Prefab, listing.BaseStock) < quantity)
+            {
+                return PurchaseStatus.OutOfStock;
+            }
+
+            unit = MerchantBuyCatalog.DiscountedUnitPrice(listing, tier, State);
+            return PurchaseStatus.Ready;
+        }
+
         private bool ExecutePurchase(BuyListing listing, int count, int expectedUnit)
         {
             if (GalleryActive)
@@ -351,8 +378,9 @@ namespace ValeriusYAMM
                 return HostPurchaseStatus.Blocked;
             }
 
+            int paidCoins = _hostPurchase.Amounts.Length == 0 ? 0 : _hostPurchase.Amounts[0];
             TransactionReceipt receipt = State.Receipt(_mailPlayer, _hostPurchase.Token);
-            if (receipt != null && (Protocol.ReadRequest(receipt.Kind) != Request.Buy || receipt.Coins != _hostPurchase.Amounts[0] ||
+            if (receipt != null && (Protocol.ReadRequest(receipt.Kind) != Request.Buy || receipt.Coins != paidCoins ||
                 string.IsNullOrEmpty(receipt.Prefab) || receipt.Count <= 0))
             {
                 BlockHostPurchase();
@@ -360,7 +388,7 @@ namespace ValeriusYAMM
             }
 
             string prefab = receipt == null ? Prefabs.Coins : receipt.Prefab;
-            int quantity = receipt == null ? _hostPurchase.Amounts[0] : receipt.Count;
+            int quantity = receipt == null ? paidCoins : receipt.Count;
             if (!Compatibility.Registered(prefab) || Player.m_localPlayer.GetInventory() == null)
             {
                 return HostPurchaseStatus.Pending;
@@ -374,7 +402,7 @@ namespace ValeriusYAMM
 
             try
             {
-                if (!DeliverReward(Player.m_localPlayer, prefab, quantity))
+                if (quantity > 0 && !DeliverReward(Player.m_localPlayer, prefab, quantity))
                 {
                     // False means delivery never started; keep the journal for recovery.
                     _hostPurchase.Status = PaymentStage.Paid;

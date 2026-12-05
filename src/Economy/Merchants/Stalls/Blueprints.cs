@@ -4,7 +4,6 @@ using UnityEngine;
 
 namespace ValeriusYAMM
 {
-    using global::BepInEx;
     using global::System.Globalization;
     using global::System.IO;
     using global::System.Security.Cryptography;
@@ -95,31 +94,13 @@ namespace ValeriusYAMM
                 name += ".blueprint";
             }
 
-            if (Path.IsPathRooted(name))
-            {
-                return File.Exists(name) ? name : null;
-            }
-
             if (name.IndexOf('/') >= 0 || name.IndexOf('\\') >= 0 || name.Contains(".."))
             {
                 return null;
             }
 
-            string[] roots = {
-                Path.Combine(Paths.ConfigPath, "ValeriusYAMM", "Stalls"),
-                Path.Combine(Paths.ConfigPath, "PlanBuild", "blueprints"),
-                Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location), "assets", "Stalls")
-            };
-            foreach (string root in roots)
-            {
-                string path = Path.Combine(root, name);
-                if (File.Exists(path))
-                {
-
-                    return path;
-                }
-            }
-            return null;
+            string path = Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location), "assets", "Stalls", name);
+            return File.Exists(path) ? path : null;
         }
 
         internal sealed class BlueprintPiece

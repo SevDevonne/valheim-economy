@@ -135,20 +135,15 @@ namespace ValeriusYAMM
 
             var cart = new List<CartOrder>();
             long price = fee;
-            int tier = State.Tier(merchant);
             for (int i = 0; i < names.Length; i++)
             {
                 BuyListing listing = MerchantBuyCatalog.Find(merchant, names[i]);
                 int quantity = input[i * 2], expected = input[i * 2 + 1];
-                if (listing == null || !MerchantBuyCatalog.IsRegistered(listing) || listing.BaseStock <= 0 ||
-                    !MerchantBuyCatalog.IsUnlocked(listing, tier, State) ||
-                    ItemRequestedByActiveCommission(merchant, player, names[i], test) || quantity <= 0 || quantity > TransferLimits.MaximumCartQuantity ||
-                    State.AvailableStock(merchant, names[i], listing.BaseStock) < quantity)
+                if (ValidateOrder(listing, quantity, player, test, out int unit) != PurchaseStatus.Ready)
                 {
                     return false;
                 }
 
-                int unit = MerchantBuyCatalog.DiscountedUnitPrice(listing, tier, State);
                 if (expected != unit)
                 {
                     return false;
@@ -177,7 +172,7 @@ namespace ValeriusYAMM
             }
         }
 
-        private void CompleteMailCart(long player, IEnumerable<CartOrder> orders, int total, bool instant)
+        private void CompleteMailCart(long player, IEnumerable<CartOrder> orders, bool instant)
         {
             QueueMail(player, orders.Select(o => new RewardItemSpec { Prefab = o.Listing.Prefab, Amount = o.Quantity }), instant);
             if (!instant)
@@ -235,7 +230,7 @@ namespace ValeriusYAMM
             if (!TryPersist(() =>
             {
                 ReserveMailCart(orders);
-                CompleteMailCart(player, orders, total, RestrictionsRemoved);
+                CompleteMailCart(player, orders, RestrictionsRemoved);
             }))
             {
                 BuyFeedback(RestrictionsRemoved ? SaveRejected : ReturnPayment(new[] { Prefabs.Coins }, new[] { total }));

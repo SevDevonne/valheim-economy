@@ -311,26 +311,20 @@ namespace ValeriusYAMM
                 }
                 else if (action == Request.Buy)
                 {
-                    int tier = State.Tier(merchant);
                     BuyListing listing = MerchantBuyCatalog.Find(merchant, prefab);
-                    if (listing == null || count <= 0 || count > TransferLimits.MaximumCartQuantity || !MerchantBuyCatalog.IsRegistered(listing) || listing.BaseStock <= 0 ||
-                        !MerchantBuyCatalog.IsUnlocked(listing, tier, State))
+                    PurchaseStatus status = ValidateOrder(listing, count, player, isAdmin, out int unit);
+                    if (status != PurchaseStatus.Ready)
                     {
-                        Reject(sender, token, "Item unavailable.");
-                        return;
-                    }
-                    if (ItemRequestedByActiveCommission(merchant, player, prefab, isAdmin))
-                    {
-                        Reject(sender, token, "Requested by your current bounty. Temporarily unavailable.");
+                        string message = status switch
+                        {
+                            PurchaseStatus.BountyReserved => "Requested by your current bounty. Temporarily unavailable.",
+                            PurchaseStatus.OutOfStock => "OUT OF STOCK.",
+                            _ => "Item unavailable."
+                        };
+                        Reject(sender, token, message);
                         return;
                     }
                     int stock = State.Stock(merchant, prefab, listing.BaseStock);
-                    if (count > stock)
-                    {
-                        Reject(sender, token, "OUT OF STOCK.");
-                        return;
-                    }
-                    int unit = MerchantBuyCatalog.DiscountedUnitPrice(listing, tier, State);
                     if (amounts.Length != 1 || amounts[0] != unit)
                     {
                         Reject(sender, token, "Prices changed. Review your cart.");
@@ -458,65 +452,7 @@ namespace ValeriusYAMM
                 long token = pkg.ReadLong();
                 if (status == Reply.State)
                 {
-                    long world = pkg.ReadLong();
-                    int version = pkg.ReadInt();
-                    bool adminTestAllowed = pkg.ReadBool();
-                    if (world != WorldUid)
-                    {
-                        Log.LogWarning(string.Format("[ECON-NET] State world mismatch: server={0}, local={1}", world, WorldUid));
-                        return;
-                    }
-                    if (State != null && RevisionOrder.IsNewer(_clientRevision, version))
-                    {
-                        return;
-                    }
-
-                    // Parse every section before replacing the current client data.
-
-                    string xml = System.Text.Encoding.UTF8.GetString(Utils.Decompress(pkg.ReadByteArray()));
-                    EconomyState snapshot = WorldStorage.DeserializeSnapshot(xml);
-                    if (snapshot.MarketTuning == null)
-                    {
-
-                        throw new System.FormatException("Server market settings are missing.");
-                    }
-
-                    snapshot.MarketTuning.Validate();
-                    var listings = MerchantBuyCatalog.ReadSnapshot(pkg);
-                    pkg.ReadBool(); // Legacy world-key setting field.
-                    var parcels = ReadMailDeadlines(pkg);
-
-                    int previousReset = State == null ? -1 : State.MerchantResetSerial;
-                    MerchantBuyCatalog.ApplySnapshot(listings);
-                    snapshot.Normalize();
-                    ApplyMailSnapshot(parcels);
-                    World.Accept(snapshot);
-                    _clientRevision = version;
-                    _nativeStatePending = true;
-                    _forceSnapshot = false;
-                    if (!RevisionOrder.IsNewer(_highestAnnouncedRevision, version))
-                    {
-                        _highestAnnouncedRevision = version;
-                    }
-
-                    _nextNetworkSync = RevisionOrder.IsNewer(_highestAnnouncedRevision, version) ? 0f :
-                        Time.unscaledTime + (RestrictionsRequested && !adminTestAllowed ? SyncRetrySeconds : SyncCheckSeconds);
-                    if (_remoteAdminTestAllowed != adminTestAllowed)
-                    {
-                        _nativeDirty = true;
-                    }
-
-                    _remoteAdminTestAllowed = adminTestAllowed;
-                    if (previousReset >= 0 && previousReset != State.MerchantResetSerial)
-                    {
-                        RefreshAfterMerchantReset();
-                    }
-
-                    if (!GalleryActive && _navigation.IsTrading && !_navigation.Has(MenuDialog.Settlement))
-                    {
-                        _contract = CurrentContract();
-                    }
-
+                    ReceiveStateSnapshot(pkg);
                     return;
                 }
                 if (status == Reply.MailQuote)
@@ -731,7 +667,7 @@ namespace ValeriusYAMM
                     }
                     if (kind == Request.MailCart)
                     {
-                        if (token != _mailCartToken || items.Length != 1 || items[0] != Prefabs.Coins || amounts[0] != _cartTotal + _mailFee)
+                        if (token != _mailCartToken || !MatchesPurchasePayment(items, amounts, (long)_cartTotal + _mailFee))
                         {
                             SendCommit(Request.Abort, token);
                             CancelMailCheckout(_mailCartToken);
@@ -743,7 +679,7 @@ namespace ValeriusYAMM
                     {
                         bool quoted = _cartAwaiting && token == _cartRequestToken && _cartIndex < _cartOrders.Count;
                         long expected = quoted ? (long)_cartOrders[_cartIndex].UnitPrice * _cartOrders[_cartIndex].Quantity : 0;
-                        if (!quoted || items.Length != 1 || items[0] != Prefabs.Coins || amounts[0] != expected)
+                        if (!quoted || !MatchesPurchasePayment(items, amounts, expected))
                         {
                             SendCommit(Request.Abort, token);
                             BuyFeedback("Server price changed. Review purchase.");
@@ -871,6 +807,78 @@ namespace ValeriusYAMM
                 Log.LogError(string.Format("Merchant reply error: {0}", ex));
             }
         }
+        private bool MatchesPurchasePayment(string[] items, int[] amounts, long expected)
+        {
+            if (items.Length == 0)
+            {
+                return RestrictionsRemoved && amounts.Length == 0;
+            }
+            return items.Length == 1 && amounts.Length == 1 &&
+                items[0] == Prefabs.Coins && amounts[0] == expected;
+        }
+
+        private void ReceiveStateSnapshot(ZPackage pkg)
+        {
+            long world = pkg.ReadLong();
+            int version = pkg.ReadInt();
+            bool adminTestAllowed = pkg.ReadBool();
+            if (world != WorldUid)
+            {
+                Log.LogWarning(string.Format("[ECON-NET] State world mismatch: server={0}, local={1}", world, WorldUid));
+                return;
+            }
+            if (State != null && RevisionOrder.IsNewer(_clientRevision, version))
+            {
+                return;
+            }
+
+            // Parse every section before replacing the current client data.
+
+            string xml = System.Text.Encoding.UTF8.GetString(Utils.Decompress(pkg.ReadByteArray()));
+            EconomyState snapshot = WorldStorage.DeserializeSnapshot(xml);
+            if (snapshot.MarketTuning == null)
+            {
+
+                throw new System.FormatException("Server market settings are missing.");
+            }
+
+            snapshot.MarketTuning.Validate();
+            var listings = MerchantBuyCatalog.ReadSnapshot(pkg);
+            pkg.ReadBool(); // Legacy world-key setting field.
+            var parcels = ReadMailDeadlines(pkg);
+
+            int previousReset = State == null ? -1 : State.MerchantResetSerial;
+            MerchantBuyCatalog.ApplySnapshot(listings);
+            snapshot.Normalize();
+            ApplyMailSnapshot(parcels);
+            World.Accept(snapshot);
+            _clientRevision = version;
+            _nativeStatePending = true;
+            _forceSnapshot = false;
+            if (!RevisionOrder.IsNewer(_highestAnnouncedRevision, version))
+            {
+                _highestAnnouncedRevision = version;
+            }
+
+            _nextNetworkSync = RevisionOrder.IsNewer(_highestAnnouncedRevision, version) ? 0f :
+                Time.unscaledTime + (RestrictionsRequested && !adminTestAllowed ? SyncRetrySeconds : SyncCheckSeconds);
+            if (_remoteAdminTestAllowed != adminTestAllowed)
+            {
+                _nativeDirty = true;
+            }
+
+            _remoteAdminTestAllowed = adminTestAllowed;
+            if (previousReset >= 0 && previousReset != State.MerchantResetSerial)
+            {
+                RefreshAfterMerchantReset();
+            }
+
+            if (!GalleryActive && _navigation.IsTrading && !_navigation.Has(MenuDialog.Settlement))
+            {
+                _contract = CurrentContract();
+            }
+        }
+
         private static bool DeliverTransactionRewards(Player player, IEnumerable<RewardItemSpec> rewards, string failure)
         {
             bool delivered = true;

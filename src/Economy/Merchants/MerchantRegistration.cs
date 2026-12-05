@@ -22,11 +22,6 @@ namespace ValeriusYAMM
             }
             foreach (string merchant in EconomyState.Types)
             {
-                Register(__instance, source, merchant, false);
-                Register(__instance, source, merchant, true);
-            }
-            foreach (string merchant in EconomyState.Types)
-            {
                 RegisterStallPiece(__instance, source, merchant);
             }
 
@@ -43,49 +38,10 @@ namespace ValeriusYAMM
             }
         }
 
-        private static void Register(ZNetScene scene, GameObject source, string id, bool upgrade)
-        {
-            string name = Prefabs.Merchant(id, upgrade);
-            if (scene.m_prefabs.Any(p => p != null && p.name == name))
-            {
-                return;
-            }
-
-            GameObject prefab = PrefabManager.Instance.CreateClonedPrefab(name, source);
-            if (prefab == null)
-            {
-                Plugin.Log.LogError(string.Format("Merchant registration failed: {0}", name));
-                return;
-            }
-            prefab.SetActive(true); // Jotunn's containing prefab root remains inactive.
-
-            RemoveSign(prefab);
-
-            Piece piece = prefab.GetComponent<Piece>();
-            ZNetView view = prefab.GetComponent<ZNetView>();
-            if (piece == null || view == null)
-            {
-                Plugin.Log.LogError(string.Format("Merchant prefab missing Piece/ZNetView: {0}", name));
-                UnityEngine.Object.DestroyImmediate(prefab);
-                return;
-            }
-            piece.m_name = name;
-            piece.m_resources = Array.Empty<Piece.Requirement>();
-            ConfigurePiecePlacement(piece);
-
-            StripTerrainComponents(prefab, disableFirst: true);
-
-            MerchantWear.Strip(prefab);
-            // Keep the root collider so Player.FindHoverObject finds the terminal.
-            ConfigureInteractionCollider(prefab, upgrade);
-
-            AddMerchantComponents(prefab, id, upgrade);
-            PrefabManager.Instance.AddPrefab(prefab);
-        }
         // One networked stall owns two local terminals and changing visuals.
         private static void RegisterStallPiece(ZNetScene scene, GameObject source, string merchant)
         {
-            string name = Prefabs.Stall(merchant);
+            string name = Prefabs.Merchant(merchant);
             if (scene.m_prefabs.Any(p => p != null && p.name == name))
             {
                 return;
@@ -135,8 +91,8 @@ namespace ValeriusYAMM
             SetFallbackIcon(scene, piece);
             var cfg = new PieceConfig
             {
-                Name = merchant + " Stall",
-                Description = "Merchant, development table and tiered stall structure",
+                Name = merchant + " Merchant",
+                Description = "Complete merchant settlement at its current tier",
                 PieceTable = Prefabs.Hammer,
                 Category = "Misc",
                 Icon = piece.m_icon
@@ -308,7 +264,7 @@ namespace ValeriusYAMM
                     continue;
                 }
 
-                string prefab = Prefabs.Stall(merchant);
+                string prefab = Prefabs.Merchant(merchant);
                 GameObject stall = PrefabManager.Instance.GetPrefab(prefab);
                 if (stall == null)
                 {

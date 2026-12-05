@@ -24,7 +24,7 @@ namespace ValeriusYAMM
             Log = Logger;
             Tuning.Check(Progression.MaximumTier);
             BindSettings();
-            ValeriusLocationGenerator.Generator.Initialize(Config);
+            ValeriusLocationGenerator.Generator.Initialize();
             MerchantGeneration.Initialize();
             Handshake.Initialize();
             RegisterEconomyAdminCommands();
@@ -38,7 +38,6 @@ namespace ValeriusYAMM
             UpdateMail();
             UpdateMerchantNetwork();
             UpdateGallery();
-            StallHeight.Update(IsMenuOpen || GalleryActive);
             CheckInteractionDistance();
             if (IsMenuOpen && Player.m_localPlayer != null)
             {

@@ -440,8 +440,7 @@ namespace ValeriusYAMM
         private static bool _warned;
 
         internal static bool IsEconomyPrefab(string name) => name != null &&
-            (name.StartsWith(Prefabs.StallPrefix, StringComparison.Ordinal) ||
-             name.StartsWith(Prefabs.MerchantPrefix, StringComparison.Ordinal) ||
+            (name.StartsWith(Prefabs.MerchantPrefix, StringComparison.Ordinal) ||
              name == MailboxUnlock.PrefabName || name == Prefabs.Leaderboard);
 
         internal static void Strip(GameObject root)
