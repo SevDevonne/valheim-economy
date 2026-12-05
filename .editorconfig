@@ -15,6 +15,7 @@ dotnet_style_allow_multiple_blank_lines_experimental = false
 dotnet_diagnostic.IDE2000.severity = warning
 csharp_style_allow_blank_lines_between_consecutive_braces_experimental = false
 dotnet_diagnostic.IDE2002.severity = warning
+csharp_preserve_single_line_blocks = true
 
 # Use the existing Roslyn analyzers; callbacks and serialized members need manual review.
 dotnet_diagnostic.IDE0005.severity = suggestion

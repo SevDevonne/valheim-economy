@@ -24,7 +24,7 @@ namespace ValeriusYAMM
             Log = Logger;
             Tuning.Check(Progression.MaximumTier);
             BindSettings();
-            ValeriusLocationGenerator.Generator.Initialize(Logger, Config);
+            ValeriusLocationGenerator.Generator.Initialize(Config);
             MerchantGeneration.Initialize();
             Handshake.Initialize();
             RegisterEconomyAdminCommands();

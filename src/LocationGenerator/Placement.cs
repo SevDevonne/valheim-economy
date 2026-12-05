@@ -142,7 +142,11 @@ namespace ValeriusLocationGenerator
         private static float Footprint(ZoneSystem.ZoneLocation location)
         {
             Definition definition = Find(location);
-            return definition != null ? definition.ProtectionRadius : Mathf.Max(location.m_exteriorRadius, location.m_interiorRadius);
+            float radius = Mathf.Max(location.m_exteriorRadius, location.m_interiorRadius);
+
+            return definition == null
+                ? radius
+                : Mathf.Max(radius, definition.PlatformRadius, definition.ProtectionRadius);
         }
 
         private static SelectionStats CreateStats(ZoneSystem system, ZoneSystem.ZoneLocation location, bool dense)
@@ -368,7 +372,7 @@ namespace ValeriusLocationGenerator
                     return;
                 }
 
-                if (definition == null || !stats.PreferDense)
+                if (definition == null || !stats.PreferDense || definition.PlatformRadius <= 0f)
                 {
                     return;
                 }

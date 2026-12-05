@@ -11,7 +11,6 @@ namespace ValeriusLocationGenerator
     public static partial class Generator
     {
         private const int TerrainFormat = 1;
-        private const int MaxRecords = 1024;
         private static readonly List<Site> Sites = [];
         private static long _siteWorld;
         private static bool _sitesDirty = true;
@@ -22,10 +21,12 @@ namespace ValeriusLocationGenerator
         {
             internal string Name;
             internal Vector3 Center;
-            internal float PlatformRadius, ProtectionRadius;
-            internal bool Clear, Smooth;
+            internal float PlatformRadius, ProtectionRadius, VegetationRadius;
+            internal bool Smooth;
             internal BlendProfile BlendProfile;
-            internal float OuterRadius => Mathf.Max(ProtectionRadius, PlatformRadius + (BlendProfile?.Maximum ?? 0f));
+
+            internal float OuterRadius =>
+                Mathf.Max(ProtectionRadius, PlatformRadius + (BlendProfile?.Maximum ?? 0f));
         }
 
         private static bool SamePoint(Vector3 a, Vector3 b) =>
@@ -92,11 +93,6 @@ namespace ValeriusLocationGenerator
                     continue;
                 }
 
-                if (next.Count >= MaxRecords)
-                {
-                    _log.LogError("Location terrain record limit reached");
-                    break;
-                }
                 Vector3 center = instance.m_position;
                 Site old = Array.Find(previous, s => s.Name == definition.Name && SamePoint(s.Center, center));
                 if (old != null)
@@ -120,8 +116,8 @@ namespace ValeriusLocationGenerator
                     Name = definition.Name,
                     Center = center,
                     PlatformRadius = definition.PlatformRadius,
-                    ProtectionRadius = definition.NoBuild ? definition.ProtectionRadius : 0f,
-                    Clear = definition.ClearVegetation,
+                    ProtectionRadius = definition.ProtectionRadius,
+                    VegetationRadius = definition.VegetationRadius,
                     Smooth = definition.SmoothTerrain
                 };
                 if (site.Smooth)
@@ -232,7 +228,7 @@ namespace ValeriusLocationGenerator
                 packet.Write(site.Center);
                 packet.Write(site.PlatformRadius);
                 packet.Write(site.ProtectionRadius);
-                packet.Write(site.Clear);
+                packet.Write(site.VegetationRadius);
                 packet.Write(site.Smooth);
                 float[] widths = site.BlendProfile?.GetWidths() ?? Array.Empty<float>();
                 packet.Write(widths.Length);
@@ -247,18 +243,16 @@ namespace ValeriusLocationGenerator
         {
             if (packet.ReadInt() != TerrainFormat)
             {
-
                 throw new InvalidDataException("Unsupported location terrain format");
             }
 
             int count = packet.ReadInt();
-            if (count < 0 || count > MaxRecords)
+            if (count < 0)
             {
-
                 throw new InvalidDataException("Invalid location terrain count");
             }
 
-            var result = new List<Site>(count);
+            var result = new List<Site>();
             for (int i = 0; i < count; i++)
             {
                 var site = new Site
@@ -267,19 +261,26 @@ namespace ValeriusLocationGenerator
                     Center = packet.ReadVector3(),
                     PlatformRadius = packet.ReadSingle(),
                     ProtectionRadius = packet.ReadSingle(),
-                    Clear = packet.ReadBool(),
+                    VegetationRadius = packet.ReadSingle(),
                     Smooth = packet.ReadBool()
                 };
-                if (site.Name.Length > 200 || !Finite(site.Center.x) || !Finite(site.Center.y) || !Finite(site.Center.z) ||
-                    !(site.PlatformRadius > 0f && site.PlatformRadius <= 250f) || !(site.ProtectionRadius >= 0f && site.ProtectionRadius <= 400f))
-                {
 
+                if (site.Name.Length > 200 ||
+                    !Finite(site.Center.x) ||
+                    !Finite(site.Center.y) ||
+                    !Finite(site.Center.z) ||
+                    !Finite(site.PlatformRadius) || site.PlatformRadius < 0f ||
+                    !Finite(site.ProtectionRadius) || site.ProtectionRadius < 0f ||
+                    !Finite(site.VegetationRadius) || site.VegetationRadius < 0f ||
+                    (site.Smooth && site.PlatformRadius <= 0f))
+                {
                     throw new InvalidDataException("Invalid location terrain footprint");
                 }
 
                 site.BlendProfile = DecodeProfile(packet, site.Smooth);
                 result.Add(site);
             }
+
             return result;
         }
 
@@ -427,7 +428,7 @@ namespace ValeriusLocationGenerator
                 if (!__result)
                 {
 
-                    __result = Sites.Any(site => site.ProtectionRadius > 0f && Inside(point, site.Center, site.ProtectionRadius));
+                    __result = Sites.Any(site => Inside(point, site.Center, site.ProtectionRadius));
                 }
             }
         }

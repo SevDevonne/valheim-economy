@@ -330,12 +330,20 @@ namespace ValeriusYAMM
                         RandomRotation = true,
                         IconPlaced = true,
                         IconAlways = false,
-                        ClearArea = true
                     };
-                    var definition = new Definition(name, config, Tuning.Generation.PlatformRadius,
-                        Tuning.Generation.BlendPadding, Tuning.Generation.SmoothTerrain)
+                    float platformRadius = Tuning.Generation.PlatformRadius;
+                    bool smoothTerrain = Tuning.Generation.SmoothTerrain;
+                    float protectionRadius = platformRadius +
+                        (smoothTerrain ? Tuning.Generation.BlendPadding : 0f);
+
+                    config.ExteriorRadius = protectionRadius;
+
+                    var definition = new Definition(name, config)
                     {
-                        NoBuild = true,
+                        PlatformRadius = platformRadius,
+                        ProtectionRadius = protectionRadius,
+                        VegetationRadius = platformRadius,
+                        SmoothTerrain = smoothTerrain,
                         PrepareAsset = MerchantWear.Strip,
                         IsAnchor = obj => obj.GetComponent<MerchantStallController>()?.MerchantId == merchant
                     };

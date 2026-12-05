@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
+using System.Linq;
 
 namespace ValeriusLocationGenerator
 {
@@ -39,16 +40,7 @@ namespace ValeriusLocationGenerator
                     return;
                 }
 
-                foreach (Site site in Sites)
-                {
-                    if (!site.Clear || !Inside(point, site.Center, site.PlatformRadius))
-                    {
-                        continue;
-                    }
-
-                    __result = true;
-                    return;
-                }
+                __result = Sites.Any(site => Inside(point, site.Center, site.VegetationRadius));
             }
         }
         public static bool TryGround(Vector3 point, out float height)
