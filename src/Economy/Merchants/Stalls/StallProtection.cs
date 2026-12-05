@@ -12,24 +12,28 @@ namespace ValeriusYAMM
         [HarmonyPatch]
         private static class Wear
         {
+
             private static IEnumerable<MethodBase> TargetMethods()
             {
                 yield return AccessTools.Method(typeof(WearNTear), "UpdateWear");
                 yield return AccessTools.Method(typeof(WearNTear), "RPC_Damage");
                 yield return AccessTools.Method(typeof(WearNTear), "RPC_Remove");
             }
+            [HarmonyPrefix]
             private static bool Prefix(ZNetView ___m_nview) => ___m_nview == null || !StallInteractables.IsManaged(___m_nview.GetZDO());
         }
 
         [HarmonyPatch(typeof(Destructible), "RPC_Damage")]
         private static class DestructibleDamage
         {
+            [HarmonyPrefix]
             private static bool Prefix(Destructible __instance) => !StallInteractables.IsManaged(__instance);
         }
 
         [HarmonyPatch(typeof(Piece), nameof(Piece.CanBeRemoved))]
         private static class Removal
         {
+            [HarmonyPrefix]
             private static bool Prefix(Piece __instance, ref bool __result)
             {
                 if (!StallInteractables.IsManaged(__instance))
@@ -46,6 +50,7 @@ namespace ValeriusYAMM
         [HarmonyPatch(typeof(Piece), nameof(Piece.GetAllComfortPiecesInRadius))]
         private static class Comfort
         {
+            [HarmonyPostfix]
             private static void Postfix(List<Piece> pieces) => pieces.RemoveAll(piece => piece != null && StallInteractables.IsManaged(piece));
         }
 
@@ -76,6 +81,8 @@ namespace ValeriusYAMM
                     yield return AccessTools.Method(type, "UseItem");
                 }
             }
+
+            [HarmonyPrefix]
             private static bool Prefix(Component __instance, ref bool __result)
             {
                 if (!IsDecorative(__instance))
@@ -115,6 +122,7 @@ namespace ValeriusYAMM
         [HarmonyPatch(typeof(Fireplace), "CheckEnv")]
         private static class FireWeather
         {
+            [HarmonyPrefix]
             private static bool Prefix(Fireplace __instance, ref bool ___m_blocked, ref bool ___m_wet)
             {
                 if (!StallInteractables.IsManaged(__instance))
@@ -132,6 +140,7 @@ namespace ValeriusYAMM
         [HarmonyPatch(typeof(Fireplace), "UpdateFireplace")]
         private static class FireFuel
         {
+            [HarmonyPrefix]
             private static void Prefix(Fireplace __instance)
             {
                 ZNetView view = __instance.GetComponentInParent<ZNetView>();
@@ -171,6 +180,7 @@ namespace ValeriusYAMM
                 yield return AccessTools.Method(typeof(Fireplace), "UpdateIgnite");
                 yield return AccessTools.Method(typeof(Fireplace), "UpdateSnowMelt");
             }
+            [HarmonyPrefix]
             private static bool Prefix(Fireplace __instance) => !StallInteractables.IsManaged(__instance);
         }
     }
@@ -368,12 +378,14 @@ namespace ValeriusYAMM
         [HarmonyPatch(typeof(ZNetScene), "CreateObject")]
         private static class SkipRetired
         {
+            [HarmonyPrefix]
             private static bool Prefix(ZDO zdo) => !IsManaged(zdo) || !zdo.GetBool(Retired);
         }
 
         [HarmonyPatch(typeof(ZDOMan), "HandleDestroyedZDO")]
         private static class Cleanup
         {
+            [HarmonyPrefix]
             private static void Prefix(ZDOMan __instance, ZDOID uid)
             {
                 if (ZNet.instance == null || !ZNet.instance.IsServer() || ZNetScene.instance == null)
@@ -405,6 +417,7 @@ namespace ValeriusYAMM
         [HarmonyPatch(typeof(ZNetView), "Awake")]
         private static class Scale
         {
+            [HarmonyPostfix]
             private static void Postfix(ZNetView __instance)
             {
                 ZDO zdo = __instance.GetZDO();
@@ -492,6 +505,7 @@ namespace ValeriusYAMM
         [HarmonyPatch(typeof(ZNetScene), "CreateObject")]
         private static class Restore
         {
+            [HarmonyPrefix]
             private static void Prefix(ZNetScene __instance, ZDO zdo)
             {
                 GameObject prefab = __instance.GetPrefab(zdo.GetPrefab());
@@ -531,12 +545,14 @@ namespace ValeriusYAMM
         [HarmonyPatch(typeof(WearNTear), "Start")]
         private static class Start
         {
+            [HarmonyPrefix]
             private static bool Prefix(WearNTear __instance) => !IsEconomyObject(__instance);
         }
 
         [HarmonyPatch(typeof(WearNTear), nameof(WearNTear.Damage))]
         private static class Damage
         {
+            [HarmonyPrefix]
             private static bool Prefix(WearNTear __instance) => !IsEconomyObject(__instance);
         }
     }

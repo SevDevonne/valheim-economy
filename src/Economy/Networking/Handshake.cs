@@ -82,6 +82,7 @@ namespace ValeriusYAMM
         [HarmonyPatch(typeof(ZNet), "OnNewConnection")]
         private static class Register
         {
+            [HarmonyPrefix]
             private static void Prefix(ZNetPeer peer)
             {
                 Verified.Remove(peer.m_rpc);
@@ -92,6 +93,7 @@ namespace ValeriusYAMM
         [HarmonyPatch(typeof(ZNet), "SendPeerInfo")]
         private static class Send
         {
+            [HarmonyPrefix]
             private static void Prefix(ZNet __instance, ZRpc rpc)
             {
                 SendPacket(rpc, __instance.IsServer());
@@ -128,12 +130,14 @@ namespace ValeriusYAMM
         [HarmonyPatch(typeof(ZNet), nameof(ZNet.Disconnect))]
         private static class Disconnect
         {
+            [HarmonyPrefix]
             private static void Prefix(ZNetPeer peer) => Verified.Remove(peer.m_rpc);
         }
 
         [HarmonyPatch(typeof(ZNet), "OnDestroy")]
         private static class Reset
         {
+            [HarmonyPrefix]
             private static void Prefix() => Verified.Clear();
         }
     }

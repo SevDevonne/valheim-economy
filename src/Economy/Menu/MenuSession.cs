@@ -431,6 +431,7 @@ namespace ValeriusYAMM
     [HarmonyPatch(typeof(Player), "TakeInput")]
     internal static class MerchantInputGuard
     {
+        [HarmonyPrefix]
         private static void Postfix(ref bool __result)
         {
             if (Plugin.IsInfoOpen)
@@ -445,6 +446,7 @@ namespace ValeriusYAMM
     [HarmonyPatch(typeof(PlayerController), "TakeInput", new Type[] { typeof(bool) })]
     internal static class MerchantLookGuard
     {
+        [HarmonyPostfix]
         private static void Postfix(bool look, ref bool __result)
         {
             if (look && Plugin.GuardMenuCamera)
@@ -458,6 +460,7 @@ namespace ValeriusYAMM
     [HarmonyPatch(typeof(GameCamera), "UpdateCamera", new Type[] { typeof(float) })]
     internal static class MerchantCameraGuard
     {
+        [HarmonyPrefix]
         private static bool Prefix(float dt, ref float ___m_shakeIntensity)
         {
             if (!Plugin.GuardMenuCamera)
@@ -476,6 +479,7 @@ namespace ValeriusYAMM
     [HarmonyPatch(typeof(GameCamera), "UpdateMouseCapture")]
     internal static class MerchantCursorGuard
     {
+        [HarmonyPrefix]
         private static bool Prefix()
         {
             if (!Plugin.IsInfoOpen)
@@ -494,6 +498,7 @@ namespace ValeriusYAMM
     [HarmonyPatch(typeof(Menu), "Update")]
     internal static class MerchantEscapeGuard
     {
+        [HarmonyPrefix]
         private static bool Prefix()
         {
             if (!Plugin.IsInfoOpen)

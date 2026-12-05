@@ -417,6 +417,7 @@ namespace ValeriusYAMM
         [HarmonyPatch(typeof(Player), nameof(Player.HaveRequirements), new Type[] { typeof(Piece), typeof(Player.RequirementMode) })]
         private static class Requirements
         {
+            [HarmonyPrefix]
             private static bool Prefix(Piece piece, ref bool __result)
             {
                 if (!Locked(piece))
@@ -433,6 +434,7 @@ namespace ValeriusYAMM
         [HarmonyPatch(typeof(Player), nameof(Player.TryPlacePiece), new Type[] { typeof(Piece) })]
         private static class Placement
         {
+            [HarmonyPrefix]
             private static bool Prefix(Piece piece, ref bool __result)
             {
                 if (!Locked(piece))

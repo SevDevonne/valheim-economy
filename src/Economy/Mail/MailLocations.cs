@@ -267,6 +267,7 @@ namespace ValeriusYAMM
         [HarmonyPatch(typeof(ZDO), nameof(ZDO.SetPrefab))]
         private static class Prefab
         {
+            [HarmonyPostfix]
             private static void Postfix(ZDO __instance)
             {
                 if (_manager != null && _manager == ZDOMan.instance)
@@ -280,6 +281,7 @@ namespace ValeriusYAMM
         [HarmonyPatch(typeof(ZDO), nameof(ZDO.Deserialize))]
         private static class Incoming
         {
+            [HarmonyPostfix]
             private static void Postfix(ZDO __instance)
             {
                 if (_manager != null && _manager == ZDOMan.instance)
@@ -293,12 +295,14 @@ namespace ValeriusYAMM
         [HarmonyPatch(typeof(ZDOMan), nameof(ZDOMan.Load))]
         private static class Loading
         {
+            [HarmonyPrefix]
             private static void Prefix() => Clear();
         }
 
         [HarmonyPatch(typeof(ZDOMan), "HandleDestroyedZDO")]
         private static class Removed
         {
+            [HarmonyPrefix]
             private static void Prefix(ZDOMan __instance, ZDOID uid)
             {
                 if (_manager != __instance)
