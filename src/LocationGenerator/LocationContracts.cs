@@ -19,7 +19,7 @@ namespace ValeriusLocationGenerator
         public Func<GameObject, bool> IsAnchor { get; set; }
         public Action<GameObject> PrepareAsset { get; set; }
 
-        internal float PlacementRadius =>
+        internal float NativeRadius =>
             Mathf.Min(MaximumPlacementRadius, Config.ExteriorRadius);
 
         public Definition(string name, LocationConfig config)

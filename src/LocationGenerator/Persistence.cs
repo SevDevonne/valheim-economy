@@ -26,7 +26,7 @@ namespace ValeriusLocationGenerator
             internal BlendProfile BlendProfile;
 
             internal float OuterRadius =>
-                Mathf.Max(ProtectionRadius, PlatformRadius + (BlendProfile?.Maximum ?? 0f));
+     PlatformRadius + (BlendProfile?.Maximum ?? 0f);
         }
 
         private static bool SamePoint(Vector3 a, Vector3 b) =>

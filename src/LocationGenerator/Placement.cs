@@ -62,7 +62,7 @@ namespace ValeriusLocationGenerator
                     {
                         pos.y = site.Center.y;
                     }
-                    else
+                    else if (definition.IsAnchor != null)
                     {
                         pos.y = Sample(pos);
                     }
@@ -146,7 +146,7 @@ namespace ValeriusLocationGenerator
 
             return definition == null
                 ? radius
-                : Mathf.Max(radius, definition.PlatformRadius, definition.ProtectionRadius);
+                : Mathf.Max(radius, definition.Config.ExteriorRadius, definition.PlatformRadius);
         }
 
         private static SelectionStats CreateStats(ZoneSystem system, ZoneSystem.ZoneLocation location, bool dense)
@@ -189,9 +189,9 @@ namespace ValeriusLocationGenerator
                         return true;
                     }
 
-                    if (radius > definition.PlacementRadius &&
-                        stats.Generated.Contains(zone) &&
-                        IntersectsZone(center, radius, zone))
+                    if (radius > definition.NativeRadius &&
+     stats.Generated.Contains(zone) &&
+     IntersectsZone(center, radius, zone))
                     {
                         return true;
                     }
