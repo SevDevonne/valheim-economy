@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System;
 using UnityEngine;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::BepInEx;
     using global::System.Globalization;
@@ -85,7 +85,7 @@ namespace ValeriusEconomy
             if (name.IndexOf('/') >= 0 || name.IndexOf('\\') >= 0 || name.Contains(".."))
                 return null;
             string[] roots = {
-                Path.Combine(Paths.ConfigPath, "ValeriusEconomy", "Stalls"),
+                Path.Combine(Paths.ConfigPath, "valeriusYAMM", "Stalls"),
                 Path.Combine(Paths.ConfigPath, "PlanBuild", "blueprints"),
                 Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location), "assets", "Stalls")
             };
@@ -182,7 +182,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System.IO;
 
@@ -266,9 +266,9 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
-    using BlueprintPiece = global::ValeriusEconomy.StallBlueprints.BlueprintPiece;
+    using BlueprintPiece = global::valeriusYAMM.StallBlueprints.BlueprintPiece;
 
     internal static class TerminalLayout
     {

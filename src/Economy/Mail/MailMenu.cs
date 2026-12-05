@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     public partial class Plugin
     {

@@ -1,10 +1,12 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
 using UnityEngine;
+using ValeriusLocationGenerator;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
-    using global::HarmonyLib;
-    using global::System.Collections.Generic;
-
     internal static class MerchantPlacement
     {
         private static bool IsAdmin => ZNet.instance != null && ZNet.instance.LocalPlayerIsAdminOrHost();
@@ -15,6 +17,7 @@ namespace ValeriusEconomy
         [HarmonyPatch(typeof(PieceTable), nameof(PieceTable.UpdateAvailable))]
         private static class BuildMenu
         {
+            [HarmonyPostfix]
             [HarmonyPriority(Priority.Last)]
             private static void Postfix(PieceTable __instance, List<List<Piece>> ___m_availablePiecesByCategory)
             {
@@ -28,9 +31,10 @@ namespace ValeriusEconomy
             }
         }
 
-        [HarmonyPatch(typeof(Player), nameof(Player.TryPlacePiece), new System.Type[] { typeof(Piece) })]
+        [HarmonyPatch(typeof(Player), nameof(Player.TryPlacePiece), typeof(Piece))]
         private static class TryPlacement
         {
+            [HarmonyPrefix]
             private static bool Prefix(Piece piece, ref bool __result)
             {
                 if (!Restricted(piece) || IsAdmin)
@@ -41,26 +45,25 @@ namespace ValeriusEconomy
         }
 
         [HarmonyPatch(typeof(Player), nameof(Player.PlacePiece),
-            new System.Type[] { typeof(Piece), typeof(Vector3), typeof(Quaternion), typeof(bool), typeof(bool) })]
+            typeof(Piece), typeof(Vector3), typeof(Quaternion), typeof(bool), typeof(bool))]
         private static class Place
         {
+            [HarmonyPrefix]
             private static bool Prefix(Piece piece) => !Restricted(piece) || IsAdmin;
         }
     }
-}
-
-namespace ValeriusEconomy
-{
-    using global::ValeriusLocationGenerator;
 
     public sealed class MerchantTerrain : MonoBehaviour
+
     {
-        internal const string GeneratedKey = "YAMM_GeneratedStall";
+        private const int RaycastCapacity = 32;
+        private const float RaycastOffset = 0.35f;
+        private const float GroundSearchPadding = 0.5f;
+        private const float MinimumGroundNormal = 0.5f;
+        private static readonly RaycastHit[] Hits = new RaycastHit[RaycastCapacity];
+        private static readonly int GroundMask = LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "terrain");
 
         internal static bool TryGround(Vector3 point, out float height) => Generator.TryGround(point, out height);
-
-        private static readonly RaycastHit[] Hits = new RaycastHit[32];
-        private static readonly int GroundMask = LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "terrain");
 
         internal static bool TryStandingHeight(Vector3 marker, out float height)
         {
@@ -68,14 +71,14 @@ namespace ValeriusEconomy
                 return false;
             // Sample near the feet to avoid roofs and allow raised floors.
             Vector3 origin = marker;
-            origin.y = Mathf.Max(marker.y, height) + 0.35f;
+            origin.y = Mathf.Max(marker.y, height) + RaycastOffset;
             int count = Physics.RaycastNonAlloc(origin, Vector3.down, Hits,
-                origin.y - height + 0.5f, GroundMask, QueryTriggerInteraction.Ignore);
+                origin.y - height + GroundSearchPadding, GroundMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 RaycastHit hit = Hits[i];
                 Collider collider = hit.collider;
-                if (collider == null || collider.attachedRigidbody != null || hit.normal.y < 0.5f ||
+                if (collider == null || collider.attachedRigidbody != null || hit.normal.y < MinimumGroundNormal ||
                     collider.GetComponentInParent<MerchantTerminal>() != null)
                     continue;
                 height = Mathf.Max(height, hit.point.y);
@@ -102,20 +105,12 @@ namespace ValeriusEconomy
                 Mathf.Abs(difference.y) <= InteractionRange + GroundHeightTolerance;
         }
 
-        internal static bool IsDirect(Request action)
-        {
-            switch (action)
-            {
-                case Request.Buy:
-                case Request.DepositCommission:
-                case Request.Trade:
-                case Request.AdjustUpgrade:
-                case Request.Upgrade:
-                    return true;
-                default:
-                    return false;
-            }
-        }
+        internal static bool IsDirect(Request action) =>
+            action is Request.Buy
+                or Request.DepositCommission
+                or Request.Trade
+                or Request.AdjustUpgrade
+                or Request.Upgrade;
 
         internal static bool IsDevelopment(Request action) => action == Request.AdjustUpgrade || action == Request.Upgrade;
 
@@ -123,14 +118,6 @@ namespace ValeriusEconomy
             MailLocations.TryPeerPosition(peer, out var position) &&
             MailLocations.NearMerchantTerminal(merchant, position, IsDevelopment(action));
     }
-}
-
-namespace ValeriusEconomy
-{
-    using global::HarmonyLib;
-    using global::System.Collections.Generic;
-    using global::System.Linq;
-    using global::System;
 
     internal static class MapPins
     {
@@ -145,8 +132,10 @@ namespace ValeriusEconomy
         [HarmonyPatch(typeof(Minimap), "UpdateLocationPins")]
         private static class PinRefresh
         {
+            [HarmonyPrefix]
             private static void Prefix() => _refreshing = true;
 
+            [HarmonyFinalizer]
             private static Exception Finalizer(Exception __exception)
             {
                 _locations = null;
@@ -158,6 +147,7 @@ namespace ValeriusEconomy
         [HarmonyPatch(typeof(ZoneSystem), nameof(ZoneSystem.GetLocationIcons))]
         private static class LocationIcons
         {
+            [HarmonyPostfix]
             private static void Postfix(Dictionary<Vector3, string> icons)
             {
                 if (_refreshing && _locations == null)
@@ -168,6 +158,7 @@ namespace ValeriusEconomy
         [HarmonyPatch(typeof(Minimap), "GetLocationIcon")]
         private static class MerchantIcon
         {
+            [HarmonyPostfix]
             private static void Postfix(Minimap __instance, string name, ref Sprite __result)
             {
                 if (__result != null || name == null || !Names.ContainsKey(name))
@@ -192,6 +183,7 @@ namespace ValeriusEconomy
         [HarmonyPatch(typeof(Minimap), nameof(Minimap.AddPin))]
         private static class MerchantLabel
         {
+            [HarmonyPrefix]
             private static void Prefix(Vector3 pos, Minimap.PinType type, ref string name, bool save)
             {
                 // Label only discovered merchant locations, not other temporary pins.

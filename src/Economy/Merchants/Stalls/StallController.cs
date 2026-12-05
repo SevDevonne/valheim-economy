@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using UnityEngine;
-using BlueprintPiece = ValeriusEconomy.StallBlueprints.BlueprintPiece;
+using BlueprintPiece = valeriusYAMM.StallBlueprints.BlueprintPiece;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     public sealed class MerchantStallController : MonoBehaviour
     {
@@ -153,7 +153,7 @@ namespace ValeriusEconomy
             string path = StallBlueprints.Resolve(file);
             if (path == null)
             {
-                WarnOnce(string.Format("Stall blueprint not found: {0} (searched ValeriusEconomy/Stalls, PlanBuild/blueprints and assets/Stalls)", file));
+                WarnOnce(string.Format("Stall blueprint not found: {0} (searched valeriusYAMM/Stalls, PlanBuild/blueprints and assets/Stalls)", file));
                 return false;
             }
             float correction = StallHeight.Offset(this, file);

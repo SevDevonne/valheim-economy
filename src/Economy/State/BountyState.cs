@@ -1,6 +1,6 @@
 using System;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     public partial class EconomyState
     {

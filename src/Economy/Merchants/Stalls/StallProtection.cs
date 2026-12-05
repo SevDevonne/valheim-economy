@@ -1,7 +1,7 @@
 using HarmonyLib;
 using UnityEngine;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System.Collections.Generic;
     using global::System.Reflection;
@@ -142,7 +142,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System.Collections.Generic;
     using global::System;
@@ -333,7 +333,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System;
 

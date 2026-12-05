@@ -2,7 +2,7 @@ using System.Linq;
 using System.Collections.Generic;
 using System;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     internal sealed class MerchantUpgradeResource
     {

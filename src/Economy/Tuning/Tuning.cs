@@ -4,7 +4,7 @@ using System.Linq;
 using System.Xml;
 using System;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     internal static class Tuning
     {

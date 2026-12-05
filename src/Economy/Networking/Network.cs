@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System.Linq;
     using global::UnityEngine;
@@ -250,7 +250,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     internal sealed class RequestLimiter
     {

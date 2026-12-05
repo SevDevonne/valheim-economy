@@ -1,4 +1,4 @@
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System;
     using global::UnityEngine;
@@ -144,7 +144,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System;
 
@@ -226,7 +226,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System.Collections.Generic;
 

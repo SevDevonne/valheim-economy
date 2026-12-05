@@ -3,7 +3,7 @@ using Jotunn.Managers;
 using System;
 using UnityEngine;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::HarmonyLib;
     using global::Jotunn.Entities;
@@ -232,7 +232,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::ValeriusLocationGenerator;
 
@@ -283,7 +283,6 @@ namespace ValeriusEconomy
                         Tuning.Generation.BlendPadding, Tuning.Generation.SmoothTerrain)
                     {
                         NoBuild = true,
-                        GeneratedKey = MerchantTerrain.GeneratedKey,
                         PrepareAsset = MerchantWear.Strip,
                         IsAnchor = obj => obj.GetComponent<MerchantStallController>()?.MerchantId == merchant
                     };

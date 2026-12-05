@@ -4,7 +4,7 @@ using UnityEngine.UI;
 using Jotunn.Managers;
 using UnityEngine;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     public partial class Plugin
     {

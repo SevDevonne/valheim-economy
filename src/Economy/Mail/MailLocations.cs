@@ -1,4 +1,4 @@
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::HarmonyLib;
     using global::System.Collections.Generic;
@@ -233,7 +233,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System.Linq;
     using global::System;
@@ -295,7 +295,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     internal sealed class MailPresence
     {

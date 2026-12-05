@@ -35,10 +35,6 @@ namespace ValeriusLocationGenerator
         {
             get; set;
         }
-        public string GeneratedKey
-        {
-            get; set;
-        }
         public Func<GameObject, bool> IsAnchor
         {
             get; set;

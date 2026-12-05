@@ -1,6 +1,6 @@
 using System.Linq;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     internal static class Monstrum
     {

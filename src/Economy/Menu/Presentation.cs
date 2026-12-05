@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::Jotunn.Managers;
     using global::UnityEngine.UI;
@@ -77,7 +77,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     public partial class Plugin
     {
@@ -172,7 +172,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System.Linq;
 

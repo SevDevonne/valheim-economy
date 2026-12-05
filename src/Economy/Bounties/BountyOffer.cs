@@ -1,6 +1,6 @@
 using System;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System.IO;
     using global::System.Linq;
@@ -158,7 +158,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     internal static class BountyOffers
     {
@@ -220,7 +220,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System.Linq;
 

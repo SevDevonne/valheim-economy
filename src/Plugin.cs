@@ -3,7 +3,7 @@ using BepInEx.Logging;
 using HarmonyLib;
 using Jotunn.Utils;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     [BepInDependency(Jotunn.Main.ModGuid)]
     [NetworkCompatibility(CompatibilityLevel.EveryoneMustHaveMod, VersionStrictness.Patch)]

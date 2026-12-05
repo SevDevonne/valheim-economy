@@ -4,7 +4,7 @@ using System;
 using UnityEngine.UI;
 using UnityEngine;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     public partial class Plugin
     {

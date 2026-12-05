@@ -2,7 +2,7 @@ using System;
 using UnityEngine.UI;
 using UnityEngine;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::Jotunn.Managers;
 
@@ -180,7 +180,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::UnityEngine.EventSystems;
 

@@ -1,6 +1,6 @@
 using System;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System.Collections.Generic;
     using global::System.Linq;
@@ -84,7 +84,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     internal enum EpicRarity
     {

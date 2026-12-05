@@ -1,13 +1,13 @@
 using System.IO;
 using System.Xml.Serialization;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::BepInEx;
 
     internal static class WorldStorage
     {
-        internal static string Root => Path.Combine(Paths.ConfigPath, "ValeriusEconomy");
+        internal static string Root => Path.Combine(Paths.ConfigPath, "valeriusYAMM");
         internal static string WorldPath(long uid) => Path.Combine(Root, $"world_{uid}.xml");
         private static readonly XmlSerializer Serializer = new XmlSerializer(typeof(EconomyState));
 
@@ -53,7 +53,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System;
 

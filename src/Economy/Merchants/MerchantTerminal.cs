@@ -9,7 +9,7 @@ using Jotunn.Entities;
 using Jotunn.Configs;
 using UnityEngine;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     public class MerchantTerminal : MonoBehaviour, Hoverable, Interactable
     {

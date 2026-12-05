@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using HarmonyLib;
 using ValeriusLocationGenerator;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     internal static class Handshake
     {

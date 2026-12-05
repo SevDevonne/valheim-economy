@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     internal static partial class BountyCatalog
     {
@@ -210,7 +210,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using Random = global::System.Random;
 
@@ -410,7 +410,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::BepInEx.Configuration;
     using Random = global::System.Random;

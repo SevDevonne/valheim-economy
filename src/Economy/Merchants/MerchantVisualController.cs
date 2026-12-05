@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System.Collections.Generic;
     using global::System.Collections;
@@ -261,7 +261,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System.Collections.Generic;
     using global::System.Linq;
@@ -399,7 +399,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::HarmonyLib;
     using global::System.Collections.Generic;
@@ -509,7 +509,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::Jotunn.Configs;
     using global::Jotunn.Entities;

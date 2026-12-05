@@ -5,7 +5,7 @@ using System.Linq;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     internal static class MailboxModel
     {

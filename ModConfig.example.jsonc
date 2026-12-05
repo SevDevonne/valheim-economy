@@ -1,9 +1,9 @@
 {
-  "Mod name": "ValeriusEconomy",
-  "Mod display name": "ValeriusEconomy",
-  "Mod GUID": "ValeriusEconomy",
+  "Mod name": "valeriusYAMM",
+  "Mod display name": "valeriusYAMM",
+  "Mod GUID": "valeriusYAMM",
   "Mod version": "0.0.1",
-  "Mod package name": "ValeriusEconomy",
+  "Mod package name": "valeriusYAMM",
   "Mod description": "Adds a bangin' economy to valheim.",
   "Mod website": "",
   "Package dependencies": [

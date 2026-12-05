@@ -1,6 +1,6 @@
 using System;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System.IO;
     using global::System.Xml.Serialization;
@@ -201,7 +201,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     internal enum PaymentStage
     {

@@ -96,8 +96,6 @@ namespace ValeriusLocationGenerator
                     return;
                 __instance.transform.position = context.Point;
                 zdo.SetPosition(context.Point);
-                if (!string.IsNullOrEmpty(context.Definition.GeneratedKey))
-                    zdo.Set(context.Definition.GeneratedKey, true);
             }
         }
 

@@ -3,7 +3,7 @@ using ValeriusLocationGenerator;
 using System;
 using BepInEx.Configuration;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     internal static class SettingNames
     {

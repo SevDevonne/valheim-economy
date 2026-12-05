@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     public partial class EconomyState
     {

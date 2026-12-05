@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     // Contributions share a key across players.
     internal sealed class GroupedRecordIndex<TKey, TRecord> where TRecord : class

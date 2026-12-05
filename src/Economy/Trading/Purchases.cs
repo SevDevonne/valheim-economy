@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     internal enum PurchaseStatus
     {
@@ -106,7 +106,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System.IO;
     using global::System;

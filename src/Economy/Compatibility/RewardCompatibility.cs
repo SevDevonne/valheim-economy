@@ -1,7 +1,7 @@
 using System.Linq;
 using UnityEngine;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     internal static class Compatibility
     {

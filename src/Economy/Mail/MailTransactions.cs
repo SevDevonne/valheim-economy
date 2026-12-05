@@ -2,7 +2,7 @@ using System.Linq;
 using System;
 using UnityEngine;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System.Collections.Generic;
 
@@ -421,7 +421,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System.IO;
     using global::System.Xml.Serialization;

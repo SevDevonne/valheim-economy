@@ -1,4 +1,4 @@
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::UnityEngine;
 
@@ -157,7 +157,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System;
 
@@ -228,7 +228,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System.Collections;
     using global::System.IO;
@@ -282,7 +282,7 @@ namespace ValeriusEconomy
 
         private IEnumerator ExportGalleryScreenshots(int generation)
         {
-            string folder = Path.Combine(BepInEx.Paths.ConfigPath, "ValeriusEconomy", "UI Gallery",
+            string folder = Path.Combine(BepInEx.Paths.ConfigPath, "valeriusYAMM", "UI Gallery",
                 DateTime.Now.ToString("yyyyMMdd_HHmmss_fff"));
             bool created = false;
             try
@@ -341,7 +341,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::HarmonyLib;
     using global::System;

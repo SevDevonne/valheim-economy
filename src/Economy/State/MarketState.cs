@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     [Serializable]
     public sealed class CommodityMarketEntry

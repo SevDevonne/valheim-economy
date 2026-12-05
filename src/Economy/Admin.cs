@@ -1,4 +1,4 @@
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     public partial class Plugin
     {

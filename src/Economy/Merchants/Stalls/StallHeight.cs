@@ -1,6 +1,6 @@
 using System;
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System.Globalization;
     using global::UnityEngine;
@@ -119,7 +119,7 @@ namespace ValeriusEconomy
     }
 }
 
-namespace ValeriusEconomy
+namespace valeriusYAMM
 {
     using global::System.Collections.Generic;
     using global::System.Linq;
