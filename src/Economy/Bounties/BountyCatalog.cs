@@ -52,7 +52,7 @@ namespace ValeriusYAMM
 
     internal static partial class BountyCatalog
     {
-        internal static int HighestEligibleTier(int level) => Math.Max(1, Math.Min(Progression.MaximumTier, Math.Min(level, Plugin.HighestUnlockedTier())));
+        internal static int HighestEligibleTier(int level, bool restrictionsRemoved = false) => Math.Max(1, Math.Min(Progression.MaximumTier, Math.Min(level, Plugin.HighestUnlockedTier(restrictionsRemoved))));
 
         internal static AssignedContract GenerateBounty(EconomyState state, string merchant, long player, int tier, bool forceGrand = false)
         {

@@ -12,7 +12,7 @@ namespace ValeriusYAMM
         private readonly WorldNotices _worldNotices = new WorldNotices();
         private float _nextWorldUpdate;
         private bool _stockNoticePending;
-        internal bool MailboxAvailable => State != null && State.MailboxUnlocked && WorldUid != 0L &&
+        internal bool MailboxAvailable => State != null && (State.MailboxUnlocked || RestrictionsRemoved) && WorldUid != 0L &&
             (RemoteClient ? _clientWorld : World.HostUid) == WorldUid;
 
         private void UpdateWorld()
@@ -65,7 +65,7 @@ namespace ValeriusYAMM
 
         private void NotifyWorldProgress(long now)
         {
-            if (Player.m_localPlayer != null && !TestModeActive)
+            if (Player.m_localPlayer != null && !RestrictionsRemoved)
             {
                 long pid = Player.m_localPlayer.GetPlayerID();
                 foreach (string merchantId in EconomyState.Types)

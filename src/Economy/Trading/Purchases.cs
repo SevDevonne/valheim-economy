@@ -31,7 +31,7 @@ namespace ValeriusYAMM
                 return;
             }
 
-            if (BountyOffers.RefreshOffers(State, Player.m_localPlayer.GetPlayerID(), ContractCooldownMinutes.Value, requireRefreshSchedule: true))
+            if (BountyOffers.RefreshOffers(State, Player.m_localPlayer.GetPlayerID(), ContractCooldownMinutes.Value, requireRefreshSchedule: true, restrictionsRemoved: RestrictionsRemoved))
             {
                 Save();
             }
@@ -40,7 +40,7 @@ namespace ValeriusYAMM
         private bool ItemRequestedByCurrentCommission(string merchant, string prefab)
         {
             return State != null && Player.m_localPlayer != null &&
-                ItemRequestedByActiveCommission(merchant, Player.m_localPlayer.GetPlayerID(), prefab, TestModeActive);
+                ItemRequestedByActiveCommission(merchant, Player.m_localPlayer.GetPlayerID(), prefab, RestrictionsRemoved);
         }
 
         private PurchaseStatus CheckPurchase(BuyListing listing, int quantity, out int unitPrice)
@@ -84,6 +84,11 @@ namespace ValeriusYAMM
             {
 
                 return PurchaseStatus.QuantityTooLarge;
+            }
+
+            if (RestrictionsRemoved)
+            {
+                return PurchaseStatus.Ready;
             }
 
             GameObject coinPrefab = ObjectDB.instance == null ? null : ObjectDB.instance.GetItemPrefab(Prefabs.Coins);
@@ -134,7 +139,7 @@ namespace ValeriusYAMM
                 BuyFeedback("Purchase submitted to server.", false);
                 return true;
             }
-            int price = checked(unit * count);
+            int price = RestrictionsRemoved ? 0 : checked(unit * count);
             HostPurchaseStatus result = PurchaseHost(listing, count, price);
             if (result == HostPurchaseStatus.Delivered)
             {
@@ -253,8 +258,8 @@ namespace ValeriusYAMM
             {
                 Token = token,
                 Status = PaymentStage.TakingPayment,
-                Prefabs = new[] { Prefabs.Coins },
-                Amounts = new[] { price }
+                Prefabs = price == 0 ? Array.Empty<string>() : new[] { Prefabs.Coins },
+                Amounts = price == 0 ? Array.Empty<int>() : new[] { price }
             };
             if (!SavePayment(HostPurchasePath, _hostPurchase, ref _hostPurchaseBlocked))
             {

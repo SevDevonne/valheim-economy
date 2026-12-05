@@ -56,8 +56,15 @@ namespace ValeriusYAMM
                 return;
             }
             _pending.Remove(sender); // at-most-once server commit
-            if (tx.ViaMailbox && MailLocations.CheckAccess(State, tx.Merchant, peer) != null)
+            if (tx.Free && !ServerAllowsAdminTest(peer))
             {
+                CancelReservation(tx);
+                Reject(sender, token, "Restriction override authorization changed. Review the transaction.");
+                return;
+            }
+            if (tx.ViaMailbox && MailLocations.CheckAccess(State, tx.Merchant, peer, tx.Free) != null)
+            {
+                CancelReservation(tx);
                 Reject(sender, token, "Mailbox access changed; materials returned.");
                 return;
             }
@@ -77,7 +84,7 @@ namespace ValeriusYAMM
             {
                 CommitOutcome(tx, () =>
                 {
-                    CompleteMailCart(tx.Player, tx.Cart, tx.Coins, ServerAllowsAdminTest(peer));
+                    CompleteMailCart(tx.Player, tx.Cart, tx.Coins, tx.Free);
                     return RecordReceipt(tx);
                 });
             }
@@ -85,13 +92,13 @@ namespace ValeriusYAMM
             {
                 CommitOutcome(tx, () =>
                 {
-                    if (!ServerAllowsAdminTest(peer))
+                    if (!tx.Free)
                     {
 
                         State.RecordShopSale(tx.Merchant, tx.Prefab, tx.Quantity);
                     }
 
-                    return RecordReceipt(tx, tx.Prefab, tx.Quantity, tx.Coins, new[] { tx.Prefab }, new[] { tx.Quantity });
+                    return RecordReceipt(tx, tx.Prefab, tx.Quantity, tx.Free ? 0 : tx.Coins, new[] { tx.Prefab }, new[] { tx.Quantity });
                 });
             }
             else if (tx.Kind == Request.AdjustUpgrade)

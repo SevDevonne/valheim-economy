@@ -80,12 +80,12 @@ namespace ValeriusYAMM
 
             long player = Player.m_localPlayer.GetPlayerID();
             long now = DateTime.UtcNow.Ticks;
-            if (!RemoteClient && BountyOffers.RefreshOffer(State, _merchant, player, ContractCooldownMinutes.Value, now, requireRefreshSchedule: true))
+            if (!RemoteClient && BountyOffers.RefreshOffer(State, _merchant, player, ContractCooldownMinutes.Value, now, requireRefreshSchedule: true, restrictionsRemoved: RestrictionsRemoved))
             {
                 Save();
             }
 
-            return BountyCatalog.FromAssignment(ActivePurchaseCommission(_merchant, player, now, TestModeActive));
+            return BountyCatalog.FromAssignment(ActivePurchaseCommission(_merchant, player, now, RestrictionsRemoved));
         }
         private TradeCheck CheckTrade()
         {
@@ -111,7 +111,7 @@ namespace ValeriusYAMM
 
             long remaining = MenuState.CooldownRemainingTicks(_merchant, player.GetPlayerID(),
                 DateTime.UtcNow.Ticks, ContractCooldownMinutes.Value);
-            if (!MenuTestMode && remaining > 0L)
+            if (!MenuRestrictionsRemoved && remaining > 0L)
             {
 
                 return new TradeCheck(TradeStatus.Cooldown, remaining);
@@ -216,7 +216,7 @@ namespace ValeriusYAMM
                     _tradeMessage = "Postage unavailable or mailbox full.";
                     return;
                 }
-                PaymentResult payment = TakePayment(new[] { Prefabs.Coins }, new[] { fee });
+                PaymentResult payment = RestrictionsRemoved ? PaymentResult.Paid : TakePayment(new[] { Prefabs.Coins }, new[] { fee });
                 _tradeMessage = PaymentMessage(payment);
                 if (payment != PaymentResult.Paid)
                 {
@@ -227,12 +227,12 @@ namespace ValeriusYAMM
             {
                 if (MailMode)
                 {
-                    QueueMail(player.GetPlayerID(), BountyOffer.AllRewards(payout), TestModeActive);
+                    QueueMail(player.GetPlayerID(), BountyOffer.AllRewards(payout), RestrictionsRemoved);
                 }
-                State.SettleBounty(assignment, payout, player.GetPlayerName(), TestModeActive, DateTime.UtcNow.Ticks);
+                State.SettleBounty(assignment, payout, player.GetPlayerName(), RestrictionsRemoved, DateTime.UtcNow.Ticks);
             }))
             {
-                _tradeMessage = fee > 0 ? ReturnPayment(new[] { Prefabs.Coins }, new[] { fee }) : SaveRejected;
+                _tradeMessage = fee > 0 && !RestrictionsRemoved ? ReturnPayment(new[] { Prefabs.Coins }, new[] { fee }) : SaveRejected;
                 return;
             }
             _settlementCompleted = true;

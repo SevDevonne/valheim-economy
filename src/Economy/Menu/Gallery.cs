@@ -36,9 +36,9 @@ namespace ValeriusYAMM
 
         private void OpenGallery(Terminal.ConsoleEventArgs args, bool export)
         {
-            if (!AdminTestMode.Value || !TestModeActive)
+            if (!RestrictionsRemoved)
             {
-                args.Context.AddString("UI gallery requires authorized AdminMode.");
+                args.Context.AddString("UI gallery requires authorized RemoveRestrictions.");
                 return;
             }
             if (!NativeMenuAvailable || State == null || WorldUid == 0L || Player.m_localPlayer == null || Hud.instance == null)
@@ -84,7 +84,7 @@ namespace ValeriusYAMM
                 return;
             }
 
-            if (!AdminTestMode.Value || !TestModeActive || State == null || ZNet.instance == null ||
+            if (!RestrictionsRemoved || State == null || ZNet.instance == null ||
                 Player.m_localPlayer == null || WorldUid != _galleryWorld || !NativeMenuAvailable)
             {
                 CloseGallery();

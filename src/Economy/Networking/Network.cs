@@ -21,7 +21,7 @@ namespace ValeriusYAMM
         private int _clientRevision;
         private bool _forceSnapshot;
         private bool _remoteAdminTestAllowed;
-        private bool _remoteRequireWorldKey = true;
+        private bool _lastRestrictionsRequested;
         private const float SyncRetrySeconds = 3f;
         private const float SyncCheckSeconds = 90f; // recovery check; normal updates are pushed
         private readonly SnapshotCache _snapshotCache = new SnapshotCache();
@@ -42,7 +42,8 @@ namespace ValeriusYAMM
             internal string[] Items;
             internal int[] Amounts;
         }
-        private bool TestModeActive => AdminTestMode.Value && (!RemoteClient || _remoteAdminTestAllowed);
+        private static bool RestrictionsRequested => RemoveRestrictions.Value || Player.m_debugMode;
+        private bool RestrictionsRemoved => RestrictionsRequested && (!RemoteClient || _remoteAdminTestAllowed);
         private bool RemoteClient => ZNet.instance != null && !ZNet.instance.IsServer();
         private bool NetworkReady => ZNet.instance != null && ZRoutedRpc.instance != null;
 
@@ -88,6 +89,14 @@ namespace ValeriusYAMM
                 return;
             }
 
+            if (_lastRestrictionsRequested != RestrictionsRequested)
+            {
+                _lastRestrictionsRequested = RestrictionsRequested;
+                _nextNetworkSync = 0f;
+                _remoteAdminTestAllowed = false;
+                _nativeDirty = true;
+            }
+
             if (RemoteClient)
             {
                 if (Player.m_localPlayer == null)
@@ -111,7 +120,7 @@ namespace ValeriusYAMM
                 }
                 if (Player.m_localPlayer != null && Time.unscaledTime >= _nextNetworkSync)
                 {
-                    _nextNetworkSync = Time.unscaledTime + (State == null || _forceSnapshot || (AdminTestMode.Value && !_remoteAdminTestAllowed) ? SyncRetrySeconds : SyncCheckSeconds);
+                    _nextNetworkSync = Time.unscaledTime + (State == null || _forceSnapshot || (RestrictionsRequested && !_remoteAdminTestAllowed) ? SyncRetrySeconds : SyncCheckSeconds);
                     SendMerchantRequest(State == null || _forceSnapshot ? Request.Sync : Request.Check,
                         "", "", _clientRevision, null);
                 }
@@ -136,7 +145,6 @@ namespace ValeriusYAMM
             _highestAnnouncedRevision = 0;
             _lastStockNoticeEpoch = 0L;
             _remoteAdminTestAllowed = false;
-            _remoteRequireWorldKey = true;
         }
 
         private void SendMerchantRequest(Request action, string merchant, string prefab, int count, int[] amounts)
@@ -169,7 +177,7 @@ namespace ValeriusYAMM
                 }
             }
 
-            pkg.Write(AdminTestMode.Value);
+            pkg.Write(RestrictionsRequested);
             ZRoutedRpc.instance.InvokeRoutedRPC(RequestRpc, pkg);
         }
         private void Respond(long peer, Reply status, long token, Action<ZPackage> payload = null)
@@ -214,7 +222,7 @@ namespace ValeriusYAMM
                 p.Write(_snapshotCache.Get(World.Revision, player, id =>
                     Utils.Compress(System.Text.Encoding.UTF8.GetBytes(Snapshot.Serialize(State, id)))));
                 MerchantBuyCatalog.WriteSnapshot(p);
-                p.Write(RequireWorldKeyForUpgrade.Value);
+                p.Write(true); // Retain the existing snapshot field for protocol compatibility.
                 WriteMailDeadlines(p, player);
             });
         }

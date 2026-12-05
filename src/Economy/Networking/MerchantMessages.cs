@@ -78,7 +78,7 @@ namespace ValeriusYAMM
                     bool newlyRequested = _serverAdminRequested.Add(sender);
                     if (newlyRequested && !ServerAllowsAdminTest(peer))
                     {
-                        Log.LogWarning("AdminMode requested by a peer not on the server admin list. Normal mail delivery applies.");
+                        Log.LogWarning("RemoveRestrictions requested by a peer not on the server admin list. Normal mail delivery applies.");
                     }
                 }
                 else
@@ -90,7 +90,7 @@ namespace ValeriusYAMM
                 bool adminChanged = wasAdmin != isAdmin;
                 if (sync)
                 {
-                    if (BountyOffers.RefreshOffers(State, player, ContractCooldownMinutes.Value) && !Save())
+                    if (BountyOffers.RefreshOffers(State, player, ContractCooldownMinutes.Value, restrictionsRemoved: isAdmin) && !Save())
                     {
                         Reject(sender, token, "Economy change could not be saved. No change committed.");
                         return;
@@ -196,7 +196,7 @@ namespace ValeriusYAMM
                         Reject(sender, token, "Reset could not be saved. No changes committed. Check server log.");
                         return;
                     }
-                    if (BountyOffers.RefreshOffers(State, player, ContractCooldownMinutes.Value))
+                    if (BountyOffers.RefreshOffers(State, player, ContractCooldownMinutes.Value, restrictionsRemoved: isAdmin))
                     {
                         Save();
                     }
@@ -212,7 +212,7 @@ namespace ValeriusYAMM
                         Reject(sender, token, "Economy: waiting for player character initialization.", ErrorCode.WaitingForCharacter);
                         return;
                     }
-                    string failure = QuotePostage(merchant, origin, out float km, out int fee);
+                    string failure = QuotePostage(merchant, origin, out float km, out int fee, isAdmin);
                     if (failure != null)
                     {
                         Reject(sender, token, failure);
@@ -260,7 +260,7 @@ namespace ValeriusYAMM
                         Reject(sender, token, "Economy: waiting for player character initialization.", ErrorCode.WaitingForCharacter);
                         return;
                     }
-                    string failure = MailLocations.CheckAccess(State, merchant, position, out _, out _);
+                    string failure = MailLocations.CheckAccess(State, merchant, position, out _, out _, isAdmin);
                     if (failure != null)
                     {
                         Reject(sender, token, failure);
@@ -283,7 +283,7 @@ namespace ValeriusYAMM
                     action = Request.Trade;
                 }
 
-                if (BountyOffers.RefreshOffers(State, player, ContractCooldownMinutes.Value) && !Save())
+                if (BountyOffers.RefreshOffers(State, player, ContractCooldownMinutes.Value, restrictionsRemoved: isAdmin) && !Save())
                 {
                     Reject(sender, token, "Economy change could not be saved. No change committed.");
                     return;
@@ -294,7 +294,8 @@ namespace ValeriusYAMM
                     Peer = sender,
                     Player = player,
                     Token = token,
-                    Merchant = merchant
+                    Merchant = merchant,
+                    Free = isAdmin
                 };
                 if (action == Request.MailCart)
                 {
@@ -387,7 +388,7 @@ namespace ValeriusYAMM
                         Reject(sender, token, "Merchant development changed. Review the current upgrade.");
                         return;
                     }
-                    if (state.Level >= Progression.MaximumTier || state.Level + 1 > HighestUnlockedTier() ||
+                    if (state.Level >= Progression.MaximumTier || state.Level + 1 > HighestUnlockedTier(isAdmin) ||
                         !MerchantUpgradeCatalog.HasRequiredMaterials(State, state))
                     {
                         Reject(sender, token, "Upgrade prerequisites not met.");
@@ -482,7 +483,7 @@ namespace ValeriusYAMM
 
                     snapshot.MarketTuning.Validate();
                     var listings = MerchantBuyCatalog.ReadSnapshot(pkg);
-                    bool requireWorldKey = pkg.ReadBool();
+                    pkg.ReadBool(); // Legacy world-key setting field.
                     var parcels = ReadMailDeadlines(pkg);
 
                     int previousReset = State == null ? -1 : State.MerchantResetSerial;
@@ -499,14 +500,13 @@ namespace ValeriusYAMM
                     }
 
                     _nextNetworkSync = RevisionOrder.IsNewer(_highestAnnouncedRevision, version) ? 0f :
-                        Time.unscaledTime + (AdminTestMode.Value && !adminTestAllowed ? SyncRetrySeconds : SyncCheckSeconds);
+                        Time.unscaledTime + (RestrictionsRequested && !adminTestAllowed ? SyncRetrySeconds : SyncCheckSeconds);
                     if (_remoteAdminTestAllowed != adminTestAllowed)
                     {
                         _nativeDirty = true;
                     }
 
                     _remoteAdminTestAllowed = adminTestAllowed;
-                    _remoteRequireWorldKey = requireWorldKey;
                     if (previousReset >= 0 && previousReset != State.MerchantResetSerial)
                     {
                         RefreshAfterMerchantReset();

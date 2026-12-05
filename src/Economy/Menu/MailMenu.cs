@@ -27,7 +27,7 @@ namespace ValeriusYAMM
         private bool MenuMailMode => MailMode || GalleryPostal;
         private int Postage => GalleryPostal ? 75 : MailMode ? _mailFee : 0;
         private string PostageLabel => "Postage (" + (GalleryPostal ? 7.5f : _mailKm).ToString("0.##") + " km)";
-        private bool CanPayPostage => !MenuMailMode || (Postage > 0 && MenuInventoryAmount(Prefabs.Coins) >= Postage);
+        private bool CanPayPostage => !MenuMailMode || (Postage > 0 && (MenuRestrictionsRemoved || MenuInventoryAmount(Prefabs.Coins) >= Postage));
 
         internal static void OpenMailbox(Transform anchor)
         {
@@ -70,7 +70,7 @@ namespace ValeriusYAMM
             const float width = 390f;
             const float openY = 69f, headingY = 119f, merchantY = 152f, pitch = 43f;
             string[] unlocked = MenuState == null ? Array.Empty<string>() : EconomyState.Types
-                .Where(merchant => Tuning.Progression.HasRemoteTrading(MenuState.Tier(merchant))).ToArray();
+                .Where(merchant => MenuRestrictionsRemoved || Tuning.Progression.HasRemoteTrading(MenuState.Tier(merchant))).ToArray();
             float height = merchantY + Math.Max(1, unlocked.Length) * pitch + 19f;
             if (!GalleryActive && !string.IsNullOrEmpty(_mailMessage))
             {
@@ -129,7 +129,7 @@ namespace ValeriusYAMM
                 _nativeDirty = true;
                 return;
             }
-            string failure = QuotePostage(merchant, Player.m_localPlayer.transform.position, out float km, out int fee);
+            string failure = QuotePostage(merchant, Player.m_localPlayer.transform.position, out float km, out int fee, RestrictionsRemoved);
             if (failure != null)
             {
                 _mailMessage = failure;

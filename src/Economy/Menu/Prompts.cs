@@ -130,7 +130,7 @@ namespace ValeriusYAMM
                     mail = NativeSprite("mail", ref _mailSprite);
                 }
 
-                NativeConfirmationItem(rows, postageIndex, null, NativeSignedQuantity(-Postage) + " coins", label: PostageLabel, icon: mail);
+                NativeConfirmationItem(rows, postageIndex, null, NativeSignedQuantity(MenuRestrictionsRemoved ? 0 : -Postage) + " coins", label: PostageLabel, icon: mail);
             }
             return receivedOnly ? NativeDialogSingleAction(modal, ConfirmationWidth, height, execute, "Okay")
                 : NativeDialogActions(modal, ConfirmationWidth, height, cancel, execute, enabled && (!showPostage || CanPayPostage), "Confirm");
@@ -289,7 +289,7 @@ namespace ValeriusYAMM
                     return;
                 }
                 var items = MerchantUpgradeCatalog.AdjustmentItems(MenuState, merchant,
-                    Player.m_localPlayer.GetPlayerID(), merchant.Level, MenuTestMode);
+                    Player.m_localPlayer.GetPlayerID(), merchant.Level, MenuRestrictionsRemoved);
                 if (!items.Select(x => x.Prefab).SequenceEqual(_pickerItems.Select(x => x.Prefab)))
                 {
                     _navigation.Set(MenuDialog.Contributions, false);
@@ -366,7 +366,7 @@ namespace ValeriusYAMM
                 string name = development ? _pickerItems[index].Name : ItemLabel(prefab);
                 int deposited = development ? MenuState.Contributed(merchant, prefab) : assignment?.Deposited(prefab) ?? 0;
                 int required = development ? MerchantUpgradeCatalog.RequiredAmount(merchant.Level, prefab) : contract.Items[index].Amount;
-                int min = development ? -UpgradeWithdrawalLimit(merchant, index) : -(assignment?.WithdrawableDeposit(prefab, MenuTestMode) ?? 0);
+                int min = development ? -UpgradeWithdrawalLimit(merchant, index) : -(assignment?.WithdrawableDeposit(prefab, MenuRestrictionsRemoved) ?? 0);
                 steppers[index] = NativeContributionRow(rows, rowIndex, prefab, name, deposited, required, min, caps[index], amounts, index,
                     Changed, artwork, !development && contract.Grand && prefab == contract.PreferredPrefab);
             }

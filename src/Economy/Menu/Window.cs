@@ -547,9 +547,9 @@ namespace ValeriusYAMM
             BountySpec contract = MenuPurchaseContract(_merchant);
             BountyOffer.AppendContent(content, contract);
             long player = Player.m_localPlayer.GetPlayerID();
-            content.Add(!MenuTestMode && MenuState.CooldownRemainingTicks(_merchant, player,
+            content.Add(!MenuRestrictionsRemoved && MenuState.CooldownRemainingTicks(_merchant, player,
                 DateTime.UtcNow.Ticks, ContractCooldownMinutes.Value) > 0);
-            content.Add(MenuTestMode);
+            content.Add(MenuRestrictionsRemoved);
             content.Add(SettlementBusy);
             content.Add(_commissionDepositToken != 0);
             if (contract?.Items != null)
@@ -565,7 +565,7 @@ namespace ValeriusYAMM
                     content.Add(assignment?.Deposited(item.Prefab) ?? 0);
                     if (_navigation.Has(MenuDialog.Contributions))
                     {
-                        content.Add(assignment?.WithdrawableDeposit(item.Prefab, MenuTestMode) ?? 0);
+                        content.Add(assignment?.WithdrawableDeposit(item.Prefab, MenuRestrictionsRemoved) ?? 0);
                     }
                 }
             }
@@ -585,7 +585,7 @@ namespace ValeriusYAMM
             content.Add(merchant.ConstructionStartedUtcTicks);
             content.Add(merchant.ConstructionTargetLevel);
             content.Add(MenuHighestUnlockedTier());
-            content.Add(MenuTestMode);
+            content.Add(MenuRestrictionsRemoved);
             if (merchant.Level >= Progression.MaximumTier || merchant.ConstructionEndsUtcTicks > 0)
             {
                 return;
@@ -594,7 +594,7 @@ namespace ValeriusYAMM
             bool editing = _navigation.Has(MenuDialog.Contributions);
             long player = Player.m_localPlayer.GetPlayerID();
             var items = editing
-                ? MerchantUpgradeCatalog.AdjustmentItems(MenuState, merchant, player, merchant.Level, MenuTestMode)
+                ? MerchantUpgradeCatalog.AdjustmentItems(MenuState, merchant, player, merchant.Level, MenuRestrictionsRemoved)
                 : MerchantUpgradeCatalog.ForLevel(merchant.Level);
             foreach (var item in items)
             {
@@ -602,7 +602,7 @@ namespace ValeriusYAMM
                 content.Add(EconomyState.ContributionTotal(merchant, item.Prefab));
                 if (editing)
                 {
-                    content.Add(MenuState.AvailableContribution(merchant, player, item.Prefab, MenuTestMode));
+                    content.Add(MenuState.AvailableContribution(merchant, player, item.Prefab, MenuRestrictionsRemoved));
                 }
             }
             if (_navigation.Has(MenuDialog.Upgrade))
@@ -631,7 +631,7 @@ namespace ValeriusYAMM
             if (IsDevelopment)
             {
 
-                return HighestUnlockedTier();
+                return HighestUnlockedTier(MenuRestrictionsRemoved);
             }
 
             int fingerprint = MailMode && CanPayPostage ? 2 : 0;

@@ -216,7 +216,7 @@ namespace ValeriusYAMM
 {
     internal static class BountyOffers
     {
-        internal static bool RefreshOffers(EconomyState state, long player, int cooldownMinutes, bool requireRefreshSchedule = false)
+        internal static bool RefreshOffers(EconomyState state, long player, int cooldownMinutes, bool requireRefreshSchedule = false, bool restrictionsRemoved = false)
         {
             if (state == null || player <= 0)
             {
@@ -228,7 +228,7 @@ namespace ValeriusYAMM
             long now = DateTime.UtcNow.Ticks;
             foreach (string merchant in EconomyState.Types)
             {
-                changed |= RefreshOffer(state, merchant, player, cooldownMinutes, now, requireRefreshSchedule);
+                changed |= RefreshOffer(state, merchant, player, cooldownMinutes, now, requireRefreshSchedule, restrictionsRemoved);
             }
 
             return changed;
@@ -236,7 +236,7 @@ namespace ValeriusYAMM
 
         // Refreshes offers without replacing bounties with deposits.
         internal static bool RefreshOffer(EconomyState state, string merchant, long player, int cooldownMinutes,
-            long now, bool requireRefreshSchedule)
+            long now, bool requireRefreshSchedule, bool restrictionsRemoved = false)
         {
             if (state == null || player <= 0)
             {
@@ -246,7 +246,7 @@ namespace ValeriusYAMM
 
             bool changed = false;
             MerchantState merchantState = state.FindMerchant(merchant);
-            int eligibleTier = BountyCatalog.HighestEligibleTier(merchantState.Level);
+            int eligibleTier = BountyCatalog.HighestEligibleTier(merchantState.Level, restrictionsRemoved);
             AssignedContract existing = state.Assigned(merchant, player);
             if (existing != null && !existing.HasDeposits &&
                 (BountyCatalog.HasUnavailableOptionalContent(existing) ||
@@ -270,7 +270,7 @@ namespace ValeriusYAMM
                 existing = null;
                 changed = true;
             }
-            if (existing != null || state.CooldownRemainingTicks(merchant, player, now, cooldownMinutes) > 0)
+            if (existing != null || (!restrictionsRemoved && state.CooldownRemainingTicks(merchant, player, now, cooldownMinutes) > 0))
             {
                 return changed;
             }

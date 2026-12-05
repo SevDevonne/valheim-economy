@@ -10,15 +10,12 @@ namespace ValeriusYAMM
 {
     public partial class Plugin
     {
-        internal static int HighestUnlockedTier()
-        {
-            bool requiresKey = Instance != null && Instance.RemoteClient
-                ? Instance._remoteRequireWorldKey : RequireWorldKeyForUpgrade?.Value ?? true;
-            return Progression.HighestUnlockedTier(requiresKey);
-        }
+        internal static int HighestUnlockedTier(bool restrictionsRemoved = false) =>
+            Progression.HighestUnlockedTier(!restrictionsRemoved);
+
         private string ConstructionDurationLabel()
         {
-            if (MenuTestMode)
+            if (MenuRestrictionsRemoved)
             {
 
                 return "Instant";
@@ -43,7 +40,7 @@ namespace ValeriusYAMM
             _pickerTier = merchant.Level;
             _navigation.Set(MenuDialog.Contributions, true);
             _pickerItems = MerchantUpgradeCatalog.AdjustmentItems(MenuState, merchant,
-                Player.m_localPlayer.GetPlayerID(), merchant.Level, MenuTestMode);
+                Player.m_localPlayer.GetPlayerID(), merchant.Level, MenuRestrictionsRemoved);
             _selectedUpgradeAmounts = new int[_pickerItems.Length];
         }
 
@@ -51,11 +48,11 @@ namespace ValeriusYAMM
         {
             string prefab = _pickerItems[i].Prefab;
             int missing = MerchantUpgradeCatalog.RemainingAmount(MenuState, merchant, prefab);
-            return MenuTestMode ? missing : Math.Min(missing, MenuInventoryAmount(prefab));
+            return MenuRestrictionsRemoved ? missing : Math.Min(missing, MenuInventoryAmount(prefab));
         }
 
         private int UpgradeWithdrawalLimit(MerchantState merchant, int i) =>
-            MenuState.AvailableContribution(merchant, Player.m_localPlayer.GetPlayerID(), _pickerItems[i].Prefab, MenuTestMode);
+            MenuState.AvailableContribution(merchant, Player.m_localPlayer.GetPlayerID(), _pickerItems[i].Prefab, MenuRestrictionsRemoved);
 
         private void SubmitMaterialAdjustments()
         {
@@ -73,7 +70,7 @@ namespace ValeriusYAMM
             var merchant = State.FindMerchant(_merchant);
             string[] names = _pickerItems.Select(x => x.Prefab).ToArray();
             int[] amounts = (int[])_selectedUpgradeAmounts.Clone();
-            if (!UpgradeContributions.Validate(State, merchant, player.GetPlayerID(), _pickerTier, names, amounts, TestModeActive))
+            if (!UpgradeContributions.Validate(State, merchant, player.GetPlayerID(), _pickerTier, names, amounts, RestrictionsRemoved))
             {
                 _tradeMessage = "Contribution records changed. Reopen the materials menu.";
                 return;
@@ -91,7 +88,7 @@ namespace ValeriusYAMM
 
             string[] paymentNames = names.Where((name, i) => amounts[i] > 0).ToArray();
             int[] paymentAmounts = amounts.Where(n => n > 0).ToArray();
-            if (!TestModeActive)
+            if (!RestrictionsRemoved)
             {
                 PaymentResult payment = TakePayment(paymentNames, paymentAmounts);
                 _tradeMessage = PaymentMessage(payment);
@@ -101,9 +98,9 @@ namespace ValeriusYAMM
                 }
             }
             int[] refunds = null;
-            if (!TryPersist(() => refunds = UpgradeContributions.Apply(State, merchant, player.GetPlayerID(), names, amounts, TestModeActive)))
+            if (!TryPersist(() => refunds = UpgradeContributions.Apply(State, merchant, player.GetPlayerID(), names, amounts, RestrictionsRemoved)))
             {
-                _tradeMessage = TestModeActive ? SaveRejected : ReturnPayment(paymentNames, paymentAmounts);
+                _tradeMessage = RestrictionsRemoved ? SaveRejected : ReturnPayment(paymentNames, paymentAmounts);
                 return;
             }
             DeliverTransactionRewards(player, names.Select((name, i) => new RewardItemSpec { Prefab = name, Amount = refunds[i] }),
@@ -164,7 +161,7 @@ namespace ValeriusYAMM
                 return;
             }
 
-            if (merchant.Level + 1 > HighestUnlockedTier())
+            if (merchant.Level + 1 > HighestUnlockedTier(RestrictionsRemoved))
             {
                 _tradeMessage = "Upgrade locked: requires " + Progression.GateLabel(merchant.Level + 1);
                 return;
@@ -177,7 +174,7 @@ namespace ValeriusYAMM
             Player player = Player.m_localPlayer;
             bool saved = TryPersist(() => State.StartUpgrade(merchant, _confirmedUpgradeTarget,
                 player == null ? 0L : player.GetPlayerID(), player == null ? null : player.GetPlayerName(),
-                TestModeActive, BuildMinutes.Value, DateTime.UtcNow.Ticks));
+                RestrictionsRemoved, BuildMinutes.Value, DateTime.UtcNow.Ticks));
             _tradeMessage = saved ? null : SaveRejected;
             _nativeDirty = true;
         }
@@ -350,7 +347,7 @@ namespace ValeriusYAMM
         private int CommissionDepositLimit(BountyItem item, AssignedContract assignment)
         {
             int remaining = BountyValidation.Outstanding(item, assignment);
-            return MenuTestMode ? remaining : Math.Min(remaining, MenuInventoryAmount(item.Prefab));
+            return MenuRestrictionsRemoved ? remaining : Math.Min(remaining, MenuInventoryAmount(item.Prefab));
         }
 
         private void OpenCommissionContributionPicker()
@@ -382,7 +379,7 @@ namespace ValeriusYAMM
             var contract = CurrentContract();
             var assignment = CurrentAssignment();
             var amounts = (int[])_commissionDepositAmounts.Clone();
-            if (!BountyOffer.SameContract(contract, _commissionDepositContract) || !BountyValidation.CanAdjustDeposit(assignment, contract, amounts, TestModeActive))
+            if (!BountyOffer.SameContract(contract, _commissionDepositContract) || !BountyValidation.CanAdjustDeposit(assignment, contract, amounts, RestrictionsRemoved))
             {
                 _navigation.Set(MenuDialog.Contributions, false);
                 _staleOfferRefundFailed = false;
@@ -414,7 +411,7 @@ namespace ValeriusYAMM
 
             if (MailMode)
             {
-                string failure = MailLocations.CheckAccess(State, _merchant, Player.m_localPlayer.transform.position, out _, out _);
+                string failure = MailLocations.CheckAccess(State, _merchant, Player.m_localPlayer.transform.position, out _, out _, RestrictionsRemoved);
                 if (failure != null)
                 {
                     _tradeMessage = failure;
@@ -422,7 +419,7 @@ namespace ValeriusYAMM
                     return;
                 }
             }
-            var tx = new PendingMerchantTransaction { Kind = Request.DepositCommission, Items = contract.Items.Select(x => x.Prefab).ToArray(), Amounts = amounts, Free = TestModeActive };
+            var tx = new PendingMerchantTransaction { Kind = Request.DepositCommission, Items = contract.Items.Select(x => x.Prefab).ToArray(), Amounts = amounts, Free = RestrictionsRemoved };
             TransactionPayment(tx, out var paymentNames, out var paymentAmounts);
             PaymentResult payment = TakePayment(paymentNames, paymentAmounts);
             _tradeMessage = PaymentMessage(payment);
@@ -432,7 +429,7 @@ namespace ValeriusYAMM
             }
 
             int[] refunds = null;
-            if (!TryPersist(() => refunds = State.AdjustDeposit(assignment, contract, amounts, Player.m_localPlayer.GetPlayerName(), TestModeActive)))
+            if (!TryPersist(() => refunds = State.AdjustDeposit(assignment, contract, amounts, Player.m_localPlayer.GetPlayerName(), RestrictionsRemoved)))
             {
                 _tradeMessage = ReturnPayment(paymentNames, paymentAmounts);
                 return;

@@ -191,7 +191,7 @@ namespace ValeriusYAMM
 
         private void StartMailCheckout()
         {
-            if (_mailCartToken != 0 || _cartOrders.Count == 0 || _cartTotal + Postage > MenuInventoryAmount(Prefabs.Coins))
+            if (_mailCartToken != 0 || _cartOrders.Count == 0 || (!MenuRestrictionsRemoved && _cartTotal + Postage > MenuInventoryAmount(Prefabs.Coins)))
             {
                 return;
             }
@@ -221,12 +221,12 @@ namespace ValeriusYAMM
             }
 
             long player = Player.m_localPlayer.GetPlayerID();
-            if (!TryMailCart(_merchant, player, names, amounts, fee, TestModeActive, out var orders, out int total))
+            if (!TryMailCart(_merchant, player, names, amounts, fee, RestrictionsRemoved, out var orders, out int total))
             {
                 BuyFeedback("Cart or stock changed. Review purchase.");
                 return;
             }
-            PaymentResult payment = TakePayment(new[] { Prefabs.Coins }, new[] { total });
+            PaymentResult payment = RestrictionsRemoved ? PaymentResult.Paid : TakePayment(new[] { Prefabs.Coins }, new[] { total });
             if (payment != PaymentResult.Paid)
             {
                 BuyFeedback(PaymentMessage(payment));
@@ -235,10 +235,10 @@ namespace ValeriusYAMM
             if (!TryPersist(() =>
             {
                 ReserveMailCart(orders);
-                CompleteMailCart(player, orders, total, TestModeActive);
+                CompleteMailCart(player, orders, total, RestrictionsRemoved);
             }))
             {
-                BuyFeedback(ReturnPayment(new[] { Prefabs.Coins }, new[] { total }));
+                BuyFeedback(RestrictionsRemoved ? SaveRejected : ReturnPayment(new[] { Prefabs.Coins }, new[] { total }));
                 return;
             }
             MailboxTerminal.Dispatch();
@@ -258,8 +258,8 @@ namespace ValeriusYAMM
             _nativeDirty = true;
         }
 
-        private static string QuotePostage(string merchant, Vector3 position, out float km, out int coins) =>
-            MailLocations.QuotePostage(State, merchant, position, MinimumPostage, PostagePerKilometre, out km, out coins);
+        private static string QuotePostage(string merchant, Vector3 position, out float km, out int coins, bool restrictionsRemoved = false) =>
+            MailLocations.QuotePostage(State, merchant, position, MinimumPostage, PostagePerKilometre, out km, out coins, restrictionsRemoved);
 
         private bool ValidateLocalPostage(out int fee)
         {
@@ -269,7 +269,7 @@ namespace ValeriusYAMM
                 return true;
             }
 
-            if (Player.m_localPlayer == null || QuotePostage(_merchant, Player.m_localPlayer.transform.position, out _, out fee) != null || fee != _mailFee)
+            if (Player.m_localPlayer == null || QuotePostage(_merchant, Player.m_localPlayer.transform.position, out _, out fee, RestrictionsRemoved) != null || fee != _mailFee)
             {
                 BuyFeedback("Postage changed or merchant unavailable. Reopen mailbox.");
                 return false;
@@ -280,7 +280,7 @@ namespace ValeriusYAMM
         private bool ValidatePostalRequest(ZNetPeer peer, string merchant, int quoted, out int fee)
         {
             fee = 0;
-            return MailLocations.TryPeerPosition(peer, out var point) && QuotePostage(merchant, point, out _, out fee) == null && fee == quoted;
+            return MailLocations.TryPeerPosition(peer, out var point) && QuotePostage(merchant, point, out _, out fee, ServerAllowsAdminTest(peer)) == null && fee == quoted;
         }
 
         private static void TransactionPayment(PendingMerchantTransaction tx, out string[] names, out int[] amounts)
@@ -299,7 +299,7 @@ namespace ValeriusYAMM
                 }
             }
 
-            int fee = tx.Kind == Request.MailCart ? tx.Coins : tx.Postage;
+            int fee = tx.Free ? 0 : tx.Kind == Request.MailCart ? tx.Coins : tx.Postage;
             if (fee > 0)
             {
                 payment[Prefabs.Coins] = (payment.TryGetValue(Prefabs.Coins, out int old) ? old : 0) + fee;
@@ -349,7 +349,7 @@ namespace ValeriusYAMM
             }
 
             var players = new HashSet<long>();
-            if (Player.m_localPlayer != null && AdminTestMode.Value)
+            if (Player.m_localPlayer != null && RestrictionsRequested)
             {
                 long local = Player.m_localPlayer.GetPlayerID();
                 if (local != 0L)

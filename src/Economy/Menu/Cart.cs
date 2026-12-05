@@ -108,16 +108,16 @@ namespace ValeriusYAMM
                 cost += Postage;
             }
 
-            bool enabled = amount > 0 && cost > 0 && cost <= balance && cost <= int.MaxValue && !CheckoutBusy && !_navigation.Has(MenuDialog.Cart);
+            bool enabled = amount > 0 && cost > 0 && (MenuRestrictionsRemoved || cost <= balance) && cost <= int.MaxValue && !CheckoutBusy && !_navigation.Has(MenuDialog.Cart);
             SetNativeButtonState(_nativeCartButton, enabled);
             SetNativeButtonState(_nativeCartReset, amount > 0 && !CheckoutBusy && !_navigation.Has(MenuDialog.Cart));
-            _nativeWallet?.Set((long)balance - cost);
+            _nativeWallet?.Set(MenuRestrictionsRemoved ? balance : (long)balance - cost);
             if (_navigation.Has(MenuDialog.Cart))
             {
-                RefreshPrimaryConfirm(_nativeCartConfirm, _cartTotal + Postage <= balance && !CheckoutBusy && CanPayPostage);
+                RefreshPrimaryConfirm(_nativeCartConfirm, (MenuRestrictionsRemoved || _cartTotal + Postage <= balance) && !CheckoutBusy && CanPayPostage);
             }
 
-            _nativeCartSummary?.Set(cost);
+            _nativeCartSummary?.Set(MenuRestrictionsRemoved ? 0 : cost);
         }
 
         private void OpenCartConfirmation()
@@ -138,7 +138,7 @@ namespace ValeriusYAMM
                 BuyFeedback("Cart total is too large.");
                 return;
             }
-            if (total + Postage > MenuInventoryAmount(Prefabs.Coins))
+            if (!MenuRestrictionsRemoved && total + Postage > MenuInventoryAmount(Prefabs.Coins))
             {
                 RefreshCartFooter();
                 return;
@@ -154,8 +154,8 @@ namespace ValeriusYAMM
             }
             GameObject coin = ObjectDB.instance == null ? null : ObjectDB.instance.GetItemPrefab(Prefabs.Coins);
             ItemDrop drop = coin == null ? null : coin.GetComponent<ItemDrop>();
-            if (drop == null || drop.m_itemData == null || Player.m_localPlayer == null ||
-                CountLocal(Player.m_localPlayer.GetInventory(), drop.m_itemData.m_shared.m_name) < total)
+            if (!MenuRestrictionsRemoved && (drop == null || drop.m_itemData == null || Player.m_localPlayer == null ||
+                CountLocal(Player.m_localPlayer.GetInventory(), drop.m_itemData.m_shared.m_name) < total))
             {
                 RefreshCartFooter();
                 return;
@@ -173,9 +173,9 @@ namespace ValeriusYAMM
 
         private void BuildNativeCartConfirmation(Transform root)
         {
-            bool affordable = _cartTotal + Postage <= MenuInventoryAmount(Prefabs.Coins);
+            bool affordable = MenuRestrictionsRemoved || _cartTotal + Postage <= MenuInventoryAmount(Prefabs.Coins);
             var changes = _cartOrders.Select(x => new KeyValuePair<string, long>(x.Listing.Prefab, x.Quantity)).ToList();
-            changes.Add(new KeyValuePair<string, long>(Prefabs.Coins, -_cartTotal));
+            changes.Add(new KeyValuePair<string, long>(Prefabs.Coins, MenuRestrictionsRemoved ? 0 : -_cartTotal));
             _nativeCartConfirm = NativeAccountingConfirmation(root, "Purchase", changes,
                 () => _navigation.Set(MenuDialog.Cart, false), StartCartCheckout, affordable && !CheckoutBusy, includePostage: true);
         }
@@ -188,7 +188,7 @@ namespace ValeriusYAMM
             }
 
             _navigation.Set(MenuDialog.Cart, false);
-            if (_cartOrders.Count == 0 || _cartTotal + Postage > MenuInventoryAmount(Prefabs.Coins))
+            if (_cartOrders.Count == 0 || (!MenuRestrictionsRemoved && _cartTotal + Postage > MenuInventoryAmount(Prefabs.Coins)))
             {
                 _nativeDirty = true;
                 return;

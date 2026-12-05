@@ -99,8 +99,8 @@ namespace ValeriusYAMM
         }
 
         private EconomyState MenuState => _galleryState ?? State;
-        private bool MenuTestMode => !GalleryActive && TestModeActive;
-        private int MenuHighestUnlockedTier() => GalleryActive ? (_galleryIndex == 4 ? 3 : Progression.MaximumTier) : HighestUnlockedTier();
+        private bool MenuRestrictionsRemoved => !GalleryActive && RestrictionsRemoved;
+        private int MenuHighestUnlockedTier() => GalleryActive ? (_galleryIndex == 4 ? 3 : Progression.MaximumTier) : HighestUnlockedTier(MenuRestrictionsRemoved);
         private int MenuInventoryAmount(string prefab) => GalleryActive
             ? (_galleryInventory.TryGetValue(prefab, out int amount) ? amount : 0) : InventoryAmount(prefab);
         private AssignedContract MenuAssignment() => GalleryActive

@@ -11,8 +11,7 @@ namespace ValeriusYAMM
         private const string GeneralSection = "General";
         private static ConfigEntry<int> ContractCooldownMinutes;
         private static ConfigEntry<int> BuildMinutes;
-        private static ConfigEntry<bool> AdminTestMode;
-        private static ConfigEntry<bool> RequireWorldKeyForUpgrade;
+        private static ConfigEntry<bool> RemoveRestrictions;
 
 #pragma warning disable S2696 //Setting Bindings keep making warnings and I don't like warnings
         private void BindSettings()
@@ -45,21 +44,9 @@ namespace ValeriusYAMM
                 Save();
             };
 
-            AdminTestMode = Config.Bind(GeneralSection, "AdminMode", false,
-                "Admin-only test mode: server verifies admin identity before honoring client requests. Never enable on production servers.");
-            AdminTestMode.SettingChanged += (_, __) => { _nextNetworkSync = 0f; _nativeDirty = true; };
-            RequireWorldKeyForUpgrade = Config.Bind(GeneralSection, "RequireWorldKeyForUpgrade", true, new ConfigDescription("Require boss world keys for merchant upgrades and bounty tiers. When false, boss requirements are treated as completed; material and coin requirements still apply.", null, new ConfigurationManagerAttributes { IsAdminOnly = true }));
-            RequireWorldKeyForUpgrade.SettingChanged += (_, __) =>
-            {
-                if (ZNet.instance == null || !ZNet.instance.IsServer())
-                {
-                    return;
-                }
-
-                _nativeDirty = true;
-                World.AdvanceRevision();
-                NotifyEconomyChanged();
-            };
+            RemoveRestrictions = Config.Bind(GeneralSection, "RemoveRestrictions", false,
+                "Remove gameplay restrictions for authorized administrators. Also active in Valheim Debug Mode.");
+            RemoveRestrictions.SettingChanged += (_, __) => { _nextNetworkSync = 0f; _nativeDirty = true; };
 
         }
 

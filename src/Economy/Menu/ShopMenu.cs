@@ -115,7 +115,7 @@ namespace ValeriusYAMM
             }
 
             return BountyCatalog.FromAssignment(ActivePurchaseCommission(merchant,
-                Player.m_localPlayer.GetPlayerID(), DateTime.UtcNow.Ticks, TestModeActive));
+                Player.m_localPlayer.GetPlayerID(), DateTime.UtcNow.Ticks, RestrictionsRemoved));
         }
 
         private static bool MenuItemRequested(BountySpec contract, string prefab)
@@ -167,11 +167,11 @@ namespace ValeriusYAMM
             }
 
             BountySpec contract = _contract;
-            bool offerAvailable = (cooldown <= 0 || MenuTestMode) && contract != null && contract.Items != null;
+            bool offerAvailable = (cooldown <= 0 || MenuRestrictionsRemoved) && contract != null && contract.Items != null;
             AddText(left, new Rect(13, 5, 308, 34),
                 offerAvailable ? (contract.Grand ? "Grand Bounty" : "Bounty") : "Bounties", 26, true,
                 NativeHeadingColor);
-            if (offerAvailable && !GalleryActive && !MenuTestMode)
+            if (offerAvailable && !GalleryActive && !MenuRestrictionsRemoved)
             {
                 var assignment = CurrentAssignment();
                 if (assignment != null && !assignment.MarketViewed && assignment.ContractId == contract.Id)
@@ -186,7 +186,7 @@ namespace ValeriusYAMM
                     }
                 }
             }
-            if (cooldown > 0 && !MenuTestMode)
+            if (cooldown > 0 && !MenuRestrictionsRemoved)
             {
                 AddText(left, new Rect(18, 112, 308, 42), "Next bounty pending", 21, true);
                 _nativeCommissionTimer = AddText(left, new Rect(18, 165, 308, 35),

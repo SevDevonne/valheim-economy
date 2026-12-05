@@ -349,11 +349,11 @@ namespace ValeriusYAMM
         }
 
         internal static string QuotePostage(EconomyState state, string merchant, Vector3 position,
-            int minimumPostage, int postagePerKm, out float km, out int coins)
+            int minimumPostage, int postagePerKm, out float km, out int coins, bool restrictionsRemoved = false)
         {
             km = 0;
             coins = 0;
-            string failure = CheckAccess(state, merchant, position, out var mailbox, out var target);
+            string failure = CheckAccess(state, merchant, position, out var mailbox, out var target, restrictionsRemoved);
             if (failure != null)
             {
 
@@ -367,7 +367,7 @@ namespace ValeriusYAMM
 
         // Checks remote access separately from postage and parcel capacity.
         internal static string CheckAccess(EconomyState state, string merchant, Vector3 position,
-            out Vector3 mailbox, out Vector3 target)
+            out Vector3 mailbox, out Vector3 target, bool restrictionsRemoved = false)
         {
             mailbox = target = Vector3.zero;
             if (state == null)
@@ -382,7 +382,7 @@ namespace ValeriusYAMM
                 return "Unknown merchant.";
             }
 
-            if (!Tuning.Progression.HasRemoteTrading(state.Tier(merchant)))
+            if (!restrictionsRemoved && !Tuning.Progression.HasRemoteTrading(state.Tier(merchant)))
             {
 
                 return "This merchant has not unlocked Mail Orders.";
@@ -408,7 +408,7 @@ namespace ValeriusYAMM
             return null;
         }
 
-        internal static string CheckAccess(EconomyState state, string merchant, ZNetPeer peer)
+        internal static string CheckAccess(EconomyState state, string merchant, ZNetPeer peer, bool restrictionsRemoved = false)
         {
             if (!TryPeerPosition(peer, out var position))
             {
@@ -416,7 +416,7 @@ namespace ValeriusYAMM
                 return "Economy: waiting for player character initialization.";
             }
 
-            return CheckAccess(state, merchant, position, out _, out _);
+            return CheckAccess(state, merchant, position, out _, out _, restrictionsRemoved);
         }
     }
 }

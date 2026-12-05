@@ -117,9 +117,9 @@ namespace ValeriusYAMM
 
         private void ResetMerchantsCommand(Terminal.ConsoleEventArgs args)
         {
-            if (!AdminTestMode.Value || !TestModeActive)
+            if (!RestrictionsRemoved)
             {
-                args.Context.AddString("Merchant reset requires authorized AdminMode. Enable it and allow economy synchronization first.");
+                args.Context.AddString("Merchant reset requires authorized RemoveRestrictions. Enable it and allow economy synchronization first.");
                 return;
             }
             if (args.Length != 1)

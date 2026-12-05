@@ -308,7 +308,7 @@ namespace ValeriusYAMM
             {
                 int remaining = State.Stock(listing.Merchant, listing.Prefab, listing.BaseStock);
                 State.SetStock(listing.Merchant, listing.Prefab, remaining - receipt.Count);
-                if (!TestModeActive)
+                if (!RestrictionsRemoved)
                 {
                     State.RecordShopSale(listing.Merchant, listing.Prefab, receipt.Count);
                 }
