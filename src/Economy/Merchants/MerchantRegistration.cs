@@ -78,7 +78,10 @@ namespace ValeriusYAMM
             {
                 c.enabled = false;
             }
-
+            foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
+            {
+                renderer.enabled = false;
+            }
             AddStallTerminal(root.transform, source, merchant, false,
                 new Vector3(4.482952f, 0.1999969f, 9.981354f),
                 new Quaternion(0f, 0.7071068f, 0f, -0.7071068f), Vector3.one);
