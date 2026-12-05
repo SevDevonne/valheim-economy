@@ -12,7 +12,7 @@ namespace ValeriusLocationGenerator
     {
         private const int TerrainFormat = 1;
         private const int MaxRecords = 1024;
-        private static readonly List<Site> Sites = new List<Site>();
+        private static readonly List<Site> Sites = [];
         private static long _siteWorld;
         private static bool _sitesDirty = true;
         private static bool _siteFileLoaded;
@@ -22,13 +22,14 @@ namespace ValeriusLocationGenerator
         {
             internal string Name;
             internal Vector3 Center;
-            internal float Radius, Protection;
+            internal float PlatformRadius, ProtectionRadius;
             internal bool Clear, Smooth;
-            internal BlendProfile Profile;
-            internal float Outer => Mathf.Max(Protection, Radius + (Profile?.Maximum ?? 0f));
+            internal BlendProfile BlendProfile;
+            internal float OuterRadius => Mathf.Max(ProtectionRadius, PlatformRadius + (BlendProfile?.Maximum ?? 0f));
         }
 
-        private static bool SamePoint(Vector3 a, Vector3 b) => a.x == b.x && a.z == b.z;
+        private static bool SamePoint(Vector3 a, Vector3 b) =>
+            new Vector2(a.x, a.z).Equals(new Vector2(b.x, b.z));
         private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
         private static bool Inside(Vector3 a, Vector3 b, float radius)
         {
@@ -43,33 +44,54 @@ namespace ValeriusLocationGenerator
         private static void EnsureSites()
         {
             if (ZNet.m_loadError || ZNet.instance == null || ZNet.World == null || !ZNet.instance.IsServer() || ZoneSystem.instance == null || WorldGenerator.instance == null)
+            {
                 return;
+            }
+
             long uid = ZNet.instance.GetWorldUID();
             bool loadedNow = _siteWorld != uid || !_siteFileLoaded;
             if (loadedNow)
             {
-                Sites.Clear();
-                _siteWorld = uid;
-                _siteFileLoaded = true;
-                _sitesDirty = true;
-                try
-                {
-                    if (File.Exists(SitePath))
-                        Sites.AddRange(Decode(new ZPackage(File.ReadAllBytes(SitePath))));
-                }
-                catch (Exception ex) { _log.LogWarning(string.Format("Could not read saved location terrain: {0}", ex.Message)); }
+                ReadSites(uid);
             }
+
             if (!_sitesDirty)
+            {
                 return;
+            }
+
             _sitesDirty = false;
             var previous = Sites.ToArray();
+            var next = CollectSites(previous);
+            bool changed = previous.Length != next.Count || next.Any(s => !previous.Contains(s));
+            Sites.Clear();
+            Sites.AddRange(next.OrderBy(s => s.Name, StringComparer.Ordinal).ThenBy(s => s.Center.x).ThenBy(s => s.Center.z));
+            if (!changed)
+            {
+                if (loadedNow)
+                {
+                    RefreshTerrain(Sites);
+                }
+
+                return;
+            }
+            SaveSites();
+            RefreshTerrain(previous.Concat(Sites));
+            TerrainChanged?.Invoke();
+        }
+
+        private static List<Site> CollectSites(Site[] previous)
+        {
             var next = new List<Site>();
             List<ZDO> proxies = null;
             foreach (var instance in ZoneSystem.instance.GetLocationList())
             {
                 Definition definition = Find(instance.m_location);
                 if (definition == null)
+                {
                     continue;
+                }
+
                 if (next.Count >= MaxRecords)
                 {
                     _log.LogError("Location terrain record limit reached");
@@ -85,20 +107,8 @@ namespace ValeriusLocationGenerator
                 var natural = new NaturalTerrain(WorldGenerator.instance);
                 if (instance.m_placed)
                 {
-                    // Existing world locations store their original Y, while the proxy stores the actual placement Y.
-                    if (proxies == null)
-                    {
-                        proxies = new List<ZDO>();
-                        int index = 0;
-                        while (!ZDOMan.instance.GetAllZDOsWithPrefabIterative(ZoneSystem.instance.m_locationProxyPrefab.name, proxies, ref index))
-                        {
-                        }
-                    }
-                    ZDO proxy = proxies.Find(z => z.GetInt(ZDOVars.s_location) == definition.Name.GetStableHashCode() && SamePoint(z.GetPosition(), center));
-                    if (proxy != null)
-                        center = proxy.GetPosition();
-                    else
-                        _log.LogWarning(string.Format("Location proxy missing for terrain migration: {0}", definition.Name));
+                    proxies ??= CollectProxies();
+                    center = ResolveCenter(definition.Name, center, proxies);
                 }
                 else if (definition.SmoothTerrain)
                 {
@@ -109,47 +119,110 @@ namespace ValeriusLocationGenerator
                 {
                     Name = definition.Name,
                     Center = center,
-                    Radius = definition.PlatformRadius,
-                    Protection = definition.NoBuild ? definition.ProtectionRadius : 0f,
+                    PlatformRadius = definition.PlatformRadius,
+                    ProtectionRadius = definition.NoBuild ? definition.ProtectionRadius : 0f,
                     Clear = definition.ClearVegetation,
                     Smooth = definition.SmoothTerrain
                 };
                 if (site.Smooth)
                 {
-                    site.Profile = BlendProfile.Calculate(center, site.Radius, TargetGradient, MaximumBlend, natural);
-                    ReportBlend(center, site.Radius, site.Profile);
+                    site.BlendProfile = BlendProfile.Calculate(center, site.PlatformRadius, TargetGradient, MaximumBlend, natural);
+                    ReportBlend(center, site.PlatformRadius, site.BlendProfile);
                 }
                 next.Add(site);
             }
-            bool changed = previous.Length != next.Count || next.Any(s => !previous.Contains(s));
-            Sites.Clear();
-            Sites.AddRange(next.OrderBy(s => s.Name, StringComparer.Ordinal).ThenBy(s => s.Center.x).ThenBy(s => s.Center.z));
-            if (!changed)
+
+            return next;
+        }
+
+        private static List<ZDO> CollectProxies()
+        {
+            var proxies = new List<ZDO>();
+            int index = 0;
+            bool complete;
+
+            do
             {
-                if (loadedNow)
-                    RefreshTerrain(Sites);
-                return;
+                complete = ZDOMan.instance.GetAllZDOsWithPrefabIterative(
+                    ZoneSystem.instance.m_locationProxyPrefab.name,
+                    proxies, ref index);
             }
+            while (!complete);
+
+            return proxies;
+        }
+
+        private static Vector3 ResolveCenter(string name, Vector3 center, List<ZDO> proxies)
+        {
+            // Existing locations store their original Y, while proxies store the actual placement Y.
+            ZDO proxy = proxies.Find(z =>
+                z.GetInt(ZDOVars.s_location) == name.GetStableHashCode() &&
+                SamePoint(z.GetPosition(), center));
+
+            if (proxy != null)
+            {
+
+                return proxy.GetPosition();
+            }
+
+
+            _log.LogWarning($"Location proxy missing for terrain migration: {name}");
+            return center;
+        }
+
+        private static void ReadSites(long uid)
+        {
+            Sites.Clear();
+            _siteWorld = uid;
+            _siteFileLoaded = true;
+            _sitesDirty = true;
+
+            try
+            {
+                if (File.Exists(SitePath))
+                {
+                    Sites.AddRange(Decode(new ZPackage(File.ReadAllBytes(SitePath))));
+                }
+
+            }
+            catch (Exception ex)
+            {
+                _log.LogWarning($"Could not read saved location terrain: {ex.Message}");
+            }
+        }
+
+        private static void SaveSites()
+        {
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(SitePath));
                 string temp = SitePath + ".tmp";
+
                 var packet = new ZPackage();
                 Encode(packet);
-                using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+
+                using (var stream = new FileStream(temp, FileMode.Create,
+                    FileAccess.Write, FileShare.None))
                 {
                     byte[] bytes = packet.GetArray();
                     stream.Write(bytes, 0, bytes.Length);
                     stream.Flush(true);
                 }
+
                 if (File.Exists(SitePath))
+                {
                     File.Replace(temp, SitePath, SitePath + ".bak");
+                }
                 else
+                {
                     File.Move(temp, SitePath);
+                }
+
             }
-            catch (Exception ex) { _log.LogError(string.Format("Could not save location terrain: {0}", ex.Message)); }
-            RefreshTerrain(previous.Concat(Sites));
-            TerrainChanged?.Invoke();
+            catch (Exception ex)
+            {
+                _log.LogError($"Could not save location terrain: {ex.Message}");
+            }
         }
 
         private static void Encode(ZPackage packet)
@@ -160,24 +233,37 @@ namespace ValeriusLocationGenerator
             {
                 packet.Write(site.Name);
                 packet.Write(site.Center);
-                packet.Write(site.Radius);
-                packet.Write(site.Protection);
+                packet.Write(site.PlatformRadius);
+                packet.Write(site.ProtectionRadius);
                 packet.Write(site.Clear);
                 packet.Write(site.Smooth);
-                float[] widths = site.Profile?.Widths ?? Array.Empty<float>();
+                float[] widths = site.BlendProfile?.GetWidths() ?? Array.Empty<float>();
                 packet.Write(widths.Length);
                 foreach (float width in widths)
+                {
                     packet.Write(width);
+                }
+
             }
         }
 
         private static List<Site> Decode(ZPackage packet)
         {
             if (packet.ReadInt() != TerrainFormat)
-                throw new System.IO.InvalidDataException("Unsupported location terrain format");
+            {
+
+                throw new InvalidDataException("Unsupported location terrain format");
+            }
+
+
             int count = packet.ReadInt();
             if (count < 0 || count > MaxRecords)
-                throw new System.IO.InvalidDataException("Invalid location terrain count");
+            {
+
+                throw new InvalidDataException("Invalid location terrain count");
+            }
+
+
             var result = new List<Site>(count);
             for (int i = 0; i < count; i++)
             {
@@ -185,31 +271,58 @@ namespace ValeriusLocationGenerator
                 {
                     Name = packet.ReadString(),
                     Center = packet.ReadVector3(),
-                    Radius = packet.ReadSingle(),
-                    Protection = packet.ReadSingle(),
+                    PlatformRadius = packet.ReadSingle(),
+                    ProtectionRadius = packet.ReadSingle(),
                     Clear = packet.ReadBool(),
                     Smooth = packet.ReadBool()
                 };
                 if (site.Name.Length > 200 || !Finite(site.Center.x) || !Finite(site.Center.y) || !Finite(site.Center.z) ||
-                    !(site.Radius > 0f && site.Radius <= 250f) || !(site.Protection >= 0f && site.Protection <= 400f))
-                    throw new System.IO.InvalidDataException("Invalid location terrain footprint");
-                int length = packet.ReadInt();
-                if (site.Smooth ? length < 64 || length > 256 : length != 0)
-                    throw new System.IO.InvalidDataException("Invalid blend profile length");
-                if (site.Smooth)
+                    !(site.PlatformRadius > 0f && site.PlatformRadius <= 250f) || !(site.ProtectionRadius >= 0f && site.ProtectionRadius <= 400f))
                 {
-                    var widths = new float[length];
-                    for (int n = 0; n < length; n++)
-                    {
-                        widths[n] = packet.ReadSingle();
-                        if (!(widths[n] > 0f && widths[n] <= 150.01f))
-                            throw new System.IO.InvalidDataException("Invalid blend width");
-                    }
-                    site.Profile = new BlendProfile(widths, 0);
+
+                    throw new InvalidDataException("Invalid location terrain footprint");
                 }
+
+
+                site.BlendProfile = DecodeProfile(packet, site.Smooth);
                 result.Add(site);
             }
             return result;
+        }
+
+        private static BlendProfile DecodeProfile(ZPackage packet, bool smooth)
+        {
+            int length = packet.ReadInt();
+
+            if (smooth ? length < 64 || length > 256 : length != 0)
+            {
+
+                throw new InvalidDataException("Invalid blend profile length");
+            }
+
+
+            if (!smooth)
+            {
+
+                return null;
+            }
+
+
+            var widths = new float[length];
+
+            for (int i = 0; i < length; i++)
+            {
+                widths[i] = packet.ReadSingle();
+
+                if (!(widths[i] > 0f && widths[i] <= 150.01f))
+                {
+
+                    throw new InvalidDataException("Invalid blend width");
+                }
+
+            }
+
+            return new BlendProfile(widths, 0);
         }
 
         public static void WriteTerrain(ZPackage packet)
@@ -222,7 +335,12 @@ namespace ValeriusLocationGenerator
         {
             var next = Decode(packet);
             if (packet.GetPos() != packet.Size())
-                throw new System.IO.InvalidDataException("Unexpected terrain data");
+            {
+
+                throw new InvalidDataException("Unexpected terrain data");
+            }
+
+
             var previous = Sites.ToArray();
             Sites.Clear();
             Sites.AddRange(next);
@@ -233,58 +351,78 @@ namespace ValeriusLocationGenerator
         {
             Site[] areas = affected.ToArray();
             foreach (Heightmap map in Heightmap.GetAllHeightmaps().ToArray())
+            {
+
                 if (map != null && areas.Any(site => Intersects(map, site)))
+                {
                     map.Poke(1);
+                }
+            }
+
         }
 
         private static bool Intersects(Heightmap map, Site site)
         {
             Vector3 point = map.transform.position;
             float half = map.m_width * map.m_scale * .5f;
-            return Mathf.Abs(point.x - site.Center.x) <= half + site.Outer && Mathf.Abs(point.z - site.Center.z) <= half + site.Outer;
+            return Mathf.Abs(point.x - site.Center.x) <= half + site.OuterRadius && Mathf.Abs(point.z - site.Center.z) <= half + site.OuterRadius;
         }
 
         [HarmonyPatch(typeof(ZNet), "ServerLoadWorld")]
         private static class LoadSites
         {
+            [HarmonyPostfix]
             private static void Postfix() => EnsureSites();
         }
 
         [HarmonyPatch(typeof(ZoneSystem), "RegisterLocation")]
         private static class DirtySites
         {
+            [HarmonyPostfix]
             private static void Postfix(ZoneSystem.ZoneLocation location)
             {
                 if (Find(location) != null)
+                {
+
                     _sitesDirty = true;
+                }
+
             }
         }
 
         [HarmonyPatch(typeof(ZoneSystem), "ClearNonPlacedLocations")]
         private static class ClearSites
         {
+            [HarmonyPostfix]
             private static void Postfix() => _sitesDirty = true;
         }
 
         [HarmonyPatch(typeof(ZoneSystem), "RemoveUnplacedLocations")]
         private static class RemovedSites
         {
+            [HarmonyPostfix]
             private static void Postfix(ZoneSystem.ZoneLocation location)
             {
                 if (Find(location) != null)
+                {
+
                     _sitesDirty = true;
+                }
+
             }
         }
 
         [HarmonyPatch(typeof(ZoneSystem), "SpawnZone")]
         private static class PrepareSites
         {
+            [HarmonyPrefix]
             private static void Prefix() => EnsureSites();
         }
 
         [HarmonyPatch(typeof(ZoneSystem), "OnDestroy")]
         private static class ResetSites
         {
+            [HarmonyPrefix]
             private static void Prefix()
             {
                 Sites.Clear();
@@ -297,10 +435,15 @@ namespace ValeriusLocationGenerator
         [HarmonyPatch(typeof(Location), nameof(Location.IsInsideNoBuildLocation))]
         private static class Protection
         {
+            [HarmonyPostfix]
             private static void Postfix(Vector3 point, ref bool __result)
             {
                 if (!__result)
-                    __result = Sites.Any(site => site.Protection > 0f && Inside(point, site.Center, site.Protection));
+                {
+
+                    __result = Sites.Any(site => site.ProtectionRadius > 0f && Inside(point, site.Center, site.ProtectionRadius));
+                }
+
             }
         }
     }

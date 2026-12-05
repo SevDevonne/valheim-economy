@@ -70,7 +70,7 @@ namespace ValeriusLocationGenerator
             {
                 foreach (Site site in Sites)
                     if (site.Smooth && Intersects(__instance, site))
-                        Apply(__instance, site.Center, site.Radius, site.Profile);
+                        Apply(__instance, site.Center, site.PlatformRadius, site.BlendProfile);
             }
         }
 
@@ -123,8 +123,7 @@ namespace ValeriusLocationGenerator
     using global::System.Collections.Generic;
     using global::System;
 
-    // Sample natural terrain even in unloaded zones.
-    // This mirrors the near-field biome interpolation in HeightmapBuilder.
+    // Estimate natural terrain height in unloaded zones, including biome transitions.
     internal sealed class NaturalTerrain
     {
         private readonly WorldGenerator _world;
@@ -346,7 +345,7 @@ namespace ValeriusLocationGenerator
                     return;
                 foreach (Site site in Sites)
                 {
-                    if (!site.Clear || !Inside(point, site.Center, site.Radius))
+                    if (!site.Clear || !Inside(point, site.Center, site.PlatformRadius))
                         continue;
                     __result = true;
                     return;
