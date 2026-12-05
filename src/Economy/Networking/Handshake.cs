@@ -7,7 +7,7 @@ namespace ValeriusEconomy
 {
     internal static class Handshake
     {
-        private const string Rpc = "ValeriusEconomy_Build_v1";
+        private const string Rpc = "YAMM_Build";
         private static readonly HashSet<ZRpc> Verified = new HashSet<ZRpc>();
         internal static void Initialize() => Generator.TerrainChanged += Broadcast;
         internal static void Dispose() => Generator.TerrainChanged -= Broadcast;

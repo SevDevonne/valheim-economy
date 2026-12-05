@@ -549,7 +549,7 @@ namespace ValeriusEconomy
                 {
                     string merchant = pkg.ReadString();
                     int tier = pkg.ReadInt();
-                    PushNotice(Notice.MerchantUpgraded, MerchantIdentity.DisplayName(merchant) + " has reached Tier " + ToRoman(tier), 6f);
+                    PushNotice(Notice.MerchantUpgraded, merchant + " has reached Tier " + ToRoman(tier), 6f);
                     _nextNetworkSync = 0f;
                     return;
                 }

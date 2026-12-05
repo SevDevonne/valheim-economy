@@ -15,8 +15,8 @@ namespace ValeriusEconomy
 
         internal static void Register()
         {
-            new Terminal.ConsoleCommand("valerius_stall_height",
-                "Select the nearest loaded stall for height calibration in a disposable single-player world. Page Up/Down: 0.1m, Shift: 1m. valerius_stall_height stop restores the configured aligned height.",
+            new Terminal.ConsoleCommand("yamm_stall_height",
+                "Select the nearest loaded stall for height calibration in a disposable single-player world. Page Up/Down: 0.1m, Shift: 1m. yamm_stall_height stop restores the configured aligned height.",
                 (Terminal.ConsoleEvent)Command, isCheat: true);
         }
 
@@ -34,7 +34,7 @@ namespace ValeriusEconomy
             }
             if (args.Length != 1)
             {
-                args.Context.AddString("Usage: valerius_stall_height | valerius_stall_height stop");
+                args.Context.AddString("Usage: yamm_stall_height | yamm_stall_height stop");
                 return;
             }
             if (!CanTest())

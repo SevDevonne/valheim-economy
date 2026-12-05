@@ -180,7 +180,7 @@ namespace ValeriusEconomy
             var holder = new GameObject("LocalMailBird");
             holder.SetActive(false);
             holder.transform.SetParent(transform, false);
-            holder.transform.localPosition = new Vector3(.85f, 1.05f, 0f);
+            holder.transform.localPosition = transform.Find("MuninPerch").localPosition;
             GameObject visual = Instantiate(prefab, holder.transform, false);
             visual.transform.localPosition = Vector3.zero;
             foreach (MonoBehaviour behaviour in visual.GetComponentsInChildren<MonoBehaviour>(true))
@@ -240,7 +240,7 @@ namespace ValeriusEconomy
 
     internal static class MailboxUnlock
     {
-        internal const string PrefabName = "ValeriusMailbox";
+        internal const string PrefabName = "YAMM_Mailbox";
         private static readonly MethodInfo Discover = AccessTools.Method(typeof(Player), "AddKnownPiece", new[] { typeof(Piece) });
         private static readonly MethodInfo Refresh = AccessTools.Method(typeof(Player), "UpdateAvailablePiecesList", Type.EmptyTypes);
         private static ZNetScene _scene;

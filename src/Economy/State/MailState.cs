@@ -6,15 +6,27 @@ namespace ValeriusEconomy
 {
     public sealed class MailItem
     {
-        public string Prefab { get; set; }
-        public int Amount { get; set; }
+        public string Prefab
+        {
+            get; set;
+        }
+        public int Amount
+        {
+            get; set;
+        }
         internal MailItem Copy() => (MailItem)MemberwiseClone();
     }
 
     public sealed class MailParcel
     {
-        public long Player { get; set; }
-        public long Arrives { get; set; }
+        public long Player
+        {
+            get; set;
+        }
+        public long Arrives
+        {
+            get; set;
+        }
         public List<MailItem> Items { get; set; } = new List<MailItem>();
 
         internal MailParcel Copy()
@@ -27,9 +39,18 @@ namespace ValeriusEconomy
 
     public sealed class MailClaim
     {
-        public long Player { get; set; }
-        public string Id { get; set; }
-        public string Selected { get; set; }
+        public long Player
+        {
+            get; set;
+        }
+        public string Id
+        {
+            get; set;
+        }
+        public string Selected
+        {
+            get; set;
+        }
         public List<MailItem> Items { get; set; } = new List<MailItem>();
 
         internal MailClaim Copy()
@@ -42,8 +63,14 @@ namespace ValeriusEconomy
 
     public sealed class MailAcknowledgement
     {
-        public long Player { get; set; }
-        public string Id { get; set; }
+        public long Player
+        {
+            get; set;
+        }
+        public string Id
+        {
+            get; set;
+        }
         internal MailAcknowledgement Copy() => (MailAcknowledgement)MemberwiseClone();
     }
 

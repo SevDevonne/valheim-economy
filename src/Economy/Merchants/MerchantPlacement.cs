@@ -55,7 +55,7 @@ namespace ValeriusEconomy
 
     public sealed class MerchantTerrain : MonoBehaviour
     {
-        internal const string GeneratedKey = "ValeriusEconomy_GeneratedStall";
+        internal const string GeneratedKey = "YAMM_GeneratedStall";
 
         internal static bool TryGround(Vector3 point, out float height) => Generator.TryGround(point, out height);
 
@@ -137,7 +137,7 @@ namespace ValeriusEconomy
         private const string TraderLocation = "Vendor_BlackForest";
         private const string TraderSprite = "mapicon_trader";
         private static readonly Dictionary<string, string> Names = MerchantIdentity.Names()
-            .ToDictionary(Prefabs.Location, MerchantIdentity.DisplayName, StringComparer.Ordinal);
+            .ToDictionary(Prefabs.Location, name => name, StringComparer.Ordinal);
         private static bool _missingIcon;
         private static bool _refreshing;
         private static Dictionary<Vector3, string> _locations;

@@ -148,7 +148,7 @@
         <Item prefab="FrostCore" baseQuantity="1" maxTierQuantity="1" grandQuantityCap="2" coinsPerUnit="300" />
       </Tier>
     </Merchant>
-    <Merchant id="Mountain">
+    <Merchant id="Mountaineer">
       <Tier level="1">
         <Item prefab="Resin" baseQuantity="29" maxTierQuantity="50" grandQuantityCap="100" coinsPerUnit="8" />
         <Item prefab="Wood" baseQuantity="120" maxTierQuantity="480" grandQuantityCap="960" coinsPerUnit="2" />

@@ -60,7 +60,7 @@ namespace ValeriusEconomy
                 {
                     bool ready = State.CooldownRemainingTicks(merchantId, pid, now, ContractCooldownMinutes.Value) <= 0L;
                     if (_worldNotices.BountyReady(merchantId, pid, ready))
-                        PushNotice(Notice.BountyReady, MerchantIdentity.DisplayName(merchantId) + " has a new order.", 4.5f);
+                        PushNotice(Notice.BountyReady, merchantId + " has a new order.", 4.5f);
                 }
             }
             foreach (string id in EconomyState.Types)
@@ -69,7 +69,7 @@ namespace ValeriusEconomy
                 if (_worldNotices.TierIncreased(id, level))
                 {
                     BroadcastUpgrade(id, level);
-                    PushNotice(Notice.MerchantUpgraded, MerchantIdentity.DisplayName(id) + " has reached Tier " + ToRoman(level), 6f);
+                    PushNotice(Notice.MerchantUpgraded, id + " has reached Tier " + ToRoman(level), 6f);
                 }
             }
         }

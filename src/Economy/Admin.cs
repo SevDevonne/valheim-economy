@@ -7,20 +7,20 @@ namespace ValeriusEconomy
         private void RegisterEconomyAdminCommands()
         {
             StallHeight.Register();
-            new Terminal.ConsoleCommand("valerius_ui_gallery",
+            new Terminal.ConsoleCommand("yamm_ui_gallery",
                 "Preview economy menus (authorized admin mode). Page Down next, Page Up previous, Esc exits.",
                 (Terminal.ConsoleEvent)OpenGalleryCommand, isNetwork: true);
-            new Terminal.ConsoleCommand("valerius_ui_gallery_export",
+            new Terminal.ConsoleCommand("yamm_ui_gallery_export",
                 "Export all economy gallery screens to PNG files (authorized admin mode). Close F5 console to start.",
                 (Terminal.ConsoleEvent)OpenGalleryExportCommand, isNetwork: true);
-            new Terminal.ConsoleCommand("valerius_refresh_ui",
+            new Terminal.ConsoleCommand("yamm_refresh_ui",
                 "Rebuild the economy UI and request current server state without changing inventory or progression.",
                 (Terminal.ConsoleEvent)RefreshUiCommand, isNetwork: true);
-            new Terminal.ConsoleCommand("valerius_recovery",
-                "Inspect or retry local transaction recovery. Usage: valerius_recovery [retry]",
+            new Terminal.ConsoleCommand("yamm_recovery",
+                "Inspect or retry local transaction recovery. Usage: yamm_recovery [retry]",
                 (Terminal.ConsoleEvent)RecoveryCommand, isNetwork: true);
-            new Terminal.ConsoleCommand("valerius_reset_merchants",
-                "Reset all merchant upgrades and deposits (admin test mode). Usage: valerius_reset_merchants",
+            new Terminal.ConsoleCommand("yamm_reset_merchants",
+                "Reset all merchant upgrades and deposits (admin test mode). Usage: yamm_reset_merchants",
                 (Terminal.ConsoleEvent)ResetMerchantsCommand, isNetwork: true);
         }
 
@@ -47,7 +47,7 @@ namespace ValeriusEconomy
             }
             if (args.Length > 2 || (args.Length == 2 && args[1] != "retry"))
             {
-                args.Context.AddString("Usage: valerius_recovery [retry]");
+                args.Context.AddString("Usage: yamm_recovery [retry]");
                 return;
             }
             args.Context.AddString("Payment: " + (_paymentJournal == null ? "no journal" : _paymentJournal.Stage + " token=" + _paymentJournal.Token) + (_paymentBlocked ? " (blocked)" : ""));
@@ -111,7 +111,7 @@ namespace ValeriusEconomy
             }
             if (args.Length != 1)
             {
-                args.Context.AddString("Resets ALL merchant tiers, upgrade deposits and construction without refunds. Upgrade leaderboard counts reset; bounty deposits, normal stock and trade history are retained. Run: valerius_reset_merchants");
+                args.Context.AddString("Resets ALL merchant tiers, upgrade deposits and construction without refunds. Upgrade leaderboard counts reset; bounty deposits, normal stock and trade history are retained. Run: yamm_reset_merchants");
                 return;
             }
             if (State == null || ZNet.instance == null)

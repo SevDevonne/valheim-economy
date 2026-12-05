@@ -15,7 +15,7 @@ namespace ValeriusEconomy
     {
         public string MerchantId;
         public bool Upgrade;
-        public string GetHoverName() => MerchantIdentity.DisplayName(MerchantId) + (Upgrade ? " Development" : " Trader");
+        public string GetHoverName() => MerchantId + (Upgrade ? " Development" : " Trader");
         public float GetHoverOffset() => 0f;
         public string GetHoverText() => GetHoverName() + "\n[<color=yellow><b>E</b></color>] to interact";
         public bool Interact(Humanoid character, bool hold, bool alt)

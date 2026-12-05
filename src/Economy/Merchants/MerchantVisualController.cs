@@ -11,9 +11,9 @@ namespace ValeriusEconomy
     {
         public string MerchantId;
         public bool Upgrade;
-        private const string AppearanceKey = "ValeriusEconomy_Appearance_v7";
-        private const string ProfessionOutfitKey = "ValeriusEconomy_ProfessionOutfit_v14";
-        private const string HairColorKey = "ValeriusEconomy_HairColor_v12";
+        private const string AppearanceKey = "YAMM_Appearance";
+        private const string ProfessionOutfitKey = "YAMM_ProfessionOutfit";
+        private const string HairColorKey = "YAMM_HairColor";
 
         private void Awake()
         {
@@ -254,7 +254,7 @@ namespace ValeriusEconomy
                 MerchantName label = gameObject.AddComponent<MerchantName>();
                 float height = capsule != null && capsule.direction == 1
                     ? Mathf.Max(capsule.height, capsule.radius * 2f) : 2f;
-                label.Initialize(MerchantIdentity.DisplayName(MerchantId) + " Trader", height + config.HeightOffset);
+                label.Initialize(MerchantId + " Trader", height + config.HeightOffset);
             }
         }
 
@@ -549,11 +549,20 @@ namespace ValeriusEconomy
             RegisterMerchantPrefabs.ConfigurePiecePlacement(piece);
             RegisterMerchantPrefabs.StripTerrainComponents(prefab);
             MerchantWear.Strip(prefab);
-            RegisterMerchantPrefabs.ConfigureInteractionCollider(prefab, false);
             if (mailbox)
+            {
+                if (!MailboxModel.Build(scene, prefab))
+                {
+                    UnityEngine.Object.DestroyImmediate(prefab);
+                    return;
+                }
                 prefab.AddComponent<MailboxTerminal>();
+            }
             else
+            {
+                RegisterMerchantPrefabs.ConfigureInteractionCollider(prefab, false);
                 prefab.AddComponent<LeaderboardTerminal>();
+            }
             prefab.SetActive(true);
             RegisterMerchantPrefabs.SetFallbackIcon(scene, piece);
             PieceConfig config = new PieceConfig

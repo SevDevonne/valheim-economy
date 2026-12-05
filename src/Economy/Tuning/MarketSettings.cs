@@ -62,7 +62,8 @@ namespace ValeriusEconomy
             if (SensitivityLow > SensitivityMid || SensitivityMid > SensitivityHigh ||
                 MinimumUnitValue / Math.Min(InitialLowValue, 2d) > MaximumMultiplier)
                 throw new FormatException("Inconsistent market limits or sensitivity anchors.");
-            if (Overrides == null) Overrides = Array.Empty<MarketSensitivityOverride>();
+            if (Overrides == null)
+                Overrides = Array.Empty<MarketSensitivityOverride>();
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var item in Overrides)
             {
@@ -74,7 +75,8 @@ namespace ValeriusEconomy
         internal double Sensitivity(string prefab, int value)
         {
             var item = Overrides.FirstOrDefault(x => string.Equals(x.Prefab, prefab, StringComparison.OrdinalIgnoreCase));
-            if (item != null) return item.Sensitivity;
+            if (item != null)
+                return item.Sensitivity;
             // Use original catalogue buckets even when tuning anchors change.
             double s = .005 + .995 * Math.Log(Math.Max(1, value)) / Math.Log(3000);
             return s < .2 ? SensitivityLow : s < .4 ? (SensitivityLow + SensitivityMid) / 2 :
@@ -83,7 +85,8 @@ namespace ValeriusEconomy
         internal static MarketSettings Load(string root)
         {
             string path = Path.Combine(root, "Market.xml");
-            if (!File.Exists(path)) return new MarketSettings();
+            if (!File.Exists(path))
+                return new MarketSettings();
             var doc = new XmlDocument { XmlResolver = null };
             using (var reader = XmlReader.Create(path, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, MaxCharactersInDocument = 1000000 }))
                 doc.Load(reader);
@@ -91,11 +94,13 @@ namespace ValeriusEconomy
             if (element == null || element.Name != "EconomyTuning")
                 throw new FormatException("Expected EconomyTuning: " + path);
             var markets = element.SelectNodes("Market");
-            if (markets.Count != 1) throw new FormatException("Expected exactly one Market element.");
+            if (markets.Count != 1)
+                throw new FormatException("Expected exactly one Market element.");
             var market = (XmlElement)markets[0];
             double Read(string name)
             {
-                if (!market.HasAttribute(name)) throw new FormatException("Missing market setting: " + name);
+                if (!market.HasAttribute(name))
+                    throw new FormatException("Missing market setting: " + name);
                 double value = XmlConvert.ToDouble(market.GetAttribute(name));
                 market.RemoveAttribute(name);
                 return value;
@@ -140,7 +145,15 @@ namespace ValeriusEconomy
     [Serializable]
     public sealed class MarketSensitivityOverride
     {
-        [XmlAttribute("prefab")] public string Prefab { get; set; }
-        [XmlAttribute("sensitivity")] public double Sensitivity { get; set; }
+        [XmlAttribute("prefab")]
+        public string Prefab
+        {
+            get; set;
+        }
+        [XmlAttribute("sensitivity")]
+        public double Sensitivity
+        {
+            get; set;
+        }
     }
 }

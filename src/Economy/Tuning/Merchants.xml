@@ -5,7 +5,7 @@
     <Merchant id="Woodland" chest="ArmorRootChest" legs="ArmorRootLegs" helmet="HelmetTrollLeather" cape="CapeTrollHide" rightHand="StaffGreenRoots" leftHand="" idle="false" femaleOnly="false" model="0" />
     <Merchant id="Agricultural" chest="ArmorLeatherChest" legs="ArmorLeatherLegs" helmet="HelmetStrawHat" cape="" rightHand="Scythe" leftHand="" idle="true" femaleOnly="false" model="1" />
     <Merchant id="Beastmaster" chest="ArmorBerserkerChest" legs="ArmorBerserkerLegs" helmet="HelmetBerserkerHood" cape="CapeWolf" rightHand="BowHuntsman" leftHand="" idle="false" femaleOnly="false" model="0" />
-    <Merchant id="Mountain" chest="ArmorWolfChest" legs="ArmorWolfLegs" helmet="HelmetDrake" cape="CapeWolf" rightHand="SpearWolfFang" leftHand="" idle="true" femaleOnly="false" model="0" />
+    <Merchant id="Mountaineer" chest="ArmorWolfChest" legs="ArmorWolfLegs" helmet="HelmetDrake" cape="CapeWolf" rightHand="SpearWolfFang" leftHand="" idle="true" femaleOnly="false" model="0" />
     <Merchant id="Industrial" chest="ArmorIronChest" legs="ArmorIronLegs" helmet="" cape="" rightHand="" leftHand="Hammer" idle="false" femaleOnly="true" model="0" />
     <HairColor r="0.13" g="0.09" b="0.07" />
     <HairColor r="0.28" g="0.17" b="0.10" />

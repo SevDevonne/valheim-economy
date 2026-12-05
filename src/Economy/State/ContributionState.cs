@@ -87,8 +87,14 @@ namespace ValeriusEconomy
 
     internal readonly struct WithdrawalResult
     {
-        internal bool Success { get; }
-        internal int RefundQuantity { get; }
+        internal bool Success
+        {
+            get;
+        }
+        internal int RefundQuantity
+        {
+            get;
+        }
 
         internal WithdrawalResult(int quantity)
         {

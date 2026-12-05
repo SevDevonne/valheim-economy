@@ -15,7 +15,7 @@ namespace ValeriusEconomy
                 BuildMailbox(root);
                 return;
             }
-            string merchantName = MerchantIdentity.DisplayName(_merchant) ?? "Merchant";
+            string merchantName = _merchant ?? "Merchant";
             MerchantState merchant = !IsLeaderboard && MenuState != null ? MenuState.FindMerchant(_merchant) : null;
             bool maxDevelopment = IsDevelopment && merchant != null && merchant.Level >= Progression.MaximumTier;
             float titleX = IsDevelopment ? (maxDevelopment ? 205f : 83f) : 17f;

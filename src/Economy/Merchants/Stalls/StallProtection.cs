@@ -150,12 +150,12 @@ namespace ValeriusEconomy
     // Only the stall association and blueprint record identity are added to native pieces.
     internal static class StallInteractables
     {
-        private const string Parent = "valerius_stall_parent";
-        private const string Identity = "valerius_stall_function_id";
-        private const string Range = "valerius_stall_function_range";
-        private const string Retired = "valerius_stall_function_retired";
-        private const string Record = "valerius_stall_blueprint_record";
-        private const string Applied = "valerius_stall_applied_blueprint";
+        private const string Parent = "yamm_stall_parent";
+        private const string Identity = "yamm_stall_function_id";
+        private const string Range = "yamm_stall_function_range";
+        private const string Retired = "yamm_stall_function_retired";
+        private const string Record = "yamm_stall_blueprint_record";
+        private const string Applied = "yamm_stall_applied_blueprint";
 
         internal sealed class Part
         {

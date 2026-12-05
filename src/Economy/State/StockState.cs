@@ -37,9 +37,11 @@ namespace ValeriusEconomy
             foreach (var entry in _stocks.Records)
             {
                 var listing = MerchantBuyCatalog.Find(entry.Merchant, entry.Prefab);
-                if (listing == null) continue;
+                if (listing == null)
+                    continue;
                 int capacity = BoundedCapacity(entry.Merchant, entry.Prefab, listing.BaseStock, entry);
-                if (resetMarketCapacity) capacity = Math.Min(capacity, DynamicCapacity(entry.Merchant, entry.Prefab, listing.BaseStock));
+                if (resetMarketCapacity)
+                    capacity = Math.Min(capacity, DynamicCapacity(entry.Merchant, entry.Prefab, listing.BaseStock));
                 int remaining = Math.Max(0, Math.Min(capacity, entry.Remaining));
                 if (capacity != entry.Capacity || remaining != entry.Remaining)
                 {

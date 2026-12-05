@@ -31,7 +31,6 @@ namespace ValeriusLocationGenerator
                 _suitabilityMargin = config.Bind(LocationSettings.General, LocationSettings.SuitabilityMargin, 20f,
                     new ConfigDescription("Extra radius to inspect when preferring suitable natural terrain. Restart after changing.", new AcceptableValueRange<float>(0f, 100f), new ConfigurationManagerAttributes { IsAdminOnly = true }));
             }
-            RegisterTerrainTest();
         }
 
         public static bool IsRegistered(string name) => Definitions.ContainsKey(name);

@@ -174,7 +174,7 @@ namespace ValeriusEconomy
             var best = entries.Where(e => e.Trades > 0 && !string.IsNullOrEmpty(e.Merchant))
                 .GroupBy(e => e.Merchant).OrderByDescending(g => g.Sum(e => (long)e.Trades))
                 .ThenByDescending(g => g.Sum(e => e.TradedItems)).ThenBy(g => g.Key, StringComparer.Ordinal).FirstOrDefault();
-            return best == null ? "-" : MerchantIdentity.DisplayName(best.Key);
+            return best == null ? "-" : best.Key;
         }
 
         private bool _leaderCommodities;

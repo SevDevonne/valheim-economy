@@ -22,7 +22,7 @@ namespace ValeriusEconomy
                 label.Speak(line);
             else
                 Chat.instance.SetNpcText(target.gameObject, Vector3.up * 1.45f, 15f, 4.5f,
-                    MerchantIdentity.DisplayName(merchant) + " Trader", line, false);
+                    merchant + " Trader", line, false);
         }
 
         internal static void OpenInfo(string merchant, bool upgrade, Transform anchor = null)

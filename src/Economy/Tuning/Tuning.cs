@@ -8,19 +8,58 @@ namespace ValeriusEconomy
 {
     internal static class Tuning
     {
-        internal static CommoditiesSettings Commodities { get; }
-        internal static ShopSettings Shop { get; }
-        internal static MonstrumSettings Monstrum { get; }
-        internal static UpgradesSettings Upgrades { get; }
-        internal static BountyRewardsSettings BountyRewards { get; }
-        internal static GenerationSettings Generation { get; }
-        internal static MailSettings Mail { get; }
-        internal static ElevationSettings Elevation { get; }
-        internal static EpicLootSettings EpicLoot { get; }
-        internal static JewelcraftingSettings Jewelcrafting { get; }
-        internal static AppearanceSettings Appearance { get; }
-        internal static ProgressionSettings Progression { get; }
-        internal static DialogueSettings Dialogue { get; }
+        internal static CommoditiesSettings Commodities
+        {
+            get;
+        }
+        internal static ShopSettings Shop
+        {
+            get;
+        }
+        internal static MonstrumSettings Monstrum
+        {
+            get;
+        }
+        internal static UpgradesSettings Upgrades
+        {
+            get;
+        }
+        internal static BountyRewardsSettings BountyRewards
+        {
+            get;
+        }
+        internal static GenerationSettings Generation
+        {
+            get;
+        }
+        internal static MailSettings Mail
+        {
+            get;
+        }
+        internal static ElevationSettings Elevation
+        {
+            get;
+        }
+        internal static EpicLootSettings EpicLoot
+        {
+            get;
+        }
+        internal static JewelcraftingSettings Jewelcrafting
+        {
+            get;
+        }
+        internal static AppearanceSettings Appearance
+        {
+            get;
+        }
+        internal static ProgressionSettings Progression
+        {
+            get;
+        }
+        internal static DialogueSettings Dialogue
+        {
+            get;
+        }
 
         static Tuning()
         {
@@ -181,7 +220,10 @@ namespace ValeriusEconomy
         }
         internal sealed class CommoditiesSettings
         {
-            internal IReadOnlyList<CommodityDefinition> Items { get; }
+            internal IReadOnlyList<CommodityDefinition> Items
+            {
+                get;
+            }
 
             internal CommoditiesSettings(XmlElement row)
             {
@@ -195,10 +237,22 @@ namespace ValeriusEconomy
 
         internal sealed class ShopSettings
         {
-            internal int MinimumPremiumOffers { get; }
-            internal int MaximumPremiumOffers { get; }
-            internal IReadOnlyList<ShopDefinition> Items { get; }
-            internal IReadOnlyList<string> OrdinaryExclusions { get; }
+            internal int MinimumPremiumOffers
+            {
+                get;
+            }
+            internal int MaximumPremiumOffers
+            {
+                get;
+            }
+            internal IReadOnlyList<ShopDefinition> Items
+            {
+                get;
+            }
+            internal IReadOnlyList<string> OrdinaryExclusions
+            {
+                get;
+            }
 
             internal ShopSettings(XmlElement row)
             {
@@ -218,7 +272,10 @@ namespace ValeriusEconomy
 
         internal sealed class MonstrumSettings
         {
-            internal IReadOnlyList<MonstrumDefinition> Items { get; }
+            internal IReadOnlyList<MonstrumDefinition> Items
+            {
+                get;
+            }
 
             internal MonstrumSettings(XmlElement row)
             {
@@ -228,7 +285,10 @@ namespace ValeriusEconomy
 
         internal sealed class UpgradesSettings
         {
-            internal IReadOnlyList<UpgradeDefinition> Stages { get; }
+            internal IReadOnlyList<UpgradeDefinition> Stages
+            {
+                get;
+            }
 
             internal UpgradesSettings(XmlElement row)
             {
@@ -238,16 +298,46 @@ namespace ValeriusEconomy
 
         internal sealed class BountyRewardsSettings
         {
-            internal int GrandNumerator { get; }
-            internal int GrandDenominator { get; }
-            internal double PreferredWeight { get; }
-            internal int BulkValueLimit { get; }
-            internal int RareValueThreshold { get; }
-            internal int VeryRareValueThreshold { get; }
-            internal int RareQuantityMultiplier { get; }
-            internal int VeryRareQuantityMultiplier { get; }
-            internal int BudgetPadding { get; }
-            internal IReadOnlyDictionary<int, BountyTier> ByTier { get; }
+            internal int GrandNumerator
+            {
+                get;
+            }
+            internal int GrandDenominator
+            {
+                get;
+            }
+            internal double PreferredWeight
+            {
+                get;
+            }
+            internal int BulkValueLimit
+            {
+                get;
+            }
+            internal int RareValueThreshold
+            {
+                get;
+            }
+            internal int VeryRareValueThreshold
+            {
+                get;
+            }
+            internal int RareQuantityMultiplier
+            {
+                get;
+            }
+            internal int VeryRareQuantityMultiplier
+            {
+                get;
+            }
+            internal int BudgetPadding
+            {
+                get;
+            }
+            internal IReadOnlyDictionary<int, BountyTier> ByTier
+            {
+                get;
+            }
 
             internal BountyRewardsSettings(XmlElement row)
             {
@@ -266,16 +356,46 @@ namespace ValeriusEconomy
 
         internal sealed class GenerationSettings
         {
-            internal int Quantity { get; }
-            internal float MinimumDistance { get; }
-            internal float MaximumDistance { get; }
-            internal float MinimumSpacing { get; }
-            internal float MaximumTerrainDelta { get; }
-            internal float MinimumAltitude { get; }
-            internal float PlatformRadius { get; }
-            internal float BlendPadding { get; }
-            internal bool SmoothTerrain { get; }
-            internal IReadOnlyList<BiomeDefinition> Merchants { get; }
+            internal int Quantity
+            {
+                get;
+            }
+            internal float MinimumDistance
+            {
+                get;
+            }
+            internal float MaximumDistance
+            {
+                get;
+            }
+            internal float MinimumSpacing
+            {
+                get;
+            }
+            internal float MaximumTerrainDelta
+            {
+                get;
+            }
+            internal float MinimumAltitude
+            {
+                get;
+            }
+            internal float PlatformRadius
+            {
+                get;
+            }
+            internal float BlendPadding
+            {
+                get;
+            }
+            internal bool SmoothTerrain
+            {
+                get;
+            }
+            internal IReadOnlyList<BiomeDefinition> Merchants
+            {
+                get;
+            }
 
             internal GenerationSettings(XmlElement row)
             {
@@ -294,10 +414,22 @@ namespace ValeriusEconomy
 
         internal sealed class MailSettings
         {
-            internal int DeliveryMinutes { get; }
-            internal int PostagePerKilometre { get; }
-            internal int MinimumPostage { get; }
-            internal IReadOnlyList<MailboxMaterial> Materials { get; }
+            internal int DeliveryMinutes
+            {
+                get;
+            }
+            internal int PostagePerKilometre
+            {
+                get;
+            }
+            internal int MinimumPostage
+            {
+                get;
+            }
+            internal IReadOnlyList<MailboxMaterial> Materials
+            {
+                get;
+            }
 
             internal MailSettings(XmlElement row)
             {
@@ -310,7 +442,10 @@ namespace ValeriusEconomy
 
         internal sealed class ElevationSettings
         {
-            internal IReadOnlyList<ElevationDefinition> Stalls { get; }
+            internal IReadOnlyList<ElevationDefinition> Stalls
+            {
+                get;
+            }
 
             internal ElevationSettings(XmlElement row)
             {
@@ -320,9 +455,18 @@ namespace ValeriusEconomy
 
         internal sealed class EpicLootSettings
         {
-            internal int EnchantingMaterials { get; }
-            internal int AugmentingMaterials { get; }
-            internal IReadOnlyDictionary<int, EpicLootTier> ByTier { get; }
+            internal int EnchantingMaterials
+            {
+                get;
+            }
+            internal int AugmentingMaterials
+            {
+                get;
+            }
+            internal IReadOnlyDictionary<int, EpicLootTier> ByTier
+            {
+                get;
+            }
 
             internal EpicLootSettings(XmlElement row)
             {
@@ -334,8 +478,14 @@ namespace ValeriusEconomy
 
         internal sealed class JewelcraftingSettings
         {
-            internal IReadOnlyDictionary<int, GemTier> ByTier { get; }
-            internal IReadOnlyList<string> Gems { get; }
+            internal IReadOnlyDictionary<int, GemTier> ByTier
+            {
+                get;
+            }
+            internal IReadOnlyList<string> Gems
+            {
+                get;
+            }
 
             internal JewelcraftingSettings(XmlElement row)
             {
@@ -346,9 +496,18 @@ namespace ValeriusEconomy
 
         internal sealed class AppearanceSettings
         {
-            internal int Revision { get; }
-            internal IReadOnlyList<AppearanceDefinition> Merchants { get; }
-            internal IReadOnlyList<ColorDefinition> HairColors { get; }
+            internal int Revision
+            {
+                get;
+            }
+            internal IReadOnlyList<AppearanceDefinition> Merchants
+            {
+                get;
+            }
+            internal IReadOnlyList<ColorDefinition> HairColors
+            {
+                get;
+            }
 
             internal AppearanceSettings(XmlElement row)
             {
@@ -360,7 +519,10 @@ namespace ValeriusEconomy
 
         internal sealed class DialogueSettings
         {
-            internal IReadOnlyDictionary<MerchantId, IReadOnlyList<string>> Lines { get; }
+            internal IReadOnlyDictionary<MerchantId, IReadOnlyList<string>> Lines
+            {
+                get;
+            }
 
             internal DialogueSettings(XmlElement row)
             {
@@ -381,10 +543,22 @@ namespace ValeriusEconomy
 
         internal sealed class ProgressionSettings
         {
-            internal IReadOnlyList<GateDefinition> Gates { get; }
-            internal int GrandTier { get; }
-            internal int ThrivingEconomyTier { get; }
-            internal int MailTier { get; }
+            internal IReadOnlyList<GateDefinition> Gates
+            {
+                get;
+            }
+            internal int GrandTier
+            {
+                get;
+            }
+            internal int ThrivingEconomyTier
+            {
+                get;
+            }
+            internal int MailTier
+            {
+                get;
+            }
             private readonly Dictionary<int, int> _discounts = new Dictionary<int, int>();
 
             internal ProgressionSettings(XmlElement row)
@@ -420,14 +594,38 @@ namespace ValeriusEconomy
         }
         internal class CommodityDefinition
         {
-            internal MerchantId Merchant { get; }
-            internal string Prefab { get; }
-            internal int UnlockTier { get; }
-            internal int BaseQuantity { get; }
-            internal int MaxTierQuantity { get; }
-            internal int GrandQuantityCap { get; }
-            internal int CoinsPerUnit { get; }
-            internal bool GrandOnly { get; }
+            internal MerchantId Merchant
+            {
+                get;
+            }
+            internal string Prefab
+            {
+                get;
+            }
+            internal int UnlockTier
+            {
+                get;
+            }
+            internal int BaseQuantity
+            {
+                get;
+            }
+            internal int MaxTierQuantity
+            {
+                get;
+            }
+            internal int GrandQuantityCap
+            {
+                get;
+            }
+            internal int CoinsPerUnit
+            {
+                get;
+            }
+            internal bool GrandOnly
+            {
+                get;
+            }
 
             internal CommodityDefinition(MerchantId merchant, int tier, XmlElement row)
             {
@@ -444,12 +642,30 @@ namespace ValeriusEconomy
 
         internal sealed class ShopDefinition
         {
-            internal MerchantId Merchant { get; }
-            internal string Prefab { get; }
-            internal int UnlockTier { get; }
-            internal int BaseUnitPrice { get; }
-            internal int BaseStock { get; }
-            internal bool Premium { get; }
+            internal MerchantId Merchant
+            {
+                get;
+            }
+            internal string Prefab
+            {
+                get;
+            }
+            internal int UnlockTier
+            {
+                get;
+            }
+            internal int BaseUnitPrice
+            {
+                get;
+            }
+            internal int BaseStock
+            {
+                get;
+            }
+            internal bool Premium
+            {
+                get;
+            }
 
             internal ShopDefinition(MerchantId merchant, int tier, bool premium, XmlElement row)
             {
@@ -464,8 +680,14 @@ namespace ValeriusEconomy
 
         internal sealed class MonstrumDefinition : CommodityDefinition
         {
-            internal int BaseUnitPrice { get; }
-            internal int BaseStock { get; }
+            internal int BaseUnitPrice
+            {
+                get;
+            }
+            internal int BaseStock
+            {
+                get;
+            }
 
             internal MonstrumDefinition(int tier, XmlElement row)
                 : base(MerchantId.Beastmaster, tier, row)
@@ -477,9 +699,18 @@ namespace ValeriusEconomy
 
         internal sealed class UpgradeMaterial
         {
-            internal string Prefab { get; }
-            internal string Name { get; }
-            internal int Amount { get; }
+            internal string Prefab
+            {
+                get;
+            }
+            internal string Name
+            {
+                get;
+            }
+            internal int Amount
+            {
+                get;
+            }
 
             internal UpgradeMaterial(XmlElement row)
             {
@@ -491,8 +722,14 @@ namespace ValeriusEconomy
 
         internal sealed class UpgradeDefinition
         {
-            internal int FromTier { get; }
-            internal IReadOnlyList<UpgradeMaterial> Materials { get; }
+            internal int FromTier
+            {
+                get;
+            }
+            internal IReadOnlyList<UpgradeMaterial> Materials
+            {
+                get;
+            }
 
             internal UpgradeDefinition(XmlElement row)
             {
@@ -503,11 +740,26 @@ namespace ValeriusEconomy
 
         internal sealed class BountyTier
         {
-            internal int Tier { get; }
-            internal int MinimumReward { get; }
-            internal int MaximumReward { get; }
-            internal int StandardSlots { get; }
-            internal int GrandSlots { get; }
+            internal int Tier
+            {
+                get;
+            }
+            internal int MinimumReward
+            {
+                get;
+            }
+            internal int MaximumReward
+            {
+                get;
+            }
+            internal int StandardSlots
+            {
+                get;
+            }
+            internal int GrandSlots
+            {
+                get;
+            }
 
             internal BountyTier(XmlElement row)
             {
@@ -521,8 +773,14 @@ namespace ValeriusEconomy
 
         internal sealed class BiomeDefinition
         {
-            internal MerchantId Id { get; }
-            internal string Biome { get; }
+            internal MerchantId Id
+            {
+                get;
+            }
+            internal string Biome
+            {
+                get;
+            }
 
             internal BiomeDefinition(XmlElement row)
             {
@@ -533,9 +791,18 @@ namespace ValeriusEconomy
 
         internal sealed class MailboxMaterial
         {
-            internal string Prefab { get; }
-            internal int Amount { get; }
-            internal bool Recover { get; }
+            internal string Prefab
+            {
+                get;
+            }
+            internal int Amount
+            {
+                get;
+            }
+            internal bool Recover
+            {
+                get;
+            }
 
             internal MailboxMaterial(XmlElement row)
             {
@@ -547,8 +814,14 @@ namespace ValeriusEconomy
 
         internal sealed class ElevationDefinition
         {
-            internal string Blueprint { get; }
-            internal float Offset { get; }
+            internal string Blueprint
+            {
+                get;
+            }
+            internal float Offset
+            {
+                get;
+            }
 
             internal ElevationDefinition(XmlElement row)
             {
@@ -559,11 +832,26 @@ namespace ValeriusEconomy
 
         internal sealed class EpicLootAmounts
         {
-            internal int Dust { get; }
-            internal int Essence { get; }
-            internal int Reagent { get; }
-            internal int Shard { get; }
-            internal int Runestone { get; }
+            internal int Dust
+            {
+                get;
+            }
+            internal int Essence
+            {
+                get;
+            }
+            internal int Reagent
+            {
+                get;
+            }
+            internal int Shard
+            {
+                get;
+            }
+            internal int Runestone
+            {
+                get;
+            }
 
             internal EpicLootAmounts(XmlElement row)
             {
@@ -577,12 +865,30 @@ namespace ValeriusEconomy
 
         internal sealed class EpicLootTier
         {
-            internal int Tier { get; }
-            internal EpicRarity Rarity { get; }
-            internal EpicRarity BonusRarity { get; }
-            internal int BonusChance { get; }
-            internal EpicLootAmounts Standard { get; }
-            internal EpicLootAmounts Grand { get; }
+            internal int Tier
+            {
+                get;
+            }
+            internal EpicRarity Rarity
+            {
+                get;
+            }
+            internal EpicRarity BonusRarity
+            {
+                get;
+            }
+            internal int BonusChance
+            {
+                get;
+            }
+            internal EpicLootAmounts Standard
+            {
+                get;
+            }
+            internal EpicLootAmounts Grand
+            {
+                get;
+            }
 
             internal EpicLootTier(XmlElement row)
             {
@@ -598,9 +904,18 @@ namespace ValeriusEconomy
 
         internal sealed class GemTier
         {
-            internal int Tier { get; }
-            internal int Standard { get; }
-            internal int Grand { get; }
+            internal int Tier
+            {
+                get;
+            }
+            internal int Standard
+            {
+                get;
+            }
+            internal int Grand
+            {
+                get;
+            }
 
             internal GemTier(XmlElement row)
             {
@@ -612,21 +927,66 @@ namespace ValeriusEconomy
 
         internal sealed class AppearanceDefinition
         {
-            internal MerchantId Id { get; }
-            internal string Chest { get; }
-            internal string Legs { get; }
-            internal string Helmet { get; }
-            internal string Cape { get; }
-            internal string RightHand { get; }
-            internal string LeftHand { get; }
-            internal bool Idle { get; }
-            internal bool FemaleOnly { get; }
-            internal int Model { get; }
-            internal bool Randomize { get; }
-            internal string Hair { get; }
-            internal string Beard { get; }
-            internal float Facing { get; }
-            internal float HeightOffset { get; }
+            internal MerchantId Id
+            {
+                get;
+            }
+            internal string Chest
+            {
+                get;
+            }
+            internal string Legs
+            {
+                get;
+            }
+            internal string Helmet
+            {
+                get;
+            }
+            internal string Cape
+            {
+                get;
+            }
+            internal string RightHand
+            {
+                get;
+            }
+            internal string LeftHand
+            {
+                get;
+            }
+            internal bool Idle
+            {
+                get;
+            }
+            internal bool FemaleOnly
+            {
+                get;
+            }
+            internal int Model
+            {
+                get;
+            }
+            internal bool Randomize
+            {
+                get;
+            }
+            internal string Hair
+            {
+                get;
+            }
+            internal string Beard
+            {
+                get;
+            }
+            internal float Facing
+            {
+                get;
+            }
+            internal float HeightOffset
+            {
+                get;
+            }
 
             internal AppearanceDefinition(XmlElement row, XmlElement defaults)
             {
@@ -650,9 +1010,18 @@ namespace ValeriusEconomy
 
         internal sealed class ColorDefinition
         {
-            internal float Red { get; }
-            internal float Green { get; }
-            internal float Blue { get; }
+            internal float Red
+            {
+                get;
+            }
+            internal float Green
+            {
+                get;
+            }
+            internal float Blue
+            {
+                get;
+            }
 
             internal ColorDefinition(XmlElement row)
             {
@@ -664,10 +1033,22 @@ namespace ValeriusEconomy
 
         internal sealed class GateDefinition
         {
-            internal int Tier { get; }
-            internal string Key { get; }
-            internal string Boss { get; }
-            internal string Trophy { get; }
+            internal int Tier
+            {
+                get;
+            }
+            internal string Key
+            {
+                get;
+            }
+            internal string Boss
+            {
+                get;
+            }
+            internal string Trophy
+            {
+                get;
+            }
 
             internal GateDefinition(XmlElement row)
             {

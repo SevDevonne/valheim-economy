@@ -29,12 +29,10 @@ namespace ValeriusEconomy
         internal const string Woodland = "Woodland";
         internal const string Agricultural = "Agricultural";
         internal const string Beastmaster = "Beastmaster";
-        // Prefab and blueprint identifier.
-        internal const string MountaineerKey = "Mountain";
         internal const string Industrial = "Industrial";
         internal const string Mountaineer = "Mountaineer";
 
-        private static readonly string[] Keys = { Woodland, Agricultural, Beastmaster, MountaineerKey, Industrial };
+        private static readonly string[] Keys = { Woodland, Agricultural, Beastmaster, Mountaineer, Industrial };
 
         internal static bool TryParse(string name, out MerchantId id)
         {
@@ -48,7 +46,6 @@ namespace ValeriusEconomy
 
         internal static string Name(MerchantId id) => Keys[(int)id];
 
-        internal static string DisplayName(string name) => name == MountaineerKey ? Mountaineer : name;
         internal static string[] Names() => (string[])Keys.Clone();
     }
 }
@@ -61,12 +58,12 @@ namespace ValeriusEconomy
         internal const string Sign = "sign";
         internal const string Workbench = "piece_workbench";
         internal const string Hammer = "Hammer";
-        internal const string Leaderboard = "ValeriusLeaderboard";
-        internal const string MerchantPrefix = "ValeriusMerchant_";
-        internal const string StallPrefix = "ValeriusStall_";
-        internal const string LocationPrefix = "ValeriusLocation_";
+        internal const string Leaderboard = "YAMM_Leaderboard";
+        internal const string MerchantPrefix = "YAMM_Merchant_";
+        internal const string StallPrefix = "YAMM_Stall_";
+        internal const string LocationPrefix = "YAMM_Location_";
         internal const string DevelopmentSuffix = "_UpgradeStation";
-        internal const string MerchantGroup = "ValeriusMerchant";
+        internal const string MerchantGroup = "YAMM_Merchant";
         internal const string TrophyPrefix = "Trophy";
 
         internal static string Merchant(string name, bool development = false) =>

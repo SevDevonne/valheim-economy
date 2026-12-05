@@ -20,11 +20,10 @@ namespace ValeriusEconomy
         private float _nextFunctionCheck;
         private bool _ownedFunctions;
         private string _blueprintStamp;
-        private const string PaintKey = "valerius_stall_paint";
+        private const string PaintKey = "yamm_stall_paint";
         private PaintSnapshot _paint;
         private string _paintStamp;
         private Vector3 _paintOffset;
-        private float _elevation;
         private float _correction;
         private MerchantTerminal _trader;
         private Vector3 _traderMarker;
@@ -101,7 +100,6 @@ namespace ValeriusEconomy
             _paintStamp = null;
             _loadedState = -1;
             _loadedBlueprint = null;
-            _elevation = 0f;
             _correction = 0f;
             AutomaticElevation = 0f;
             ResetTerminals();
@@ -277,7 +275,6 @@ namespace ValeriusEconomy
             // Correct construction pieces saved before footprint centring.
             if (state == 0)
                 _blueprintStamp += ":centered";
-            _elevation = elevation;
             _correction = correction;
             AutomaticElevation = automaticElevation;
             _nextFunctionCheck = 0f;
@@ -296,19 +293,6 @@ namespace ValeriusEconomy
         {
             file = _loadedState < 0 ? null : StallBlueprints.ForState(MerchantId, _loadedState);
             return _structure != null && file != null && _view != null && _view.IsValid() && _view.IsOwner();
-        }
-
-        internal string PlacementDiagnostics()
-        {
-            Vector3 p = transform.position;
-            bool hasGround = MerchantTerrain.TryGround(p, out float height);
-            string ground = hasGround ? height.ToString("0.00") : "unloaded";
-            string gap = hasGround ? (p.y - height).ToString("+0.00;-0.00;0.00") : "unknown";
-            int wear = GetComponentsInChildren<WearNTear>(true).Length;
-            string blueprint = "not loaded";
-            if (_structure != null)
-                blueprint = $"{Path.GetFileName(_loadedBlueprint)}, native pieces={_functions.Count}, local pieces={_structure.transform.childCount}";
-            return $"{MerchantId}: anchor=({p.x:0.00}, {p.z:0.00}, {p.y:0.00}), terrain Y={ground}, anchor gap={gap}m, blueprint offset={_elevation:0.00}m (automatic={AutomaticElevation:0.00}m, correction={_correction:0.00}m), WearNTear={wear}, blueprint {blueprint}";
         }
 
         private static bool IsTerminalMarker(string prefab) =>

@@ -6,7 +6,7 @@
     <Merchant id="Woodland" biome="BlackForest" />
     <Merchant id="Agricultural" biome="Meadows" />
     <Merchant id="Beastmaster" biome="BlackForest" />
-    <Merchant id="Mountain" biome="Mountain" />
+    <Merchant id="Mountaineer" biome="Mountain" />
     <Merchant id="Industrial" biome="Plains" />
   </Generation>
 </EconomyTuning>

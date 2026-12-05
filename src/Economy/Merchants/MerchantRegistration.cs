@@ -119,7 +119,7 @@ namespace ValeriusEconomy
             SetFallbackIcon(scene, piece);
             var cfg = new PieceConfig
             {
-                Name = MerchantIdentity.DisplayName(merchant) + " Stall",
+                Name = merchant + " Stall",
                 Description = "Merchant, development table and tiered stall structure",
                 PieceTable = Prefabs.Hammer,
                 Category = "Misc",
@@ -168,7 +168,8 @@ namespace ValeriusEconomy
         internal static void RemoveSign(GameObject prefab)
         {
             Sign sign = prefab.GetComponent<Sign>();
-            if (sign == null) return;
+            if (sign == null)
+                return;
             // Disable text only; the sign hierarchy also contains visible geometry.
             if (sign.m_textWidget != null)
                 sign.m_textWidget.enabled = false;
@@ -179,12 +180,14 @@ namespace ValeriusEconomy
         {
             foreach (TerrainModifier modifier in prefab.GetComponentsInChildren<TerrainModifier>(true))
             {
-                if (disableFirst) modifier.enabled = false;
+                if (disableFirst)
+                    modifier.enabled = false;
                 UnityEngine.Object.DestroyImmediate(modifier);
             }
             foreach (TerrainOp operation in prefab.GetComponentsInChildren<TerrainOp>(true))
             {
-                if (disableFirst) operation.enabled = false;
+                if (disableFirst)
+                    operation.enabled = false;
                 UnityEngine.Object.DestroyImmediate(operation);
             }
         }
@@ -241,7 +244,7 @@ namespace ValeriusEconomy
             if (manager == null)
                 throw new System.InvalidOperationException("Jotunn ZoneManager unavailable");
             ZoneManager.OnVanillaLocationsAvailable += RegisterLocations;
-            new Terminal.ConsoleCommand("valerius_find_merchants", "List generated merchant coordinates in the local or hosted world.",
+            new Terminal.ConsoleCommand("yamm_find_merchants", "List generated merchant coordinates in the local or hosted world.",
                 (Terminal.ConsoleEvent)FindMerchantLocations, isCheat: true);
         }
 
@@ -309,32 +312,22 @@ namespace ValeriusEconomy
                 args.Context.AddString("Merchant location lookup requires a locally hosted world.");
                 return;
             }
-            args.Context.AddString("Economy build: " + typeof(Plugin).Assembly.ManifestModule.ModuleVersionId);
-            args.Context.AddString("Merchant placement diagnostics: anchor, terrain, wear and blueprint offsets");
+            var locations = ZoneSystem.instance.GetLocationList();
             foreach (string merchant in EconomyState.Types)
             {
                 string name = Prefabs.Location(merchant);
-                var definition = ZoneSystem.instance.m_locations.Find(x => x != null && x.m_prefabName == name);
-                if (definition == null)
-                {
-                    args.Context.AddString(name + ": not registered");
-                    continue;
-                }
-                int count = 0;
-                foreach (var location in ZoneSystem.instance.GetLocationList())
+                bool found = false;
+                foreach (var location in locations)
                 {
                     if (location.m_location == null || location.m_location.m_prefabName != name)
                         continue;
-                    count++;
                     Vector3 p = location.m_position;
-                    args.Context.AddString($"{name}: X={p.x:0}, Z={p.z:0}, Y={p.y:0} (placed={location.m_placed}) | goto {p.x:0} {p.z:0}");
-                    args.Context.AddString(Generator.DescribeTerrain(name, p));
+                    args.Context.AddString($"{merchant} Merchant: goto {p.x:0} {p.z:0}");
+                    found = true;
                 }
-                if (count == 0)
-                    args.Context.AddString($"{name}: registered, no generated locations (quantity={definition.m_quantity})");
+                if (!found)
+                    args.Context.AddString($"{merchant} Merchant: Not found");
             }
-            foreach (MerchantStallController stall in UnityEngine.Object.FindObjectsByType<MerchantStallController>(FindObjectsSortMode.None))
-                args.Context.AddString(stall.PlacementDiagnostics());
         }
 
         internal static void Dispose()

@@ -10,8 +10,8 @@ namespace ValeriusEconomy
     public partial class Plugin
     {
 
-        private const string RequestRpc = "ValeriusEconomy_Request_v6";
-        private const string ReplyRpc = "ValeriusEconomy_Reply_v6";
+        private const string RequestRpc = "YAMM_Request";
+        private const string ReplyRpc = "YAMM_Reply";
         private ZRoutedRpc _registeredRpc;
         private readonly RequestLimiter _requestLimiter = new RequestLimiter();
         private long _clientWorld;

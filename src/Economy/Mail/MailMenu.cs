@@ -81,7 +81,7 @@ namespace ValeriusEconomy
             {
                 string selected = merchant;
                 AddButton(modal, new Rect(25, merchantY + row++ * pitch, width - 50, 37),
-                    MerchantIdentity.DisplayName(selected),
+                    selected,
                     () => SelectMailMerchant(selected), available);
             }
             if (unlocked.Length == 0)

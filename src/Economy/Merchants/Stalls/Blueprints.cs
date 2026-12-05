@@ -14,7 +14,7 @@ namespace ValeriusEconomy
     {
         internal static string ForState(string merchant, int state) => state == 0
             ? "merchant_under_construction.blueprint"
-            : (merchant.Equals(MerchantIdentity.MountaineerKey, StringComparison.OrdinalIgnoreCase) ? "mountaineer" : merchant.ToLowerInvariant())
+            : merchant.ToLowerInvariant()
                 + "_tier" + state + ".blueprint";
 
         private static readonly Dictionary<string, string> PathsByName = new Dictionary<string, string>(StringComparer.Ordinal);

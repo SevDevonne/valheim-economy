@@ -8,15 +8,36 @@ namespace ValeriusEconomy
     public sealed class CommodityMarketEntry
     {
         internal CommodityMarketEntry Copy() => (CommodityMarketEntry)MemberwiseClone();
-        public string Prefab { get; set; }
-        public double LogMultiplier { get; set; }
-        public double PressureStreak { get; set; }
+        public string Prefab
+        {
+            get; set;
+        }
+        public double LogMultiplier
+        {
+            get; set;
+        }
+        public double PressureStreak
+        {
+            get; set;
+        }
         public double BountyScale { get; set; } = 1;
         public double ShopScale { get; set; } = 1;
-        public double Completed { get; set; }
-        public double Expired { get; set; }
-        public double Sold { get; set; }
-        public double NormalSalesRate { get; set; }
+        public double Completed
+        {
+            get; set;
+        }
+        public double Expired
+        {
+            get; set;
+        }
+        public double Sold
+        {
+            get; set;
+        }
+        public double NormalSalesRate
+        {
+            get; set;
+        }
     }
 
     public partial class EconomyState
@@ -30,7 +51,10 @@ namespace ValeriusEconomy
                 entry => entry.Prefab, entry => entry.Copy(), StringComparer.OrdinalIgnoreCase);
         }
         public MarketSettings MarketTuning { get; set; } = new MarketSettings();
-        public long MarketUpdatedUtcTicks { get; set; }
+        public long MarketUpdatedUtcTicks
+        {
+            get; set;
+        }
 
         internal bool MarketEnabled(int tier) => MarketTuning.Enabled && Tuning.Progression.HasThrivingEconomy(tier);
         internal bool MarketEnabled(string merchant) => MarketEnabled(Tier(merchant));
@@ -39,7 +63,8 @@ namespace ValeriusEconomy
         private CommodityMarketEntry EnsureMarketEntry(string prefab)
         {
             var entry = MarketEntry(prefab);
-            if (entry != null) return entry;
+            if (entry != null)
+                return entry;
             entry = new CommodityMarketEntry { Prefab = prefab };
             _market.Add(entry);
             return entry;
@@ -54,7 +79,8 @@ namespace ValeriusEconomy
         private static int MarketBaseValue(string prefab)
         {
             int value = BountyCatalog.BaseUnitValue(prefab);
-            if (value > 0) return value;
+            if (value > 0)
+                return value;
             return MerchantBuyCatalog.CommodityBasePrice(prefab);
         }
         internal double MinimumMarketFactor(string prefab)
@@ -72,7 +98,8 @@ namespace ValeriusEconomy
         internal int ShopUnitPrice(BuyListing listing, int level)
         {
             double basis = (double)listing.BaseUnitPrice * (100 - Tuning.Progression.PurchaseDiscount(level)) / 100.0 * MarketTuning.ShopPriceFactor;
-            if (!MarketEnabled(level)) return PositiveInt(Math.Ceiling(basis));
+            if (!MarketEnabled(level))
+                return PositiveInt(Math.Ceiling(basis));
             int start = PositiveInt(Math.Ceiling(basis * Clamp(1, MinimumMarketFactor(listing.Prefab), MarketTuning.MaximumMultiplier)));
             double low = Math.Min(start, Math.Ceiling(start * MarketTuning.MinimumMultiplier));
             double high = Math.Max(start, Math.Floor(start * MarketTuning.MaximumMultiplier));
@@ -86,20 +113,27 @@ namespace ValeriusEconomy
 
         internal void RecordMarketOutcome(AssignedContract assignment, bool success)
         {
-            if (!MarketEnabled(assignment.Tier) || !MarketEnabled(assignment.Merchant)) return;
+            if (!MarketEnabled(assignment.Tier) || !MarketEnabled(assignment.Merchant))
+                return;
             var contract = BountyCatalog.FromAssignment(assignment);
-            if (contract?.Items == null) return;
+            if (contract?.Items == null)
+                return;
             foreach (string prefab in contract.Items.Select(x => x.Prefab).Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                if (BountyCatalog.BaseUnitValue(prefab) <= 0) continue;
+                if (BountyCatalog.BaseUnitValue(prefab) <= 0)
+                    continue;
                 var entry = EnsureMarketEntry(prefab);
-                if (success) entry.Completed++; else entry.Expired++;
+                if (success)
+                    entry.Completed++;
+                else
+                    entry.Expired++;
             }
         }
         // Count committed sales only, never reservations or rejected/unaffordable requests.
         internal void RecordShopSale(string merchant, string prefab, int amount)
         {
-            if (amount > 0 && MarketEnabled(merchant)) EnsureMarketEntry(prefab).Sold += amount;
+            if (amount > 0 && MarketEnabled(merchant))
+                EnsureMarketEntry(prefab).Sold += amount;
         }
         internal Action MarketSaleCheckpoint(string prefab)
         {
@@ -107,7 +141,8 @@ namespace ValeriusEconomy
             return () =>
             {
                 _market.Remove(prefab);
-                if (previous != null) _market.Add(previous);
+                if (previous != null)
+                    _market.Add(previous);
             };
         }
         internal void InitializeMarketClock(long now, int refreshMinutes)
@@ -136,13 +171,16 @@ namespace ValeriusEconomy
             var k = MarketTuning;
             double dt = Math.Max(1d / 3600, TimeSpan.FromTicks(Math.Max(0, now - MarketUpdatedUtcTicks)).TotalHours);
             MarketUpdatedUtcTicks = now;
-            if (!k.Enabled) return;
+            if (!k.Enabled)
+                return;
             // Only merchants with Thriving Economy contribute to the shared market.
             var shopGroups = MerchantBuyCatalog.All.Where(x => MarketEnabled(x.Merchant) && x.UnlockTier <= Tier(x.Merchant) && MerchantBuyCatalog.IsRegistered(x))
                 .GroupBy(x => x.Prefab, StringComparer.OrdinalIgnoreCase).ToDictionary(x => x.Key, x => x.ToArray(), StringComparer.OrdinalIgnoreCase);
-            foreach (var prefab in shopGroups.Keys) EnsureMarketEntry(prefab);
+            foreach (var prefab in shopGroups.Keys)
+                EnsureMarketEntry(prefab);
             var bountyPrefabs = new HashSet<string>(BountyCatalog.MarketPrefabs(this), StringComparer.OrdinalIgnoreCase);
-            foreach (var prefab in bountyPrefabs) EnsureMarketEntry(prefab);
+            foreach (var prefab in bountyPrefabs)
+                EnsureMarketEntry(prefab);
             foreach (var x in _market.Records)
             {
                 double exposure = x.Completed + x.Expired;
@@ -152,7 +190,8 @@ namespace ValeriusEconomy
                 if (shop)
                     foreach (var row in rows)
                     {
-                        if (row.Premium && !IsPremiumOffered(row.Merchant, row.Prefab)) continue;
+                        if (row.Premium && !IsPremiumOffered(row.Merchant, row.Prefab))
+                            continue;
                         offered += StockCapacity(row.Merchant, row.Prefab, row.BaseStock);
                         offeredBase += row.BaseStock * k.ShopStockFactor;
                     }
@@ -186,8 +225,11 @@ namespace ValeriusEconomy
             {
                 x.LogMultiplier = ClampMarketLog(x.Prefab, Valid(x.LogMultiplier));
                 x.PressureStreak = Valid(x.PressureStreak);
-                x.BountyScale = Scale(x.BountyScale); x.ShopScale = Clamp(Valid(x.ShopScale, 1), 1, 4);
-                x.Completed = Math.Max(0, Valid(x.Completed)); x.Expired = Math.Max(0, Valid(x.Expired)); x.Sold = Math.Max(0, Valid(x.Sold));
+                x.BountyScale = Scale(x.BountyScale);
+                x.ShopScale = Clamp(Valid(x.ShopScale, 1), 1, 4);
+                x.Completed = Math.Max(0, Valid(x.Completed));
+                x.Expired = Math.Max(0, Valid(x.Expired));
+                x.Sold = Math.Max(0, Valid(x.Sold));
                 x.NormalSalesRate = Math.Max(0, Valid(x.NormalSalesRate));
             }
         }
@@ -200,7 +242,8 @@ namespace ValeriusEconomy
         internal bool MarkMarketViewed(string merchant, long player, string contractId, long now)
         {
             var offer = FindAssignment(merchant, player);
-            if (offer == null || offer.MarketViewed || offer.ContractId != contractId || offer.ExpiresUtcTicks <= now) return false;
+            if (offer == null || offer.MarketViewed || offer.ContractId != contractId || offer.ExpiresUtcTicks <= now)
+                return false;
             offer.MarketViewed = true;
             return true;
         }

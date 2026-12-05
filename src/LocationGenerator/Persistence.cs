@@ -212,15 +212,6 @@ namespace ValeriusLocationGenerator
             return result;
         }
 
-        public static string DescribeTerrain(string name, Vector3 point)
-        {
-            EnsureSites();
-            Site site = FindSite(name, point);
-            if (site == null)
-                return "No persistent footprint";
-            return $"platform={site.Radius:0.0}m, Y={site.Center.y:0.00}, blend={(site.Profile?.Minimum ?? 0f):0.0} to {(site.Profile?.Maximum ?? 0f):0.0}m, no-build={site.Protection:0.0}m";
-        }
-
         public static void WriteTerrain(ZPackage packet)
         {
             EnsureSites();
