@@ -304,18 +304,13 @@ namespace ValeriusYAMM
                 return;
             }
 
-            // Only the ZDO owner sets equipment; clients read the synced fields.
-            if (rootView.IsValid() && rootView.IsOwner() && ObjectDB.instance != null)
-            {
-                SetAppearance(rootView.GetZDO(), gear, config);
-            }
-
             ConfigureHeldItemIdle(idleAnimator, config);
             if (!HideOriginalSign(anchor, 4f))
             {
                 UnityEngine.Object.Destroy(anchor);
                 return;
             }
+            StartCoroutine(InitializeAppearance(rootView, gear, config));
             if (rootView.IsValid())
             {
                 MerchantName label = gameObject.AddComponent<MerchantName>();
@@ -339,6 +334,31 @@ namespace ValeriusYAMM
             .ToDictionary(row => MerchantIdentity.Name(row.Id), StringComparer.Ordinal);
         private static readonly Vector3[] HairColors = Tuning.Appearance.HairColors
             .Select(row => new Vector3(row.Red, row.Green, row.Blue)).ToArray();
+
+        private static global::System.Collections.IEnumerator InitializeAppearance(ZNetView view, VisEquipment gear, Tuning.AppearanceDefinition appearance)
+        {
+            while (view != null && gear != null)
+            {
+                if (view.IsValid())
+                {
+                    ZDO zdo = view.GetZDO();
+                    if (view.IsOwner() && ObjectDB.instance != null)
+                    {
+                        SetAppearance(zdo, gear, appearance);
+                        yield break;
+                    }
+
+                    if (zdo.GetInt(AppearanceKey) == 1 &&
+                        zdo.GetInt(HairColorKey) == 1 &&
+                        zdo.GetInt(ProfessionOutfitKey) == Tuning.Appearance.Revision)
+                    {
+                        yield break;
+                    }
+                }
+
+                yield return new WaitForSeconds(0.25f);
+            }
+        }
 
         private static void SetAppearance(ZDO zdo, VisEquipment gear, Tuning.AppearanceDefinition appearance)
         {
