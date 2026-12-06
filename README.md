@@ -1,5 +1,6 @@
 # Yet Another Merchant Mod
-<img width="100%" alt="Building Showcase" src="https://github.com/user-attachments/assets/999faa08-e834-47ac-9350-01938b742cb1" />
+<img width="100%" alt="Building Showcase" src="https://github.com/user-attachments/assets/18152a5f-da3b-45ae-8d89-5752b10617cb" />
+
 
 Adds 5 upgradable merchants with 25 unique buildings, bounties, shops, and a dynamic economy where player trading shapes prices, stock, and bounty requirements.
 
@@ -7,11 +8,16 @@ Discover the Woodland, Agricultural, Beastmaster, Mountaineer, and Industrial me
 
 | | |
 | :--- | :--- |
-| <img width="700" alt="Bounties and shops" src="https://github.com/user-attachments/assets/41e11bb1-ab54-4aea-93e3-58b23a430c50" /> | **Bounties & Shops**<br>Fulfil personal bounties to earn coins and additional rewards, and spend your earnings on merchant goods. Bounties are unique to each player, while shop stock is shared and replenishes periodically. |
-| <img width="700" alt="Leaderboard" src="https://github.com/user-attachments/assets/e9da5ca2-a062-404c-86ee-73b0fade9379" /> | **Leaderboard**<br>See who leads in earnings, resource contributions, completed bounties, and investment in merchant development. |
-| <img width="700" alt="Grand Bounties" src="https://github.com/user-attachments/assets/ab6e8c54-e8b3-4b46-a1cf-06069c19563d" /> | **Grand Bounties *(Tier IV)***<br>25% chance of a more demanding bounty with larger rewards. |
-| <img width="700" alt="Thriving Economy" src="https://github.com/user-attachments/assets/522ee107-d7cb-49e4-83bd-f443c1172ad8" /> | **Thriving Economy *(Tier VI)***<br>Player trading activity dynamically influences shop prices, stock availability, and bounty requirements. |
-| <img width="700" alt="Munin Mailbox" src="https://github.com/user-attachments/assets/482c83c0-3cc6-45f7-9cd9-4d60eb098d47" /> | **Munin Mailbox *(Tier VII)***<br>Build a Munin Mailbox to complete bounties and order goods without leaving your base, subject to a postage fee and delivery time. |
+| <img width="700" alt="Bounties and shops" src="https://github.com/user-attachments/assets/09350a55-f853-4b83-81d2-453678de055a" />
+ | **Bounties & Shops**<br>Fulfil personal bounties to earn coins and additional rewards, and spend your earnings on merchant goods. Bounties are unique to each player, while shop stock is shared and replenishes periodically. |
+| <img width="700" alt="Leaderboard" src="https://github.com/user-attachments/assets/fc355b97-d250-4e69-9eb5-f9ea595a07a0" />
+| **Leaderboard**<br>See who leads in earnings, resource contributions, completed bounties, and investment in merchant development. |
+| <img width="700" alt="Grand Bounties" src="https://github.com/user-attachments/assets/4f48bc73-ccc9-4475-8327-1dccb107ffae" />
+ | **Grand Bounties *(Tier IV)***<br>25% chance of a more demanding bounty with larger rewards. |
+| <img width="700" alt="Thriving Economy" src="https://github.com/user-attachments/assets/984dd15a-f935-4d4e-b8a2-c34248d522d1" />
+ | **Thriving Economy *(Tier VI)***<br>Player trading activity dynamically influences shop prices, stock availability, and bounty requirements. |
+| <img width="700" alt="Munin Mailbox" src="https://github.com/user-attachments/assets/8b8c1a70-0885-4d7c-b455-f53b537adf08" />
+ | **Munin Mailbox *(Tier VII)***<br>Build a Munin Mailbox to complete bounties and order goods without leaving your base, subject to a postage fee and delivery time. |
 
 <details>
 <summary>How do I find or place merchants?</summary>
