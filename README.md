@@ -8,16 +8,11 @@ Discover the Woodland, Agricultural, Beastmaster, Mountaineer, and Industrial me
 
 | | |
 | :--- | :--- |
-| <img width="700" alt="Bounties and shops" src="https://github.com/user-attachments/assets/09350a55-f853-4b83-81d2-453678de055a" />
- | **Bounties & Shops**<br>Fulfil personal bounties to earn coins and additional rewards, and spend your earnings on merchant goods. Bounties are unique to each player, while shop stock is shared and replenishes periodically. |
-| <img width="700" alt="Leaderboard" src="https://github.com/user-attachments/assets/fc355b97-d250-4e69-9eb5-f9ea595a07a0" />
-| **Leaderboard**<br>See who leads in earnings, resource contributions, completed bounties, and investment in merchant development. |
-| <img width="700" alt="Grand Bounties" src="https://github.com/user-attachments/assets/4f48bc73-ccc9-4475-8327-1dccb107ffae" />
- | **Grand Bounties *(Tier IV)***<br>25% chance of a more demanding bounty with larger rewards. |
-| <img width="700" alt="Thriving Economy" src="https://github.com/user-attachments/assets/984dd15a-f935-4d4e-b8a2-c34248d522d1" />
- | **Thriving Economy *(Tier VI)***<br>Player trading activity dynamically influences shop prices, stock availability, and bounty requirements. |
-| <img width="700" alt="Munin Mailbox" src="https://github.com/user-attachments/assets/8b8c1a70-0885-4d7c-b455-f53b537adf08" />
- | **Munin Mailbox *(Tier VII)***<br>Build a Munin Mailbox to complete bounties and order goods without leaving your base, subject to a postage fee and delivery time. |
+| <img width="700" alt="Bounties and shops" src="https://github.com/user-attachments/assets/09350a55-f853-4b83-81d2-453678de055a" /> | **Bounties & Shops**<br>Fulfil personal bounties to earn coins and additional rewards, and spend your earnings on merchant goods. Bounties are unique to each player, while shop stock is shared and replenishes periodically. |
+| <img width="700" alt="Leaderboard" src="https://github.com/user-attachments/assets/fc355b97-d250-4e69-9eb5-f9ea595a07a0" /> | **Leaderboard**<br>See who leads in earnings, resource contributions, completed bounties, and investment in merchant development. |
+| <img width="700" alt="Grand Bounties" src="https://github.com/user-attachments/assets/4f48bc73-ccc9-4475-8327-1dccb107ffae" /> | **Grand Bounties *(Tier IV)***<br>25% chance of a more demanding bounty with larger rewards. |
+| <img width="700" alt="Thriving Economy" src="https://github.com/user-attachments/assets/984dd15a-f935-4d4e-b8a2-c34248d522d1" /> | **Thriving Economy *(Tier VI)***<br>Player trading activity dynamically influences shop prices, stock availability, and bounty requirements. |
+| <img width="700" alt="Munin Mailbox" src="https://github.com/user-attachments/assets/8b8c1a70-0885-4d7c-b455-f53b537adf08" /> | **Munin Mailbox *(Tier VII)***<br>Build a Munin Mailbox to complete bounties and order goods without leaving your base, subject to a postage fee and delivery time. |
 
 <details>
 <summary>How do I find or place merchants?</summary>
