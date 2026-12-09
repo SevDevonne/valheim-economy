@@ -168,7 +168,6 @@ namespace ValeriusYAMM
             Save();
             DisposeNativeMenu();
             MerchantGeneration.Dispose();
-            Handshake.Dispose();
         }
         private void OnApplicationQuit() => Save();
 

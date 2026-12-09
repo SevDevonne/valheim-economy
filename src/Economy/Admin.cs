@@ -7,8 +7,11 @@ namespace ValeriusYAMM
         private void RegisterEconomyAdminCommands()
         {
             new Terminal.ConsoleCommand("yamm_ui_gallery",
-                "Export all economy gallery screens to PNG files (authorized admin mode). Close F5 console to start.",
+                "Export all economy gallery screens to JPG and Lienzo designs (authorized admin mode). Close F5 console to start.",
                 (Terminal.ConsoleEvent)OpenGalleryExportCommand, isNetwork: true);
+            new Terminal.ConsoleCommand("yamm_ui_capture",
+                "Toggle continuous UI capture. Usage: yamm_ui_capture [stop]",
+                (Terminal.ConsoleEvent)CaptureUiCommand, isNetwork: false);
             new Terminal.ConsoleCommand("yamm_reset_merchants",
                 "Reset all merchant upgrades and deposits (admin test mode). Usage: yamm_reset_merchants",
                 (Terminal.ConsoleEvent)ResetMerchantsCommand, isNetwork: true);

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
-using ValeriusLocationGenerator;
 
 namespace ValeriusYAMM
 {
@@ -9,37 +8,12 @@ namespace ValeriusYAMM
     {
         private const string Rpc = "YAMM_Build";
         private static readonly HashSet<ZRpc> Verified = new HashSet<ZRpc>();
-        internal static void Initialize() => Generator.TerrainChanged += Broadcast;
-        internal static void Dispose() => Generator.TerrainChanged -= Broadcast;
-
-        private static void Broadcast()
-        {
-            if (ZNet.instance == null || !ZNet.instance.IsServer())
-            {
-                return;
-            }
-
-            foreach (ZNetPeer peer in ZNet.instance.GetPeers().ToArray())
-            {
-                if (!peer.IsReady() || !Verified.Contains(peer.m_rpc))
-                {
-                    continue;
-                }
-
-                SendPacket(peer.m_rpc, true);
-            }
-        }
-
-        private static void SendPacket(ZRpc rpc, bool server)
+        private static void SendPacket(ZRpc rpc)
         {
             try
             {
                 var packet = new ZPackage();
                 packet.Write(ModIdentity.Version);
-                if (server)
-                {
-                    Generator.WriteTerrain(packet);
-                }
 
                 rpc.Invoke(Rpc, packet);
             }
@@ -62,10 +36,6 @@ namespace ValeriusYAMM
                 {
                     Plugin.Log.LogWarning(string.Format("Economy version mismatch. Local={0}, remote={1}", ModIdentity.Version, remote.Length <= 64 ? remote : "invalid version"));
                     return;
-                }
-                if (!ZNet.instance.IsServer())
-                {
-                    Generator.ReadTerrain(packet);
                 }
 
                 if (packet.GetPos() != packet.Size())
@@ -94,9 +64,9 @@ namespace ValeriusYAMM
         private static class Send
         {
             [HarmonyPrefix]
-            private static void Prefix(ZNet __instance, ZRpc rpc)
+            private static void Prefix(ZRpc rpc)
             {
-                SendPacket(rpc, __instance.IsServer());
+                SendPacket(rpc);
             }
         }
 

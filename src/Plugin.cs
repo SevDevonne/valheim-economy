@@ -6,6 +6,7 @@ using Jotunn.Utils;
 namespace ValeriusYAMM
 {
     [BepInDependency(Jotunn.Main.ModGuid)]
+    [BepInDependency(ValeriusLocationGenerator.LocationGeneratorPlugin.Guid, "1.0.0")]
     [NetworkCompatibility(CompatibilityLevel.EveryoneMustHaveMod, VersionStrictness.Patch)]
     [BepInPlugin(ModIdentity.Guid, ModIdentity.Name, ModIdentity.Version)]
     public partial class Plugin : BaseUnityPlugin
@@ -24,9 +25,7 @@ namespace ValeriusYAMM
             Log = Logger;
             Tuning.Check(Progression.MaximumTier);
             BindSettings();
-            ValeriusLocationGenerator.Generator.Initialize();
             MerchantGeneration.Initialize();
-            Handshake.Initialize();
             RegisterEconomyAdminCommands();
             InitializeNativeMenu();
             InitializeCatalogs();

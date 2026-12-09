@@ -72,7 +72,7 @@ namespace ValeriusYAMM
             _galleryAwaitConsole = global::Console.IsVisible();
             ShowGalleryPage(0);
             _galleryExportRequested = export;
-            args.Context.AddString(export ? "Close the console with F5 to export all gallery screenshots. Esc cancels." :
+            args.Context.AddString(export ? "Close the console with F5 to export gallery screenshots and Lienzo designs. Esc cancels." :
                 "UI gallery: close the console with F5. Page Down next, Page Up previous, Esc exits. Preview only.");
         }
 

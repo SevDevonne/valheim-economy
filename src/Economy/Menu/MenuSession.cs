@@ -305,17 +305,19 @@ namespace ValeriusYAMM
             "Mail_Box", "Mail_Selection", "Mail_Purchase", "Mail_Bounty", "Mail_Contributions", "Mail_Received"
         };
 
-        private RectInt GalleryCaptureBounds()
+        private RectTransform GalleryCapturePanel()
         {
             RectTransform panel = IsMailbox && _nativeBody != null
                 ? _nativeBody.transform.Find("Economy_Modal")?.GetComponent<RectTransform>()
                 : _nativeRoot == null ? null : _nativeRoot.GetComponent<RectTransform>();
             if (panel == null || !panel.gameObject.activeInHierarchy)
-            {
+                throw new InvalidOperationException("Gallery panel is not visible.");
+            return panel;
+        }
 
-                throw new System.InvalidOperationException("Gallery panel is not visible.");
-            }
-
+        private RectInt GalleryCaptureBounds()
+        {
+            RectTransform panel = GalleryCapturePanel();
             Canvas canvas = panel.GetComponentInParent<Canvas>();
             Canvas rootCanvas = canvas == null ? null : canvas.rootCanvas;
             Camera camera = rootCanvas == null || rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay
@@ -365,6 +367,8 @@ namespace ValeriusYAMM
                 CloseGallery();
                 yield break;
             }
+            var exporter = new GalleryDesignExporter();
+            int failedDesigns = 0;
             for (int page = 0; page < GalleryPageCount; page++)
             {
                 if (!GalleryActive || generation != _galleryExportGeneration)
@@ -413,8 +417,17 @@ namespace ValeriusYAMM
                     CloseGallery();
                     yield break;
                 }
+                try
+                {
+                    exporter.Export(GalleryCapturePanel(), (page + 1).ToString("00") + "_" + GalleryScreenshotNames[page], folder);
+                }
+                catch (Exception ex)
+                {
+                    failedDesigns++;
+                    Log.LogError($"Gallery design export failed for {GalleryScreenshotNames[page]}: {ex}");
+                }
             }
-            string message = "Gallery screenshots saved to " + folder;
+            string message = "Gallery screenshots and Lienzo designs saved to " + folder + (failedDesigns > 0 ? $" ({failedDesigns} design exports failed; see log)" : "");
             Log.LogInfo(message);
             global::Console.instance?.AddString(message);
             CloseGallery();
