@@ -65,12 +65,14 @@ For multiplayer, install the same mod version on the server and all clients.
 
 ## Source code & issues
 
-[GitHub repository](https://github.com/SevDevonne/REPOSITORY) · [Bug reports and suggestions](https://github.com/SevDevonne/REPOSITORY/issues)
+[GitHub repository](https://github.com/SevDevonne/valheim-economy) · [Bug reports and suggestions](https://github.com/SevDevonne/valheim-economy/issues)
 
 ## Changelog
 
-### 1.0.0 - 1.0.1
+### 1.0.2
+- Mod is correctly packaged and gihub links no longer dead. Whoops.
 
+### 1.0.0 - 1.0.1
 - Initial release.
 - Merchants are no longer naked when discovered by clients on a multiplayer server.
 - Made README pretty
