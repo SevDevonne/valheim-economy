@@ -686,10 +686,10 @@ try {
                      Exclude="$(RuntimeAssetRoot)/**/ModConfig.props;$(RuntimeAssetRoot)/**/ModConfig.jsonc;$(RuntimeAssetRoot)/**/ModConfig.json;$(RuntimeAssetRoot)/**/ModConfig.generated.props;$(ModConfigFile)"
                      Condition="Exists('$(RuntimeAssetRoot)')" />
     </ItemGroup>
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(PackageDirectory)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(PackageDirectory)/plugins" />
     <Copy SourceFiles="@(ReleaseMetadata)" DestinationFolder="$(PackageDirectory)" />
     <Copy SourceFiles="@(ReleaseAssets)"
-          DestinationFiles="@(ReleaseAssets->'$(PackageDirectory)/assets/%(RecursiveDir)%(Filename)%(Extension)')"
+          DestinationFiles="@(ReleaseAssets->'$(PackageDirectory)/plugins/assets/%(RecursiveDir)%(Filename)%(Extension)')"
           Condition="'@(ReleaseAssets)' != ''" />
     <ZipDirectory SourceDirectory="$(PackageDirectory)"
                   DestinationFile="$(ReleaseDirectory)/$(ModPackageName)-$(ModVersion).zip" Overwrite="true" />
