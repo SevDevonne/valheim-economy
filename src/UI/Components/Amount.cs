@@ -1,63 +1,13 @@
-using ValeriusUI;
-using static ValeriusUI.UI;
-using System;
-using Jotunn.Managers;
 using UnityEngine;
 using UnityEngine.UI;
+using Jotunn.Managers;
+
+using static ValeriusUI.UI;
 
 namespace ValeriusYAMM
 {
     public partial class Plugin
     {
-        private static void NativeGate(Transform parent, Rect rect, string label, bool met, string iconPrefab = null)
-        {
-            Transform row = AddContainer(parent, rect).transform;
-            if (!string.IsNullOrEmpty(iconPrefab))
-            {
-                AddIcon(row, new Rect(7, 2, 28, 28), iconPrefab);
-            }
-
-            Text gateLabel = AddText(row, new Rect(47, 0, rect.width - 105, rect.height), label, 17, false, met ? NativeDisabledText : Color.white);
-            if (met)
-            {
-                NativeStrikeText(gateLabel);
-            }
-
-            NativeTierDisc(row, new Rect(rect.width - 39f + (NativeIndicatorSize - NativeTierIndicatorSize) / 2f,
-                (rect.height - NativeTierIndicatorSize) / 2f, NativeTierIndicatorSize, NativeTierIndicatorSize),
-                met ? NativeHeadingColor : NativeInactiveTierColor);
-        }
-
-        private static GameObject NativeMarkerFace(Transform parent, Rect rect, int tier, int current, bool highlightNext)
-        {
-            GameObject marker = AddContainer(parent, rect, false);
-            Image hit = marker.AddComponent<Image>();
-            hit.color = NativeHitArea;
-            Color face = NativeInactiveTierColor;
-            if (tier == current)
-            {
-                face = NativeActiveTierColor;
-            }
-            else if (tier < current)
-            {
-                face = Color.Lerp(NativeHeadingColor, NativeProgressTrack, NativeMutedTierBlend);
-            }
-            bool outlined = tier == current || (highlightNext && tier == current + 1);
-            NativeTierDisc(marker.transform, new Rect(0, 0, rect.width, rect.height), face, outlined);
-            return marker;
-        }
-
-        private void NativeTierMarker(Transform parent, Rect rect, int tier, int current, Text hint, bool highlightNext = false)
-        {
-            GameObject marker = NativeMarkerFace(parent, rect, tier, current, highlightNext);
-            NativeMarkerTooltip(marker, hint, () => "Tier " + ToRoman(tier) + "  " +
-                BountyCatalog.CommodityCount(_merchant, tier) + " commodities");
-        }
-
-        private void NativeProgressFooter(Transform parent, Rect rect, float ratio)
-        {
-            NativeProgress(parent, rect, ratio, Mathf.Min(99, Mathf.FloorToInt(Mathf.Clamp01(ratio) * 100f)) + "% Complete");
-        }
 
         private enum CoinAmountLayout
         {

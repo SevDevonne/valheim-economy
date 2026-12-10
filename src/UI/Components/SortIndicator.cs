@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using Jotunn.Managers;
 using UnityEngine;
 using UnityEngine.UI;
 

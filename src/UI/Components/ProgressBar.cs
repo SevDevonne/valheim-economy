@@ -1,6 +1,4 @@
-using System;
 using System.Collections.Generic;
-using Jotunn.Managers;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -8,8 +6,6 @@ namespace ValeriusUI
 {
     internal static partial class UI
     {
-
-
         private static readonly Dictionary<Sprite, Sprite> NativeAmberProgressSprites = new Dictionary<Sprite, Sprite>();
 
         private static readonly Dictionary<Sprite, Sprite> NativeNeutralProgressSprites = new Dictionary<Sprite, Sprite>();
@@ -111,6 +107,14 @@ namespace ValeriusUI
             };
             bar.Set(ratio, caption);
             return bar;
+
+        }
+
+        internal static void NativeProgressFooter(Transform parent, Rect rect, float ratio)
+        {
+            NativeProgress(parent, rect, ratio,
+                Mathf.Min(99, Mathf.FloorToInt(Mathf.Clamp01(ratio) * 100f)) + "% Complete");
         }
     }
+
 }
