@@ -11,6 +11,7 @@ namespace ValeriusYAMM
 {
     public partial class Plugin
     {
+        private static Sprite _mailSprite;
         private void BuildPrompt(Transform root)
         {
             if (!IsMenuOpen || MenuState == null || IsLeaderboard)

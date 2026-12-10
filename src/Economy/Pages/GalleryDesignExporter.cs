@@ -7,7 +7,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Security.Cryptography;
-using System.Text.RegularExpressions;
+using UnityEngine.EventSystems;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -18,7 +18,7 @@ namespace ValeriusYAMM
     internal sealed class GalleryDesignExporter
     {
         private string _directory;
-        private string _category, _source;
+        private string _source;
         private RectTransform _assetOwner;
         private Graphic _stateTarget;
         private readonly List<Dictionary<string, object>> _variants = new List<Dictionary<string, object>>();
@@ -27,10 +27,11 @@ namespace ValeriusYAMM
         private static readonly Dictionary<string, string> _assets = new Dictionary<string, string>();
         private static readonly HashSet<string> Prompts = new HashSet<string>();
         private RectTransform _root;
-        private bool _visibleOnly;
+        private readonly List<Dictionary<string, object>> _unity = new List<Dictionary<string, object>>();
+        private readonly Dictionary<Transform, int> _ids = new Dictionary<Transform, int>();
         private List<Dictionary<string, object>> _elements;
         private readonly Dictionary<Sprite, string> _sprites = new Dictionary<Sprite, string>();
-        internal static string DesignFolder => Path.Combine(BepInEx.Paths.ConfigPath, "ValeriusYAMM", "UI Gallery", "Design Library");
+        internal static string DesignFolder => Path.Combine(BepInEx.Paths.ConfigPath, "ValeriusYAMM", "UI Gallery", "Inspected Designs");
         private static string Hash(byte[] bytes)
         {
             using (var sha = SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
@@ -75,56 +76,44 @@ namespace ValeriusYAMM
 
         private static string Relative(string folder, string path) => Uri.UnescapeDataString(new Uri(folder.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar).MakeRelativeUri(new Uri(path)).ToString());
         private static string Label(string source, string name) => Safe((string.IsNullOrEmpty(source) ? "" : source + "_") + name);
-        private static string DesignPath(RectTransform root, string title, string key, bool component, string state = null, string source = null)
+        internal void Export(RectTransform root, string title, string folder)
         {
-            string category = component ? Category(root) : "Menus";
-            string folder = Path.Combine(DesignFolder, category);
-            // Identity is the visual key, never the instance name or source.
-            if (Directory.Exists(folder))
-            {
-                string existing = Directory.GetFiles(folder, "*_" + key.Substring(0, 24) + ".editorgui.json").FirstOrDefault();
-                if (existing != null) return existing;
-            }
-            string name = component ? ComponentLabel(root) : title;
-            return Path.Combine(folder, Label(source ?? Source(root), name) + "_" + key.Substring(0, 24) + ".editorgui.json");
+            ExportHierarchy(root, title, "YAMM", false);
         }
 
-        private static string ComponentLabel(RectTransform root)
-        {
-            var selectable = root.GetComponent<Selectable>();
-            var image = selectable != null ? selectable.targetGraphic as Image : root.GetComponent<Image>();
-            return image != null && image.sprite != null ? image.sprite.name : Category(root).TrimEnd('s');
-        }
-
-        internal void Export(RectTransform root, string title, string folder, string fingerprint = null, bool component = false)
+        internal void ExportHierarchy(RectTransform root, string title, string category, bool manual)
         {
             Canvas.ForceUpdateCanvases();
             IndexItemIcons();
             _root = root;
-            _visibleOnly = fingerprint != null;
-            _category = component ? Category(root) : "Menus";
-            _source = fingerprint == null ? "YAMM" : Source(root);
-            string key = fingerprint ?? Hash(title);
-            string path = DesignPath(root, title, key, component, source: _source);
-            _directory = Path.GetDirectoryName(path);
+            _source = manual ? Source(root) : "YAMM";
+            _directory = Path.Combine(DesignFolder, category);
             Directory.CreateDirectory(_directory);
-            if (_assets.Count == 0 && Directory.Exists(DesignFolder))
+            if (_assets.Count == 0)
                 foreach (string asset in Directory.GetFiles(DesignFolder, "*.png", SearchOption.AllDirectories))
                 {
                     string name = Path.GetFileNameWithoutExtension(asset);
                     string hash = name.Substring(name.LastIndexOf('_') + 1);
                     if (hash.Length == 64) _assets[hash] = asset;
                 }
+            string stem = Label(_source, title);
+            if (string.IsNullOrWhiteSpace(stem)) stem = "UI";
+            string path = Path.Combine(_directory, stem + ".editorgui.json");
+            // Manual captures never overwrite an earlier variant of the same menu.
+            if (manual)
+                for (int i = 2; File.Exists(path); i++)
+                    path = Path.Combine(_directory, stem + "_" + i + ".editorgui.json");
             _variants.Clear();
-            if (component) ExportStates(root, title, key);
-            WriteDesign(path, component ? ComponentLabel(root) : title, null);
-            if (!component && fingerprint == null)
-                foreach (var child in Components(root).ToArray())
-                {
-                    string childKey = Fingerprint(child, true);
-                    if (!Exists(child, child.name, childKey, true))
-                        new GalleryDesignExporter().Export(child, child.name, folder, childKey, true);
-                }
+            _unity.Clear();
+            _ids.Clear();
+            WriteDesign(path, title, null);
+            ExportUnity(path);
+            if (manual && root.GetComponent<Selectable>() != null)
+            {
+                ExportStates(root, title, Hash(path));
+                if (_variants.Count > 0)
+                    WriteDesign(path.Replace(".editorgui.json", "_States.editorgui.json"), title + " States", null);
+            }
         }
 
         private void WriteDesign(string path, string title, string state)
@@ -177,13 +166,7 @@ namespace ValeriusYAMM
                 ["title"] = title, ["width"] = width, ["height"] = height, ["background"] = new[] {0,0,0,0},
                 ["elements"] = _elements, ["next_id"] = _elements.Count + 1
             };
-            bool first = !File.Exists(path);
             File.WriteAllText(path, Json(doc), new UTF8Encoding(false));
-            var entry = new Dictionary<string, object> { ["design"] = Relative(DesignFolder,path), ["source"] = string.IsNullOrEmpty(_source) ? "Unidentified or vanilla" : _source, ["category"] = _category, ["root"] = _root.name, ["state"] = state ?? "Captured", ["assets"] = _elements.Where(e => e.ContainsKey("image")).Select(e => e["image"]).Distinct().ToArray() };
-            // Append one record for each newly exported design.
-            string metadata = Path.Combine(DesignFolder, "manifest.jsonl");
-            string record = Json(entry);
-            if (first) File.AppendAllText(metadata, record + Environment.NewLine, new UTF8Encoding(false));
             Plugin.Log.LogInfo("Exported " + Path.GetFileName(path));
         }
 
@@ -192,7 +175,7 @@ namespace ValeriusYAMM
             var control = root.GetComponent<Selectable>();
             if (control == null || control.targetGraphic == null) return;
             if ((control is Dropdown || control is TMP_Dropdown) && Prompts.Add(key + ":dropdown"))
-                Plugin.Log.LogInfo("UI capture: open " + title + " normally to capture its expanded menu.");
+                Plugin.Log.LogInfo("UI inspector: open " + title + " normally to capture its expanded menu.");
             _stateTarget = control.targetGraphic;
             try
             {
@@ -219,26 +202,11 @@ namespace ValeriusYAMM
                     }
                 }
                 else if (Prompts.Add(key))
-                    Plugin.Log.LogInfo("UI capture: hover/select " + title + " normally to capture custom visual states.");
+                    Plugin.Log.LogInfo("UI inspector: hover/select " + title + " normally to capture custom visual states.");
             }
             finally { _stateTarget = null; _stateColor = null; _stateSprite = null; }
         }
 
-        internal bool Exists(RectTransform root, string title, string key, bool component) => File.Exists(DesignPath(root,title,key,component));
-
-        internal static bool Visible(RectTransform rect)
-        {
-            if (!rect.gameObject.activeInHierarchy) return false;
-            foreach (var group in rect.GetComponentsInParent<CanvasGroup>())
-            {
-                if (group.alpha <= .01f) return false;
-                if (group.ignoreParentGroups) break;
-            }
-            return true;
-        }
-
-        private static string Role(string name) => Regex.Replace(name.Replace("(Clone)", ""), @"\d+", "#").Trim();
-        private static int Quant(float value) => Mathf.RoundToInt(value / 4f);
         private static readonly HashSet<Sprite> ItemIcons = new HashSet<Sprite>();
         private static ObjectDB _iconDatabase;
         private static bool _iconsIndexed;
@@ -276,104 +244,6 @@ namespace ValeriusYAMM
             return false;
         }
 
-        private static string SpriteKey(Image image)
-        {
-            var sprite = image.overrideSprite != null ? image.overrideSprite : image.sprite;
-            if (sprite == null || sprite.texture == null) return "";
-            return sprite.texture.name + ":" + sprite.name + ":" + sprite.rect.ToString();
-        }
-
-        // Ignore changing labels and values, normalise geometry, collapse repeated sibling templates.
-        internal static string Fingerprint(RectTransform rect, bool component = false)
-        {
-            var b = new StringBuilder();
-            if (!component) b.Append(Role(rect.name)).Append('|').Append(Quant(rect.rect.width)).Append('|').Append(Quant(rect.rect.height));
-            else b.Append(Category(rect));
-            var control = rect.GetComponent<Selectable>();
-            if (control != null)
-            {
-                b.Append('|').Append(control.GetType().Name).Append('|').Append(control.transition);
-                if (control.transition == Selectable.Transition.SpriteSwap)
-                {
-                    var states = control.spriteState;
-                    foreach (var sprite in new[] {states.highlightedSprite, states.pressedSprite, states.selectedSprite, states.disabledSprite})
-                        b.Append('|').Append(sprite == null ? "" : sprite.name + ":" + sprite.rect.ToString());
-                }
-            }
-            var graphic = rect.GetComponent<Graphic>();
-            if (graphic != null && graphic.enabled)
-            {
-                b.Append('|').Append(graphic.GetType().Name);
-                if (ContentGraphic(graphic)) b.Append("|item-content");
-                else
-                {
-                    // Selectable target colours can change with hover/press; use the configured palette instead.
-                    var selectable = rect.GetComponentInParent<Selectable>();
-                    if (selectable != null && selectable.targetGraphic == graphic && selectable.transition == Selectable.Transition.ColorTint)
-                        b.Append('|').Append(Json(Rgba(selectable.colors.normalColor))).Append('|').Append(Json(Rgba(selectable.colors.highlightedColor))).Append('|').Append(Json(Rgba(selectable.colors.pressedColor))).Append('|').Append(Json(Rgba(selectable.colors.selectedColor))).Append('|').Append(Json(Rgba(selectable.colors.disabledColor))).Append('|').Append(selectable.colors.colorMultiplier);
-                    else b.Append('|').Append(Json(Rgba(graphic.color)));
-                    if (graphic is Image image) b.Append('|').Append(image.type).Append('|').Append(selectable != null && selectable.targetGraphic == graphic && selectable.transition == Selectable.Transition.SpriteSwap && image.sprite != null ? image.sprite.name : SpriteKey(image));
-                    if (graphic is TMP_Text tmp) b.Append('|').Append(tmp.font == null ? "" : tmp.font.name).Append('|').Append(Quant(tmp.fontSize)).Append('|').Append(tmp.alignment).Append('|').Append(tmp.fontStyle);
-                    if (graphic is UnityEngine.UI.Text text) b.Append('|').Append(text.font == null ? "" : text.font.name).Append('|').Append(Quant(text.fontSize)).Append('|').Append(text.alignment).Append('|').Append(text.fontStyle);
-                }
-            }
-            foreach (var uiComponent in rect.GetComponents<Component>())
-                if (uiComponent is Selectable || uiComponent is LayoutGroup || uiComponent is ScrollRect || uiComponent is Mask || uiComponent is RectMask2D)
-                    b.Append('|').Append(uiComponent.GetType().Name);
-            var children = new HashSet<string>();
-            foreach (Transform child in rect)
-            {
-                if (!(child is RectTransform r) || (!Visible(r) && !(component && IsOverlay(r)))) continue;
-                var childGraphic = r.GetComponent<Graphic>();
-                if (component && childGraphic != null && ContentGraphic(childGraphic)) continue;
-                string key = Fingerprint(r, component);
-                if (children.Add(key))
-                {
-                    b.Append('|').Append(key);
-                    if (!component) b.Append('@').Append(Quant(r.anchoredPosition.x)).Append(',').Append(Quant(r.anchoredPosition.y));
-                }
-            }
-            return Hash(b.ToString());
-        }
-
-        internal static IEnumerable<RectTransform> Roots(RectTransform rect)
-        {
-            if (!Visible(rect) || rect.rect.width < 1 || rect.rect.height < 1) yield break;
-            // Canvas wrappers often contain multiple independently opened windows.
-            if (rect.GetComponent<Selectable>() != null) yield break;
-            int graphics = rect.GetComponentsInChildren<Graphic>(false).Count(g => g.enabled && Visible(g.rectTransform));
-            if (graphics >= 4 && (rect.GetComponent<ScrollRect>() != null || rect.GetComponent<LayoutGroup>() != null || rect.GetComponent<Image>() != null || rect.GetComponent<Canvas>() != null))
-            {
-                yield return rect;
-                yield break;
-            }
-            foreach (Transform child in rect)
-                if (child is RectTransform r)
-                    foreach (var root in Roots(r)) yield return root;
-        }
-
-        internal static IEnumerable<RectTransform> Components(RectTransform rect)
-        {
-            foreach (Transform child in rect)
-            {
-                if (!(child is RectTransform r) || !Visible(r)) continue;
-                if (r.GetComponent<Selectable>() != null)
-                {
-                    yield return r;
-                    continue; // overlays and labels belong to the control, not independent designs
-                }
-                if (r.GetComponent<ScrollRect>() != null || (r.GetComponent<Image>() != null && new[] {"Panels", "Slots", "Tooltips", "Progress Bars"}.Contains(Category(r)) && !ContentGraphic(r.GetComponent<Graphic>())))
-                    yield return r;
-                foreach (var nested in Components(r)) yield return nested;
-            }
-        }
-
-        private static bool IsOverlay(RectTransform r)
-        {
-            string n = r.name.ToLowerInvariant();
-            return r.GetComponent<Graphic>() != null && (n.Contains("overlay") || n.Contains("highlight") || n.Contains("glow") || n.Contains("hover") || n.Contains("pressed") || n.Contains("selected"));
-        }
-
         private void Walk(RectTransform rect, int? parent)
         {
             // Use resolved geometry in root-local units. Lienzo positions are page-absolute.
@@ -390,10 +260,11 @@ namespace ValeriusYAMM
                 ["w"] = width, ["h"] = height,
                 ["rot"] = -Mathf.Atan2(edge.y, edge.x) * Mathf.Rad2Deg,
                 ["anchor_min"] = Pair(rect.anchorMin), ["anchor_max"] = Pair(rect.anchorMax), ["pivot"] = Pair(rect.pivot),
-                ["visible"] = rect.gameObject.activeSelf && (!_visibleOnly || Visible(rect)), ["fill"] = new[] {0,0,0,0}, ["raycast"] = false
+                ["visible"] = rect.gameObject.activeSelf, ["fill"] = new[] {0,0,0,0}, ["raycast"] = false
             };
             if (parent == null) { e["anchor_min"] = e["anchor_max"] = new[] {.5f,.5f}; e["rot"] = 0f; }
             _elements.Add(e);
+            _ids[rect] = id;
             var group = rect.GetComponent<CanvasGroup>();
             if (group != null) e["opacity"] = group.alpha;
             if (rect.GetComponent<RectMask2D>() != null || rect.GetComponent<Mask>() != null) e["mask"] = true;
@@ -469,7 +340,83 @@ namespace ValeriusYAMM
             var selectable = rect.GetComponent<Selectable>();
             if (selectable != null) e["interactable"] = selectable.interactable;
             foreach (Transform child in rect)
-                if (child is RectTransform childRect && (!_visibleOnly || Visible(childRect) || IsOverlay(childRect))) Walk(childRect, id);
+                if (child is RectTransform childRect) Walk(childRect, id);
+        }
+
+        private int? Id(Component component)
+        {
+            return component != null && _ids.TryGetValue(component.transform, out int id) ? (int?)id : null;
+        }
+
+        private string StateSprite(Sprite sprite, Graphic owner)
+        {
+            if (sprite == null || owner == null) return null;
+            _assetOwner = owner.rectTransform;
+            try { return SpriteFile(sprite); }
+            catch (Exception ex) { Plugin.Log.LogWarning("State sprite: " + ex.Message); return null; }
+        }
+
+        private void ExportUnity(string path)
+        {
+            foreach (var entry in _ids.OrderBy(p => p.Value))
+            {
+                var r = (RectTransform)entry.Key;
+                var node = new Dictionary<string, object> {
+                    ["id"] = entry.Value, ["name"] = r.name, ["parent"] = Id(r.parent),
+                    ["activeSelf"] = r.gameObject.activeSelf, ["anchorMin"] = Pair(r.anchorMin),
+                    ["anchorMax"] = Pair(r.anchorMax), ["pivot"] = Pair(r.pivot),
+                    ["anchoredPosition"] = Pair(r.anchoredPosition), ["sizeDelta"] = Pair(r.sizeDelta),
+                    ["scale"] = new[] {r.localScale.x, r.localScale.y, r.localScale.z},
+                    ["rotation"] = r.localEulerAngles.z,
+                    ["components"] = r.GetComponents<Component>().Where(c => c != null).Select(c => c.GetType().FullName).ToArray()
+                };
+                var control = r.GetComponent<Selectable>();
+                if (control != null)
+                {
+                    var c = control.colors;
+                    var sprites = control.spriteState;
+                    var target = control.targetGraphic;
+                    var image = target as Image;
+                    node["selectable"] = new Dictionary<string, object> {
+                        ["type"] = control.GetType().FullName, ["interactable"] = control.interactable,
+                        ["targetGraphic"] = Id(target), ["transition"] = control.transition.ToString(),
+                        ["colors"] = new Dictionary<string, object> {
+                            ["normal"] = Rgba(c.normalColor), ["hover"] = Rgba(c.highlightedColor),
+                            ["pressed"] = Rgba(c.pressedColor), ["selected"] = Rgba(c.selectedColor),
+                            ["disabled"] = Rgba(c.disabledColor), ["multiplier"] = c.colorMultiplier, ["fadeDuration"] = c.fadeDuration
+                        },
+                        ["sprites"] = new Dictionary<string, object> {
+                            ["normal"] = StateSprite(image != null ? image.sprite : null, target),
+                            ["hover"] = StateSprite(sprites.highlightedSprite, target), ["pressed"] = StateSprite(sprites.pressedSprite, target),
+                            ["selected"] = StateSprite(sprites.selectedSprite, target), ["disabled"] = StateSprite(sprites.disabledSprite, target)
+                        }
+                    };
+                }
+                if (r.GetComponent<Slider>() is Slider slider)
+                    node["slider"] = new Dictionary<string, object> {
+                        ["fillRect"] = Id(slider.fillRect), ["handleRect"] = Id(slider.handleRect),
+                        ["direction"] = slider.direction.ToString(), ["min"] = slider.minValue, ["max"] = slider.maxValue,
+                        ["value"] = slider.value, ["wholeNumbers"] = slider.wholeNumbers
+                    };
+                if (r.GetComponent<Scrollbar>() is Scrollbar bar)
+                    node["scrollbar"] = new Dictionary<string, object> {
+                        ["handleRect"] = Id(bar.handleRect), ["direction"] = bar.direction.ToString(),
+                        ["value"] = bar.value, ["size"] = bar.size, ["numberOfSteps"] = bar.numberOfSteps
+                    };
+                if (r.GetComponent<Toggle>() is Toggle toggle)
+                    node["toggle"] = new Dictionary<string, object> { ["graphic"] = Id(toggle.graphic), ["isOn"] = toggle.isOn, ["group"] = Id(toggle.group) };
+                if (r.GetComponent<Image>() is Image layer)
+                    node["image"] = new Dictionary<string, object> {
+                        ["enabled"] = layer.enabled, ["color"] = Rgba(layer.color), ["type"] = layer.type.ToString(),
+                        ["fillAmount"] = layer.fillAmount, ["fillMethod"] = layer.fillMethod.ToString(), ["fillOrigin"] = layer.fillOrigin,
+                        ["fillClockwise"] = layer.fillClockwise, ["fillCenter"] = layer.fillCenter,
+                        ["sprite"] = StateSprite(layer.sprite, layer)
+                    };
+                _unity.Add(node);
+            }
+            File.WriteAllText(path.Replace(".editorgui.json", ".unity.json"), Json(new Dictionary<string, object> {
+                ["design"] = Path.GetFileName(path), ["nodes"] = _unity
+            }), new UTF8Encoding(false));
         }
 
         private static void Text(Dictionary<string, object> e, string text, float size, Color color, string font, bool bold, bool italic, int align, int valign)
@@ -545,13 +492,7 @@ namespace ValeriusYAMM
             string hash = Hash(png);
             if (!_assets.TryGetValue(hash, out string path) || !File.Exists(path))
             {
-                string category = item ? Path.Combine("Icons", "Items") : Category(_assetOwner);
-                if (category == "Unclassified")
-                    for (Transform t = _assetOwner.parent; t is RectTransform r; t = t.parent)
-                    {
-                        string role = Category(r);
-                        if (role != "Unclassified") { category = role; break; }
-                    }
+                string category = item ? Path.Combine("Icons", "Items") : "Assets";
                 string source = _assetOwner.GetComponent<Image>() != null ? "" : Source(_assetOwner);
                 path = Path.Combine(DesignFolder, category, Label(source, name ?? _assetOwner.name) + "_" + hash + ".png");
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
@@ -576,92 +517,139 @@ namespace ValeriusYAMM
     }
     public partial class Plugin
     {
-        private Coroutine _uiCapture;
-        private void CaptureUiCommand(Terminal.ConsoleEventArgs args)
+        private Coroutine _uiInspector;
+        private RectTransform _inspectLeaf, _inspectSelection;
+        private bool _inspectLocked;
+        private GameObject _inspectBlocker;
+
+        private void InspectUiCommand(Terminal.ConsoleEventArgs args)
         {
-            bool stop = args.Length == 2 && string.Equals(args[1], "stop", StringComparison.OrdinalIgnoreCase);
-            if (args.Length != 1 && !stop)
+            if (_uiInspector != null)
             {
-                args.Context.AddString("Usage: yamm_ui_capture [stop]");
+                StopCoroutine(_uiInspector);
+                StopInspector();
+                args.Context.AddString("UI inspector stopped.");
                 return;
             }
-            if (_uiCapture != null || stop)
-            {
-                if (_uiCapture != null) StopCoroutine(_uiCapture);
-                _uiCapture = null;
-                args.Context.AddString("UI capture stopped.");
-                return;
-            }
-            _uiCapture = StartCoroutine(CaptureUi());
-            args.Context.AddString("Close the console to start continuous UI capture. Run yamm_ui_capture again to stop.");
+            _uiInspector = StartCoroutine(InspectUi());
+            args.Context.AddString("Close console. Hover UI; wheel parent/child; click lock; F9 export; F8 exit.");
         }
 
-        private IEnumerator CaptureUi()
+        private void StopInspector()
         {
-            while ((global::Console.instance != null && global::Console.IsVisible())) yield return null;
-            string folder = GalleryDesignExporter.DesignFolder;
-            var exporter = new GalleryDesignExporter();
-            var previous = new HashSet<string>();
-            var seen = new HashSet<string>();
-            while (true)
+            if (_inspectBlocker != null) Destroy(_inspectBlocker);
+            _inspectBlocker = null;
+            _inspectSelection = _inspectLeaf = null;
+            _inspectLocked = false;
+            _uiInspector = null;
+        }
+
+        private IEnumerator InspectUi()
+        {
+            while (global::Console.instance != null && global::Console.IsVisible()) yield return null;
+            // Catch pointer clicks/scroll on a transparent, topmost uGUI surface.
+            _inspectBlocker = new GameObject("YAMM UI Inspector", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
+            var canvas = _inspectBlocker.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = short.MaxValue;
+            var surface = new GameObject("Pointer Blocker", typeof(RectTransform), typeof(Image));
+            surface.transform.SetParent(_inspectBlocker.transform, false);
+            var surfaceRect = (RectTransform)surface.transform;
+            surfaceRect.anchorMin = Vector2.zero;
+            surfaceRect.anchorMax = Vector2.one;
+            surfaceRect.offsetMin = surfaceRect.offsetMax = Vector2.zero;
+            var blocker = surface.GetComponent<Image>();
+            blocker.color = Color.clear;
+            blocker.raycastTarget = true;
+            var hits = new List<RaycastResult>();
+            try
             {
-                if (!(global::Console.instance != null && global::Console.IsVisible()))
+                while (true)
                 {
-                    Canvas.ForceUpdateCanvases();
-                    GalleryDesignExporter.IndexItemIcons();
-                    var current = new HashSet<string>();
-                    var candidates = new List<KeyValuePair<string, RectTransform>>();
-                    var componentKeys = new HashSet<string>();
-                    foreach (var canvas in Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+                    if (_inspectBlocker == null || Input.GetKeyDown(KeyCode.F8)) yield break;
+                    bool console = global::Console.instance != null && global::Console.IsVisible();
+                    blocker.raycastTarget = !console;
+                    if (!console && Input.GetKeyDown(KeyCode.Escape)) yield break;
+                    if (!console && EventSystem.current != null)
                     {
-                        if (!canvas.isActiveAndEnabled || !canvas.isRootCanvas || canvas.renderMode == RenderMode.WorldSpace) continue;
-                        foreach (Transform child in canvas.transform)
+                        if (!_inspectLocked)
                         {
-                            if (!(child is RectTransform rect)) continue;
-                            foreach (var root in GalleryDesignExporter.Roots(rect))
+                            hits.Clear();
+                            var pointer = new PointerEventData(EventSystem.current) { position = Input.mousePosition };
+                            EventSystem.current.RaycastAll(pointer, hits);
+                            var hit = hits.FirstOrDefault(h => h.gameObject != null && !h.gameObject.transform.IsChildOf(_inspectBlocker.transform) && h.module is GraphicRaycaster);
+                            var leaf = hit.gameObject != null ? hit.gameObject.transform as RectTransform : null;
+                            if (leaf != _inspectLeaf)
                             {
-                                string key = GalleryDesignExporter.Fingerprint(root);
-                                current.Add(key);
-                                if (!previous.Contains(key) || seen.Contains(key)) continue;
-                                foreach (var component in GalleryDesignExporter.Components(root).Concat(root.GetComponent<Selectable>() != null ? new[] {root} : new RectTransform[0]))
+                                _inspectLeaf = leaf;
+                                _inspectSelection = leaf;
+                                if (leaf != null)
                                 {
-                                    string componentKey = "component:" + GalleryDesignExporter.Fingerprint(component, true);
-                                    componentKeys.Add(componentKey);
-                                    candidates.Add(new KeyValuePair<string, RectTransform>(componentKey, component));
+                                    var selectable = leaf.GetComponentInParent<Selectable>();
+                                    if (selectable != null) _inspectSelection = selectable.transform as RectTransform;
                                 }
-                                candidates.Add(new KeyValuePair<string, RectTransform>(key, root));
                             }
                         }
-                    }
-                    foreach (var candidate in candidates)
-                    {
-                        if ((global::Console.instance != null && global::Console.IsVisible())) break;
-                        if (seen.Contains(candidate.Key) || candidate.Value == null || !GalleryDesignExporter.Visible(candidate.Value)) continue;
-                        bool exported = false;
-                        try
+                        if (_inspectSelection != null)
                         {
-                            bool component = componentKeys.Contains(candidate.Key);
-                            string key = component ? candidate.Key.Substring(10) : candidate.Key;
-                            if (GalleryDesignExporter.Fingerprint(candidate.Value, component) != key) continue;
-                            exported = SaveCapture(exporter, candidate.Value, key, folder, component);
-                            seen.Add(candidate.Key);
+                            float wheel = Input.mouseScrollDelta.y;
+                            if (wheel > 0 && _inspectSelection.parent is RectTransform parent && parent.GetComponent<Canvas>() == null)
+                                _inspectSelection = parent;
+                            else if (wheel < 0 && _inspectLeaf != null && _inspectLeaf != _inspectSelection && _inspectLeaf.IsChildOf(_inspectSelection))
+                            {
+                                Transform child = _inspectLeaf;
+                                while (child.parent != _inspectSelection) child = child.parent;
+                                _inspectSelection = child as RectTransform;
+                            }
+                            if (Input.GetMouseButtonDown(0)) _inspectLocked = !_inspectLocked;
+                            if (Input.GetKeyDown(KeyCode.F9))
+                            {
+                                try
+                                {
+                                    string category = GalleryDesignExporter.Category(_inspectSelection);
+                                    if (category == "Unclassified") category = "Menus";
+                                    new GalleryDesignExporter().ExportHierarchy(_inspectSelection, _inspectSelection.name, category, true);
+                                }
+                                catch (Exception ex) { Log.LogWarning("UI inspector export: " + ex); }
+                            }
                         }
-                        catch (Exception ex) { Log.LogWarning("UI capture: " + ex.Message); }
-                        if (exported) yield return null;
+                        else _inspectLocked = false;
                     }
-                    previous = current;
+                    yield return null;
                 }
-                else previous.Clear();
-                yield return new WaitForSecondsRealtime(.5f);
             }
+            finally { StopInspector(); }
         }
 
-        private static bool SaveCapture(GalleryDesignExporter exporter, RectTransform root, string key, string folder, bool component)
+        private void OnGUI()
         {
-            if (exporter.Exists(root, root.name, key, component)) return false;
-            exporter.Export(root, root.name, folder, key, component);
-            return true;
+            if (_uiInspector == null || _inspectBlocker == null || (global::Console.instance != null && global::Console.IsVisible())) return;
+            var previous = GUI.color;
+            try
+            {
+                GUI.color = Color.white;
+                GUI.Box(new Rect(12, 12, 520, 28), "UI Inspector | Wheel: hierarchy | Click: lock | F9: export | F8: exit");
+                var selected = _inspectSelection;
+                if (selected == null) return;
+                var canvas = selected.GetComponentInParent<Canvas>();
+                if (canvas == null) return;
+                var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+                var corners = new Vector3[4]; selected.GetWorldCorners(corners);
+                var points = corners.Select(c => RectTransformUtility.WorldToScreenPoint(camera, c)).ToArray();
+                float left = points.Min(p => p.x), right = points.Max(p => p.x);
+                float top = Screen.height - points.Max(p => p.y), bottom = Screen.height - points.Min(p => p.y);
+                GUI.color = _inspectLocked ? new Color(1f, .75f, .2f) : new Color(.25f, .8f, 1f);
+                var white = Texture2D.whiteTexture;
+                GUI.DrawTexture(new Rect(left, top, right-left, 2), white);
+                GUI.DrawTexture(new Rect(left, bottom-2, right-left, 2), white);
+                GUI.DrawTexture(new Rect(left, top, 2, bottom-top), white);
+                GUI.DrawTexture(new Rect(right-2, top, 2, bottom-top), white);
+                GUI.color = Color.white;
+                string type = selected.GetComponent<Selectable>() is Selectable control ? control.GetType().Name : "Container";
+                string label = selected.name + " | " + type + " | " + Mathf.RoundToInt(selected.rect.width) + " x " + Mathf.RoundToInt(selected.rect.height) + (_inspectLocked ? " | Locked" : "");
+                GUI.Box(new Rect(Mathf.Clamp(left, 0, Mathf.Max(0,Screen.width-440)), Mathf.Clamp(top-28, 42, Mathf.Max(42,Screen.height-28)), 440, 26), label);
+            }
+            finally { GUI.color = previous; }
         }
     }
-
 }

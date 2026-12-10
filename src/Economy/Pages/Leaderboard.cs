@@ -10,6 +10,7 @@ namespace ValeriusYAMM
 {
     public partial class Plugin
     {
+        private static Sprite _journalSprite;
         private Button NativeHammerTab(Transform parent, Rect rect, string label, Action action, bool selected)
         {
             Button button = AddButton(parent, rect, label, action);

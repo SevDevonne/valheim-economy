@@ -9,9 +9,9 @@ namespace ValeriusYAMM
             new Terminal.ConsoleCommand("yamm_ui_gallery",
                 "Export all economy gallery screens to JPG and Lienzo designs (authorized admin mode). Close F5 console to start.",
                 (Terminal.ConsoleEvent)OpenGalleryExportCommand, isNetwork: true);
-            new Terminal.ConsoleCommand("yamm_ui_capture",
-                "Toggle continuous UI capture. Usage: yamm_ui_capture [stop]",
-                (Terminal.ConsoleEvent)CaptureUiCommand, isNetwork: false);
+            new Terminal.ConsoleCommand("yamm_ui_inspect",
+                "Toggle UI inspector. Hover, wheel hierarchy, click lock, F9 export, F8 exit.",
+                (Terminal.ConsoleEvent)InspectUiCommand, isNetwork: false);
             new Terminal.ConsoleCommand("yamm_reset_merchants",
                 "Reset all merchant upgrades and deposits (admin test mode). Usage: yamm_reset_merchants",
                 (Terminal.ConsoleEvent)ResetMerchantsCommand, isNetwork: true);
