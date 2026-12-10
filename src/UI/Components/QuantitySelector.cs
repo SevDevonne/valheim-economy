@@ -102,63 +102,60 @@ namespace ValeriusUI
             stepper.Set(amount, minimum, maximum, enabled, true);
             return stepper;
         }
+    }
+    public sealed class NativeSignedInputDisplay : MonoBehaviour
+    {
+        public InputField Field;
+        public Text Display;
 
-        // Store the plain integer; formatting is visual only.
-        public sealed class NativeSignedInputDisplay : MonoBehaviour
+        private string _lastText;
+        private bool? _editing;
+        private RectTransform _displayRect;
+        private Vector2 _basePosition;
+
+        private void LateUpdate()
         {
-            public InputField Field;
-            public Text Display;
-
-            private string _lastText;
-            private bool? _editing;
-            private RectTransform _displayRect;
-            private Vector2 _basePosition;
-
-            private void LateUpdate()
+            if (Field == null || Display == null)
             {
-                if (Field == null || Display == null)
-                {
-                    return;
-                }
+                return;
+            }
 
-                if (_displayRect == null)
+            if (_displayRect == null)
+            {
+                _displayRect = Display.GetComponent<RectTransform>();
+                if (_displayRect != null)
                 {
-                    _displayRect = Display.GetComponent<RectTransform>();
+                    _basePosition = _displayRect.anchoredPosition;
+                }
+            }
+            bool editing = Field.isFocused;
+            if (_editing != editing)
+            {
+                _editing = editing;
+                Display.enabled = !editing;
+                Field.textComponent.color = editing ? Color.white : Color.clear;
+            }
+            if (!editing && _lastText != Field.text)
+            {
+                _lastText = Field.text;
+                if (int.TryParse(_lastText, out int value))
+                {
+                    Display.text = UI.NativeSignedQuantity(value, true, "0");
                     if (_displayRect != null)
                     {
-                        _basePosition = _displayRect.anchoredPosition;
+                        _displayRect.anchoredPosition = _basePosition + new Vector2(value < 0 ? -4f : 0f, 0f);
                     }
                 }
-                bool editing = Field.isFocused;
-                if (_editing != editing)
+                else
                 {
-                    _editing = editing;
-                    Display.enabled = !editing;
-                    Field.textComponent.color = editing ? Color.white : Color.clear;
-                }
-                if (!editing && _lastText != Field.text)
-                {
-                    _lastText = Field.text;
-                    if (int.TryParse(_lastText, out int value))
+                    Display.text = _lastText;
+                    if (_displayRect != null)
                     {
-                        Display.text = UI.NativeSignedQuantity(value, true, "0");
-                        if (_displayRect != null)
-                        {
-                            _displayRect.anchoredPosition = _basePosition + new Vector2(value < 0 ? -4f : 0f, 0f);
-                        }
-                    }
-                    else
-                    {
-                        Display.text = _lastText;
-                        if (_displayRect != null)
-                        {
 
-                            _displayRect.anchoredPosition = _basePosition;
-                        }
+                        _displayRect.anchoredPosition = _basePosition;
                     }
                 }
             }
         }
-
     }
 }
