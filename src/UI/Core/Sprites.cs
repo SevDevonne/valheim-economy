@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Jotunn.Managers;
 using UnityEngine;
 using UnityEngine.UI;
@@ -76,6 +77,16 @@ namespace ValeriusUI
                     UnityEngine.Object.Destroy(texture);
                 }
             }
+        }
+
+        internal static Sprite NativeSprite(string name, ref Sprite cached)
+        {
+            if (cached == null)
+            {
+                cached = Resources.FindObjectsOfTypeAll<Sprite>().FirstOrDefault(sprite => sprite != null && sprite.name == name);
+            }
+
+            return cached;
         }
     }
 }
