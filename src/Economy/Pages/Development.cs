@@ -449,5 +449,68 @@ namespace ValeriusYAMM
                 _commissionDepositAmounts.Any(n => n != 0) && _commissionDepositToken == 0,
                 includePostage: false);
         }
+
+        private void BuildNativeUpgradeConfirmation(Transform root)
+        {
+            MerchantState merchant = MenuState.FindMerchant(_merchant);
+            int tier = merchant.Level;
+            int target = _confirmedUpgradeTarget;
+            bool ready = merchant.Level < Progression.MaximumTier && merchant.ConstructionEndsUtcTicks == 0L && merchant.Level + 1 <= MenuHighestUnlockedTier() &&
+                MerchantUpgradeCatalog.HasRequiredMaterials(MenuState, merchant);
+
+            var materialEntries = merchant.Contributions.Where(x => x != null && x.Amount > 0)
+                .OrderBy(x => x.Prefab == Prefabs.Coins ? 0 : 1).ThenByDescending(x => x.Amount).ThenBy(x => ItemLabel(x.Prefab), StringComparer.OrdinalIgnoreCase).ToArray();
+            int discountCurrent = Tuning.Progression.PurchaseDiscount(tier);
+            int discountTarget = Tuning.Progression.PurchaseDiscount(target);
+            int currentCount = BountyCatalog.CommodityCount(_merchant, tier);
+            int targetCount = BountyCatalog.CommodityCount(_merchant, target);
+            int metaRows = 3 + (Tuning.Progression.HasGrandBounties(target) ? 1 : 0) + (discountTarget > 0 ? 1 : 0) +
+                (Tuning.Progression.HasThrivingEconomy(target) ? 1 : 0) + (Tuning.Progression.HasRemoteTrading(target) ? 1 : 0);
+            const float rowPitch = 36f;
+            int totalRows = metaRows + materialEntries.Length;
+            float listHeight = Mathf.Clamp(totalRows * rowPitch + 4f, 72f, 450f);
+            float y = 53f + NativeBorderWidth + NativeDialogContentGap;
+            float height = y + listHeight + NativeDialogFooterHeight;
+            Transform modal = AddModal(root, "Upgrade", new Rect((860f - ConfirmationWidth) / 2f, 0, ConfirmationWidth, height));
+            Transform rows = AddScroll(modal, new Rect(20, y, ConfirmationContentWidth, listHeight), totalRows * rowPitch + 4f, "accounting_upgrade", false);
+            int rowIndex = 0;
+            Action<string, string, string, string> addMeta = (label, left, right, tooltip) =>
+            {
+                AddBenefitRow(rows, 4, 2 + rowIndex * rowPitch, ConfirmationRowWidth, label,
+                    string.IsNullOrEmpty(right) ? left : left + "  →  " + right, tooltip);
+                rowIndex++;
+            };
+            addMeta("Bounty Tier", ToRoman(tier), ToRoman(target), null);
+            addMeta("Unique Commodities", currentCount.ToString("N0"), targetCount.ToString("N0"), null);
+            if (discountTarget > 0)
+            {
+                addMeta("Purchase Discount", discountCurrent + "%", discountTarget + "%", null);
+            }
+
+            if (Tuning.Progression.HasGrandBounties(target))
+            {
+                addMeta("Grand Bounties", UnlocksGrandBounties(tier, target) ? "Unlocked" : "", null, GrandBountiesDescription);
+            }
+
+            if (Tuning.Progression.HasThrivingEconomy(target))
+            {
+                addMeta("Thriving Economy", UnlocksThrivingEconomy(tier, target) ? "Unlocked" : "", null, ThrivingEconomyDescription);
+            }
+
+            if (Tuning.Progression.HasRemoteTrading(target))
+            {
+                addMeta(MailOrderLabel, UnlocksMailOrders(tier, target) ? "Unlocked" : "", null, MailOrdersDescription);
+            }
+
+            addMeta("Construction Time", ConstructionDurationLabel(), null, null);
+            foreach (var entry in materialEntries)
+            {
+                NativeConfirmationItem(rows, rowIndex++, entry.Prefab, NativeSignedQuantity(-((long)entry.Amount)), upgrade: true);
+            }
+
+            NativeDialogActions(modal, ConfirmationWidth, height, () => _navigation.Set(MenuDialog.Upgrade, false), BeginUpgrade, ready);
+        }
     }
+
+
 }
