@@ -6,6 +6,7 @@ using Jotunn.Utils;
 namespace ValeriusYAMM
 {
     [BepInDependency(Jotunn.Main.ModGuid)]
+    [BepInDependency(ValeriusUI.UIComponentsPlugin.Guid, "1.0.0")]
     [BepInDependency(ValeriusLocationGenerator.LocationGeneratorPlugin.Guid, "1.0.0")]
     [NetworkCompatibility(CompatibilityLevel.EveryoneMustHaveMod, VersionStrictness.Patch)]
     [BepInPlugin(ModIdentity.Guid, ModIdentity.Name, ModIdentity.Version)]
@@ -23,10 +24,15 @@ namespace ValeriusYAMM
         {
             Instance = this;
             Log = Logger;
-            Tuning.Check(Progression.MaximumTier);
+            ValeriusLocationGenerator.Structures.RegisterLegacyPrefix(StallBehaviour.StructureKey, protect: true);
             BindSettings();
+            RegisterSnapshotRpc();
             MerchantGeneration.Initialize();
             RegisterEconomyAdminCommands();
+            RegisterCommercePages();
+            RegisterDevelopmentPage();
+            RegisterLeaderboardPage();
+            RegisterMailboxPage();
             InitializeNativeMenu();
             InitializeCatalogs();
             new Harmony(ModIdentity.Guid).PatchAll();
@@ -36,7 +42,6 @@ namespace ValeriusYAMM
         {
             UpdateMail();
             UpdateMerchantNetwork();
-            UpdateGallery();
             CheckInteractionDistance();
             if (IsMenuOpen && Player.m_localPlayer != null)
             {
