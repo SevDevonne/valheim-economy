@@ -19,7 +19,8 @@ namespace ValeriusYAMM
             MerchantState merchant = State?.FindMerchant(_merchant);
             bool max = merchant != null && merchant.Level >= Progression.MaximumTier;
             if (!BuildEconomyHeader(root, _merchant ?? "Merchant", new Rect(max ? 205 : 83, 6, 500, 48),
-                new Rect(max ? 608 : 720, 14, 50, 38))) return;
+                new Rect(max ? 608 : 720, 14, 50, 38)))
+                return;
             BuildDevelopment(root, merchant);
             _developmentFeedback = NativeUI.CreateText(root, "", new Rect(0, 0, 1, 24), 15);
             RefreshDevelopmentFeedback(merchant);
@@ -94,15 +95,18 @@ namespace ValeriusYAMM
         private void RefreshDevelopmentData()
         {
             MerchantState merchant = State.FindMerchant(_merchant);
-            if (_developmentFrame == null || merchant == null) return;
+            if (_developmentFrame == null || merchant == null)
+                return;
             int tier = Mathf.Clamp(merchant.Level, 1, Progression.MaximumTier);
             bool max = tier == Progression.MaximumTier;
             bool building = !max && merchant.ConstructionEndsUtcTicks > 0;
             int target = max ? tier : tier + 1;
             float width = max ? 450f : 694f;
             float height = DevelopmentFrameHeight(merchant);
-            if (_windowTitle != null) NativeUI.SetRect(_windowTitle.gameObject, new Rect(max ? 205 : 83, 6, 500, 48));
-            if (_windowClose != null) NativeUI.SetRect(_windowClose.gameObject, new Rect(max ? 608 : 720, 14, 50, 38));
+            if (_windowTitle != null)
+                NativeUI.SetRect(_windowTitle.gameObject, new Rect(max ? 205 : 83, 6, 500, 48));
+            if (_windowClose != null)
+                NativeUI.SetRect(_windowClose.gameObject, new Rect(max ? 608 : 720, 14, 50, 38));
             NativeUI.SetRect(_developmentFrame.gameObject, new Rect((MenuBodyWidth - width) / 2f, max ? 57f : 78f, width, height));
             NativeUI.SetRect(_developmentOutline, new Rect(0, 0, width, height));
             _developmentOutline.SetActive(!max);
@@ -123,20 +127,23 @@ namespace ValeriusYAMM
             bool requirements = !max && !building;
             _developmentScroll.gameObject.SetActive(requirements);
             _developmentAdjust.gameObject.SetActive(requirements);
-            if (requirements) RefreshDevelopmentRequirements(merchant, tier, target);
+            if (requirements)
+                RefreshDevelopmentRequirements(merchant, tier, target);
             else
             {
                 _developmentUpgrade.gameObject.SetActive(false);
                 _developmentProgress.Root.SetActive(false);
             }
-            if (building) RefreshConstructionProgress();
+            if (building)
+                RefreshConstructionProgress();
             RefreshDevelopmentBenefits(tier, target, building, max, width);
             RefreshDevelopmentFeedback(merchant);
         }
 
         private void RefreshDevelopmentFeedback(MerchantState merchant)
         {
-            if (_developmentFeedback == null) return;
+            if (_developmentFeedback == null)
+                return;
             bool max = merchant.Level >= Progression.MaximumTier;
             NativeUI.SetRect(_developmentFeedback.gameObject, new Rect(max ? 205 : 85,
                 (max ? 57 : 78) + DevelopmentFrameHeight(merchant) + 3, max ? 450 : 690, 24));
@@ -195,7 +202,8 @@ namespace ValeriusYAMM
                 merchant = State == null || Player.m_localPlayer == null ? null : State.FindMerchant(_merchant);
                 if (merchant != null && merchant.Level == _pickerTier && merchant.ConstructionEndsUtcTicks <= 0 &&
                     MerchantUpgradeCatalog.AdjustmentItems(State, merchant, Player.m_localPlayer.GetPlayerID(), merchant.Level, RestrictionsRemoved)
-                        .Select(x => x.Prefab).SequenceEqual(_pickerItems.Select(x => x.Prefab))) return true;
+                        .Select(x => x.Prefab).SequenceEqual(_pickerItems.Select(x => x.Prefab)))
+                    return true;
                 _navigation.Set(MenuDialog.Contributions, false);
                 return false;
             }
@@ -319,7 +327,8 @@ namespace ValeriusYAMM
             var resources = MerchantUpgradeCatalog.ForLevel(tier).OrderBy(x => x.Prefab == Prefabs.Coins ? 0 : 1).ToArray();
             if (_developmentGateTier != target)
             {
-                if (_developmentGate != null) RemoveRow(_developmentGate.Root);
+                if (_developmentGate != null)
+                    RemoveRow(_developmentGate.Root);
                 _developmentGate = CreateCheckmark(rows, false, Progression.GateLabel(target).Replace("defeating ", "Defeat "),
                     new Rect(4, 2, 653, NativeRowHeight), Progression.GateTrophy(target));
                 _developmentGateTier = target;
@@ -361,7 +370,8 @@ namespace ValeriusYAMM
                 if (!_developmentBenefits.TryGetValue(label, out ValueRow row))
                     _developmentBenefits.Add(label, row = CreateValueRowHandle(_developmentFrame, label, value, rect,
                         size, tooltip, ConfirmationLeftPadding, ConfirmationRightPadding));
-                else row.Set(value, rect, size, tooltip);
+                else
+                    row.Set(value, rect, size, tooltip);
                 row.Content.gameObject.SetActive(true);
                 visible.Add(label);
             }
@@ -383,17 +393,21 @@ namespace ValeriusYAMM
                 Row("Unique Commodities", currentCount.ToString("N0") + "  →  " + targetCount.ToString("N0"), 15, y, 327);
                 Row("Bounty Tier", ToRoman(tier) + "  →  " + ToRoman(target), 350, y, 329);
                 y += 36f;
-                if (discount > 0) Row("Purchase Discount", DevelopmentTuning.PurchaseDiscount(tier) + "%  →  " + discount + "%", 15, y, 327);
-                if (DevelopmentTuning.HasGrandBounties(target)) Row("Grand Bounties", UnlocksGrandBounties(tier, target) ? "Unlocked" : "", 350, y, 329, GrandBountiesDescription);
+                if (discount > 0)
+                    Row("Purchase Discount", DevelopmentTuning.PurchaseDiscount(tier) + "%  →  " + discount + "%", 15, y, 327);
+                if (DevelopmentTuning.HasGrandBounties(target))
+                    Row("Grand Bounties", UnlocksGrandBounties(tier, target) ? "Unlocked" : "", 350, y, 329, GrandBountiesDescription);
                 if (DevelopmentTuning.HasThrivingEconomy(target))
                 {
                     y += 36f;
                     bool mail = DevelopmentTuning.HasRemoteTrading(target);
                     Row("Thriving Economy", UnlocksThrivingEconomy(tier, target) ? "Unlocked" : "", mail ? 15f : (width - 329f) / 2f, y, mail ? 327f : 329f, ThrivingEconomyDescription);
-                    if (mail) Row(MailOrderLabel, UnlocksMailOrders(tier, target) ? "Unlocked" : "", 350, y, 329, MailOrdersDescription);
+                    if (mail)
+                        Row(MailOrderLabel, UnlocksMailOrders(tier, target) ? "Unlocked" : "", 350, y, 329, MailOrdersDescription);
                 }
             }
-            foreach (var pair in _developmentBenefits) pair.Value.Content.gameObject.SetActive(visible.Contains(pair.Key));
+            foreach (var pair in _developmentBenefits)
+                pair.Value.Content.gameObject.SetActive(visible.Contains(pair.Key));
         }
 
         private void BuildNativeUpgradeConfirmation(Transform root)

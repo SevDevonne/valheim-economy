@@ -255,14 +255,16 @@ namespace ValeriusYAMM
             GameObject item = ObjectDB.instance == null ? null : ObjectDB.instance.GetItemPrefab(prefab);
             ItemDrop drop = item == null ? null : item.GetComponent<ItemDrop>();
             string token = drop == null || drop.m_itemData == null ? null : drop.m_itemData.m_shared.m_name;
-            if (string.IsNullOrEmpty(token) || Localization.instance == null)
+            if (string.IsNullOrEmpty(token))
             {
 
                 return prefab;
             }
 
-            string label = Localization.instance.Localize(token);
-            return string.IsNullOrEmpty(label) || label.StartsWith("$", StringComparison.Ordinal)
+            if (!token.StartsWith("$", StringComparison.Ordinal))
+                return token;
+            string label = Jotunn.Managers.LocalizationManager.Instance.TryTranslate(token);
+            return string.IsNullOrEmpty(label) || label.StartsWith("$", StringComparison.Ordinal) || label.StartsWith("[", StringComparison.Ordinal)
                 ? prefab : label;
         }
 

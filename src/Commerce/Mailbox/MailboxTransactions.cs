@@ -56,68 +56,68 @@ namespace ValeriusYAMM
             switch (status)
             {
                 case Reply.MailQuote:
-                {
-                    string merchant = pkg.ReadString();
-                    float km = float.Parse(pkg.ReadString(), System.Globalization.CultureInfo.InvariantCulture);
-                    int fee = pkg.ReadInt();
-                    if (token == _mailQuoteToken)
                     {
-                        _mailQuoteToken = 0;
-                        if (IsMenuOpen && IsMailbox)
+                        string merchant = pkg.ReadString();
+                        float km = float.Parse(pkg.ReadString(), System.Globalization.CultureInfo.InvariantCulture);
+                        int fee = pkg.ReadInt();
+                        if (token == _mailQuoteToken)
                         {
-                            EnterMailMerchant(merchant, km, fee);
+                            _mailQuoteToken = 0;
+                            if (IsMenuOpen && IsMailbox)
+                            {
+                                EnterMailMerchant(merchant, km, fee);
+                            }
                         }
+                        return;
                     }
-                    return;
-                }
                 case Reply.MailSent:
-                {
-                    if (!BeginPaymentOutcome(token))
                     {
+                        if (!BeginPaymentOutcome(token))
+                        {
+                            return;
+                        }
+
+                        CompletePaymentOutcome(token, true);
+                        CompleteMailDispatch(token);
+                        if (token == _mailCartToken)
+                        {
+                            FinishMailCheckout();
+                        }
+
+                        _nextNetworkSync = 0f;
                         return;
                     }
-
-                    CompletePaymentOutcome(token, true);
-                    CompleteMailDispatch(token);
-                    if (token == _mailCartToken)
-                    {
-                        FinishMailCheckout();
-                    }
-
-                    _nextNetworkSync = 0f;
-                    return;
-                }
                 case Reply.MailDiscarded:
-                {
-                    if (token == _mailClaimToken && _mailDiscardPending)
                     {
-                        _mailClaimToken = 0;
-                        _mailDiscardPending = false;
-                        _mailSelected.Clear();
-                        _mailMessage = null;
-                        _menuUpdatePending = true;
-                    }
-                    return;
-                }
-                case Reply.MailOffer:
-                {
-                    string id = pkg.ReadString();
-                    Packet.ReadAmounts(pkg, out var names, out var quantities, MaximumParcels * TransferLimits.MaximumItemTypes, int.MaxValue);
-                    if (token != _mailClaimToken || _mailDiscardPending)
-                    {
+                        if (token == _mailClaimToken && _mailDiscardPending)
+                        {
+                            _mailClaimToken = 0;
+                            _mailDiscardPending = false;
+                            _mailSelected.Clear();
+                            _mailMessage = null;
+                            _menuUpdatePending = true;
+                        }
                         return;
                     }
+                case Reply.MailOffer:
+                    {
+                        string id = pkg.ReadString();
+                        Packet.ReadAmounts(pkg, out var names, out var quantities, MaximumParcels * TransferLimits.MaximumItemTypes, int.MaxValue);
+                        if (token != _mailClaimToken || _mailDiscardPending)
+                        {
+                            return;
+                        }
 
-                    _mailClaimToken = 0;
-                    AcceptMailOffer(id, names.Select((name, i) => new MailItem { Prefab = name, Amount = quantities[i] }).ToArray());
-                    return;
-                }
+                        _mailClaimToken = 0;
+                        AcceptMailOffer(id, names.Select((name, i) => new MailItem { Prefab = name, Amount = quantities[i] }).ToArray());
+                        return;
+                    }
                 case Reply.MailAcked:
-                {
-                    CompleteMailReceipt(pkg.ReadString());
-                    _nextNetworkSync = 0f;
-                    return;
-                }
+                    {
+                        CompleteMailReceipt(pkg.ReadString());
+                        _nextNetworkSync = 0f;
+                        return;
+                    }
             }
         }
 

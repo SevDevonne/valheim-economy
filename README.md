@@ -68,11 +68,6 @@ For multiplayer, install the same mod version on the server and all clients.
 
 ## Changelog
 
-### 1.1.0
-
-- Big refactor and split reusable code (for future ideas) into separate mods which are now dependencies. 
-
-
 ### 1.0.0 - 1.0.1
 
 - Initial release.

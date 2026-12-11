@@ -62,7 +62,8 @@ namespace ValeriusYAMM
                 string caption = FormatCooldown(State.CooldownRemainingTicks(
                     _merchant, Player.m_localPlayer.GetPlayerID(), DateTime.UtcNow.Ticks,
                     ContractCooldownMinutes.Value));
-                if (_nativeCommissionTimer.text != caption) _nativeCommissionTimer.text = caption;
+                if (_nativeCommissionTimer.text != caption)
+                    _nativeCommissionTimer.text = caption;
             }
         }
 
@@ -91,18 +92,22 @@ namespace ValeriusYAMM
         {
             long player = Player.m_localPlayer.GetPlayerID();
             long cooldown = State.CooldownRemainingTicks(_merchant, player, DateTime.UtcNow.Ticks, ContractCooldownMinutes.Value);
-            if (!_navigation.Has(MenuDialog.Settlement)) _contract = CurrentContract();
+            if (!_navigation.Has(MenuDialog.Settlement))
+                _contract = CurrentContract();
             BountySpec contract = _contract;
             bool pending = cooldown > 0 && !RestrictionsRemoved;
             bool available = !pending && contract?.Items != null;
             string title = available ? (contract.Grand ? "Grand Bounty" : "Bounty") : "Bounties";
-            if (_bountyTitle.text != title) _bountyTitle.text = title;
+            if (_bountyTitle.text != title)
+                _bountyTitle.text = title;
             _bountyPending.gameObject.SetActive(pending);
             _nativeCommissionTimer.gameObject.SetActive(pending);
             _bountyEmpty.gameObject.SetActive(!pending && !available);
             _bountyAvailable.SetActive(available);
-            if (pending) _nativeCommissionTimer.text = FormatCooldown(cooldown);
-            if (!available) return;
+            if (pending)
+                _nativeCommissionTimer.text = FormatCooldown(cooldown);
+            if (!available)
+                return;
             MarkDisplayedBountyViewed(contract, player, true);
             UpdateAvailableBounty(contract);
         }
@@ -226,25 +231,12 @@ namespace ValeriusYAMM
             Transform modal = CreateWindowDialog(root, "Bounty Updated", new Rect(205, 0, 450, 142 + NativeDialogButtonHeight + NativeDialogBottomPadding), !IsMailbox);
             _staleOfferText = NativeUI.CreateText(modal, message, new Rect(26, 57, 398, 78),
                 17, null, Color.white, TextAnchor.MiddleCenter);
-            Button view = CreateDialogAction(modal, () =>
+            CreateDialogAction(modal, () =>
             {
                 _navigation.Set(MenuDialog.StaleOffer, false);
                 _contract = CurrentContract();
                 _tradeMessage = null;
-            }, "Confirm", 450, 142 + NativeDialogButtonHeight + NativeDialogBottomPadding);
-            if (view != null)
-            {
-                foreach (Text label in view.GetComponentsInChildren<Text>(true))
-                {
-                    label.text = "Okay";
-                }
-
-                foreach (TMPro.TMP_Text label in view.GetComponentsInChildren<TMPro.TMP_Text>(true))
-                {
-                    label.fontStyle &= ~(TMPro.FontStyles.UpperCase | TMPro.FontStyles.SmallCaps);
-                    label.text = "Okay";
-                }
-            }
+            }, "Okay", 450, 142 + NativeDialogButtonHeight + NativeDialogBottomPadding);
         }
 
         private BountySpec _commissionDepositContract;
@@ -299,7 +291,8 @@ namespace ValeriusYAMM
                 assignment = CurrentAssignment();
                 return true;
             }
-            if (!Prepare()) return;
+            if (!Prepare())
+                return;
             if (_navigation.Has(MenuDialog.DepositReview) && MailMode)
             {
                 BuildNativeCommissionDepositConfirmation(root, contract);
@@ -314,8 +307,10 @@ namespace ValeriusYAMM
                         CommissionDepositLimit(item, assignment), assignment?.Deposited(item.Prefab) ?? 0, item.Amount);
                 }, () =>
                 {
-                    if (MailMode) _navigation.Set(MenuDialog.DepositReview, true);
-                    else SubmitCommissionDeposit();
+                    if (MailMode)
+                        _navigation.Set(MenuDialog.DepositReview, true);
+                    else
+                        SubmitCommissionDeposit();
                 });
         }
 

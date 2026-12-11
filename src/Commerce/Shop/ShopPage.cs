@@ -20,7 +20,6 @@ namespace ValeriusYAMM
         private Transform _shopPanel;
         private Text _shopHeading;
         private Text _shopEmpty;
-        private string _shopSearch = "";
         private readonly Dictionary<string, int> _shopAmounts =
             new Dictionary<string, int>(StringComparer.Ordinal);
 
@@ -30,7 +29,8 @@ namespace ValeriusYAMM
             {
                 string caption = "Refresh in " + ShortRemaining(
                     Math.Max(0L, State.NextGlobalOfferRefreshUtcTicks - DateTime.UtcNow.Ticks));
-                if (_nativeRefreshTimer.text != caption) _nativeRefreshTimer.text = caption;
+                if (_nativeRefreshTimer.text != caption)
+                    _nativeRefreshTimer.text = caption;
             }
         }
 
@@ -100,7 +100,7 @@ namespace ValeriusYAMM
         private const float ShopRowHeight = NativeLargeRowHeight;
         private const float ShopRowPitch = ShopRowHeight + NativeRowGap;
         private const float ShopRowWidth = 436f;
-        private const float ShopViewportHeight = 377f;
+        private const float ShopViewportHeight = 417f;
         private const float ShopNameX = 42f, ShopNameWidth = 158f;
         private const float ShopPriceX = 208f;
         private const float ShopCoinX = 282f;
@@ -120,9 +120,7 @@ namespace ValeriusYAMM
             float walletX = shopEntriesRight - walletWidth;
             _nativeWallet = CreateIconAmount(right, InventoryAmount(Prefabs.Coins), Prefabs.Coins, new Rect(walletX, 34, walletWidth, 33));
             _nativeCartReset = CreateResetButton(right, ResetCartSelection, new Rect(walletX - walletGap - resetWidth, 35, resetWidth, resetWidth), false);
-            CreateInputField(right, FilterShop,
-                _shopSearch, new Rect(12, 72, 436, 32), placeholderText: "Search items…");
-            Transform rows = CreateScrollView(right, new Rect(8, 112, 454, ShopViewportHeight), ShopViewportHeight, false, wheelStep: ShopRowPitch, snapToChildRows: true, positions: _nativeScrollPositions, id: "shop_" + _merchant).content;
+            Transform rows = CreateScrollView(right, new Rect(8, 72, 454, ShopViewportHeight), ShopViewportHeight, false, wheelStep: ShopRowPitch, snapToChildRows: true, positions: _nativeScrollPositions, id: "shop_" + _merchant).content;
             _shopScroll = rows.parent.GetComponent<ScrollView>();
             _shopEmpty = NativeUI.CreateText(rows, "", new Rect(4, 4, ShopRowWidth, 36), 16,
                 null, NativeSecondaryText, TextAnchor.MiddleCenter);
@@ -132,24 +130,14 @@ namespace ValeriusYAMM
             RefreshShopStock();
         }
 
-        private void FilterShop(string value)
-        {
-            _shopSearch = value ?? "";
-            LayoutShopRows();
-            if (_shopScroll == null) return;
-            _shopScroll.CancelWheel();
-            Canvas.ForceUpdateCanvases();
-            _shopScroll.verticalNormalizedPosition = 1f;
-        }
-
         private void LayoutShopRows()
         {
-            if (_shopScroll == null) return;
-            string search = (_shopSearch ?? "").Trim();
+            if (_shopScroll == null)
+                return;
             int visible = _shopScroll.LayoutRows(_nativeStockRows.Values.OrderBy(row => row.Order), row => row.Container,
-                row => search.Length == 0 || row.FullName.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0,
+                row => true,
                 new Rect(4, 4, ShopRowWidth, ShopRowHeight), ShopRowPitch);
-            _shopEmpty.text = _nativeStockRows.Count == 0 ? "No materials available." : "No matching materials.";
+            _shopEmpty.text = "No materials available.";
             _shopEmpty.gameObject.SetActive(visible == 0);
         }
 
@@ -157,7 +145,6 @@ namespace ValeriusYAMM
         {
             internal BuyListing Listing;
             internal string Key;
-            internal string FullName;
             internal bool Premium;
             internal int Order;
             internal ItemRow Item;
@@ -176,11 +163,13 @@ namespace ValeriusYAMM
 
         private void RefreshShopStock(bool forceText = false)
         {
-            if (State == null || _shopScroll == null || !_navigation.IsCommerce) return;
+            if (State == null || _shopScroll == null || !_navigation.IsCommerce)
+                return;
             int tier = State.Tier(_merchant);
             int discount = DevelopmentTuning.PurchaseDiscount(tier);
             string title = discount > 0 ? "Buy Materials (" + discount + "% discount)" : "Buy Materials";
-            if (_shopHeading.text != title) _shopHeading.text = title;
+            if (_shopHeading.text != title)
+                _shopHeading.text = title;
             BountySpec contract = MenuPurchaseContract(_merchant);
             ReconcileShopRows(tier, contract);
             foreach (NativeStockRow row in _nativeStockRows.Values)
@@ -210,7 +199,8 @@ namespace ValeriusYAMM
                 (entry, index) => BuildShopRow(_shopScroll.content, _shopPanel, entry.Listing, index),
                 (row, entry, index) => { row.Listing = entry.Listing; row.Order = index; },
                 row => row.Container, (row, entry) => entry.Keep);
-            if (changed || _nativeStockRows.Count == 0) LayoutShopRows();
+            if (changed || _nativeStockRows.Count == 0)
+                LayoutShopRows();
         }
 
         private void RefreshShopRow(NativeStockRow row, int tier, bool blocked, int stock, bool forceText)
@@ -282,7 +272,6 @@ namespace ValeriusYAMM
             {
                 Listing = listing,
                 Key = key,
-                FullName = fullName,
                 Premium = listing.Premium,
                 Item = item,
                 Details = details,

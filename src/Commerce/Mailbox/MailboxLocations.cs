@@ -362,7 +362,7 @@ namespace ValeriusYAMM
                 return "Unknown merchant.";
             }
 
-            if (!restrictionsRemoved && !DevelopmentTuning.HasRemoteTrading(state.Tier(merchant)))
+            if (!DevelopmentTuning.HasRemoteTrading(state.Tier(merchant)))
             {
 
                 return "This merchant has not unlocked Mail Orders.";

@@ -96,7 +96,8 @@ namespace ValeriusYAMM
             }
 
             // A failed update must not discard an existing valid structure.
-            if (_structure != null) return;
+            if (_structure != null)
+                return;
             _loadedState = -1;
             _loadedBlueprint = null;
             _correction = 0f;
@@ -276,7 +277,8 @@ namespace ValeriusYAMM
 
         internal static string Resolve(string name)
         {
-            if (string.IsNullOrWhiteSpace(name)) return null;
+            if (string.IsNullOrWhiteSpace(name))
+                return null;
             if (!PathsByName.TryGetValue(name, out string path))
             {
                 path = Blueprints.Resolve(Directory, name);

@@ -26,10 +26,19 @@ namespace ValeriusYAMM
         {
             switch (CurrentMailboxView)
             {
-                case MailboxView.Home: _refreshMailboxHome?.Invoke(); break;
-                case MailboxView.Inbox: _refreshInbox?.Invoke(); break;
-                case MailboxView.Discard: _refreshDiscard?.Invoke(); break;
-                case MailboxView.Receipt: if (_window.Page != null) BuildMailReceipt(_window.Page.transform); break;
+                case MailboxView.Home:
+                    _refreshMailboxHome?.Invoke();
+                    break;
+                case MailboxView.Inbox:
+                    _refreshInbox?.Invoke();
+                    break;
+                case MailboxView.Discard:
+                    _refreshDiscard?.Invoke();
+                    break;
+                case MailboxView.Receipt:
+                    if (_window.Page != null)
+                        BuildMailReceipt(_window.Page.transform);
+                    break;
             }
         }
         private int _mailFee;
@@ -111,9 +120,10 @@ namespace ValeriusYAMM
                 foreach (string merchant in EconomyState.Types)
                 {
                     Button button = merchants[merchant];
-                    bool unlocked = State != null && (RestrictionsRemoved || DevelopmentTuning.HasRemoteTrading(State.Tier(merchant)));
+                    bool unlocked = State != null && DevelopmentTuning.HasRemoteTrading(State.Tier(merchant));
                     button.gameObject.SetActive(unlocked);
-                    if (!unlocked) continue;
+                    if (!unlocked)
+                        continue;
                     NativeUI.SetRect(button.gameObject, new Rect(25, merchantY + row++ * pitch, width - 50, 37));
                     SetButtonEnabled(button, available);
                 }
@@ -197,10 +207,12 @@ namespace ValeriusYAMM
             }
             selectAll = NativeUI.CreateButton(modal, () =>
             {
-                if (!MailActionsAvailable) return;
+                if (!MailActionsAvailable)
+                    return;
                 bool select = !AllSelected();
                 selection.Clear();
-                if (select) selection.UnionWith(available);
+                if (select)
+                    selection.UnionWith(available);
                 RefreshSelection();
             }, "Select All", new Rect(width - 220, 15, 135, 32), false);
             CreateRefreshButton(modal, RefreshMail, new Rect(width - 79, 15, 32, 32));
@@ -218,30 +230,31 @@ namespace ValeriusYAMM
                 available = items.Where(item => Compatibility.Registered(item.Prefab)).Select(item => item.Prefab).ToArray();
                 var registered = new HashSet<string>(available, StringComparer.Ordinal);
                 selection.IntersectWith(registered);
-                ReconcileRows<string, (ItemRow Row, Toggle Toggle, bool Registered), MailItem>(
-                    cells, items, item => item.Prefab, (item, i) =>
-                                {
-                                    string prefab = item.Prefab;
-                                    bool exists = registered.Contains(prefab);
-                                    ItemRow row = CreateItemRowHandle(rows, prefab, ItemLabel(prefab) + (exists ? "" : " (Unavailable)"), item.Amount.ToString(),
-                                        new Rect(0, i * pitch, rowWidth, rowHeight), rightPadding: 41f);
-                                    Toggle toggle = AddRowSelection(row.Content, new Rect(rowWidth - 30f, (rowHeight - NativeMarkerSize) / 2f,
-                                        NativeMarkerSize, NativeMarkerSize), selection.Contains(prefab), false);
-                                    toggle.onValueChanged.AddListener(value =>
-                                    {
-                                        if (MailActionsAvailable && exists)
-                                        {
-                                            if (value) selection.Add(prefab);
-                                            else selection.Remove(prefab);
-                                        }
-                                        RefreshSelection();
-                                    });
-                                    return (Row: row, Toggle: toggle, Registered: exists);
-                                }, (cell, item, i) =>
-                                {
-                                    NativeUI.SetRect(cell.Row.Root, new Rect(0, i * pitch, rowWidth, rowHeight));
-                                    cell.Row.SetQuantity(item.Amount.ToString());
-                                }, cell => cell.Row.Root, (cell, item) => cell.Registered == registered.Contains(item.Prefab));
+                ReconcileRows<string, (ItemRow Row, Toggle Toggle, bool Registered), MailItem>(cells, items, item => item.Prefab, (item, i) =>
+                {
+                    string prefab = item.Prefab;
+                    bool exists = registered.Contains(prefab);
+                    ItemRow row = CreateItemRowHandle(rows, prefab, ItemLabel(prefab) + (exists ? "" : " (Unavailable)"), item.Amount.ToString(),
+                        new Rect(0, i * pitch, rowWidth, rowHeight), rightPadding: 41f);
+                    Toggle toggle = AddRowSelection(row.Content, new Rect(rowWidth - 30f, (rowHeight - NativeMarkerSize) / 2f,
+                        NativeMarkerSize, NativeMarkerSize), selection.Contains(prefab), false);
+                    toggle.onValueChanged.AddListener(value =>
+                    {
+                        if (MailActionsAvailable && exists)
+                        {
+                            if (value)
+                                selection.Add(prefab);
+                            else
+                                selection.Remove(prefab);
+                        }
+                        RefreshSelection();
+                    });
+                    return (Row: row, Toggle: toggle, Registered: exists);
+                }, (cell, item, i) =>
+                {
+                    NativeUI.SetRect(cell.Row.Root, new Rect(0, i * pitch, rowWidth, rowHeight));
+                    cell.Row.SetQuantity(item.Amount.ToString());
+                }, cell => cell.Row.Root, (cell, item) => cell.Registered == registered.Contains(item.Prefab));
                 string message = _mailRecoveryBlocked ? "Interrupted collection. Contact the server admin." :
                     _mailDiscardPending ? "Discard pending..." :
                     _mailRecovery != null || _mailClaimToken != 0 ? "Collection pending..." : _mailMessage;

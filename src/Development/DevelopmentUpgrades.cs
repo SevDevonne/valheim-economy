@@ -116,11 +116,7 @@ namespace ValeriusYAMM
                 else if (n > 0)
                 {
                     state.AddContribution(merchant, names[i], n);
-                    if (!test)
-                    {
-
-                        state.RecordOwnedContribution(merchant.Id, player, merchant.Level, names[i], n);
-                    }
+                    state.RecordOwnedContribution(merchant.Id, player, merchant.Level, names[i], n, test);
                 }
             }
             return refunds;

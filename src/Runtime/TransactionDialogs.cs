@@ -32,12 +32,15 @@ namespace ValeriusYAMM
             {
                 _window.CloseOverlay();
                 ClearOverlayReferences();
-                if (dialog != MenuDialog.None && !IsMailbox) BuildPrompt(_window.MountOverlay());
+                if (dialog != MenuDialog.None && !IsMailbox)
+                    BuildPrompt(_window.MountOverlay());
             }
             else if (ready && dialog != MenuDialog.None && !IsMailbox)
             {
-                if (picker) _refreshContributionPicker?.Invoke();
-                else BuildPrompt(_window.Overlay.transform);
+                if (picker)
+                    _refreshContributionPicker?.Invoke();
+                else
+                    BuildPrompt(_window.Overlay.transform);
             }
         }
 
@@ -57,8 +60,10 @@ namespace ValeriusYAMM
                     BuildNativeCartConfirmation(root);
                     break;
                 case MenuDialog.Contributions:
-                    if (IsDevelopment) BuildDevelopmentContributionPicker(root);
-                    else BuildBountyContributionPicker(root);
+                    if (IsDevelopment)
+                        BuildDevelopmentContributionPicker(root);
+                    else
+                        BuildBountyContributionPicker(root);
                     break;
                 case MenuDialog.Upgrade:
                     if (!ValidateUpgradePrompt())
@@ -141,7 +146,8 @@ namespace ValeriusYAMM
             if (showPostage)
             {
                 Sprite mail = GUIManager.Instance.GetSprite("mail");
-                if (mail == null) mail = NativeSprite("mail", ref _mailSprite);
+                if (mail == null)
+                    mail = NativeSprite("mail", ref _mailSprite);
                 rows.Insert(entries.Count(x => x.Key == Prefabs.Coins), new ConfirmationEntry("postage", PostageLabel,
                     NativeSignedQuantity(RestrictionsRemoved ? 0 : -Postage) + " coins", icon: mail));
             }
@@ -155,7 +161,8 @@ namespace ValeriusYAMM
             if (_confirmationList == null || _confirmationList.Root != root || _confirmationList.Title != title)
                 _confirmationList = new ListDialog(root, title, rows, _nativeScrollPositions, !IsMailbox, cancel,
                     () => { execute?.Invoke(); _menuUpdatePending = true; }, enabled, scrollId);
-            else _confirmationList.Set(rows, enabled);
+            else
+                _confirmationList.Set(rows, enabled);
             return _confirmationList.Confirm;
         }
 
@@ -203,7 +210,8 @@ namespace ValeriusYAMM
             (string Prefab, string Name, bool Highlight)[] items, int[] order, string scrollId,
             Func<bool> prepare, Func<int, (int Min, int Cap, int Deposited, int Required)> limits, Action execute)
         {
-            if (!prepare()) return;
+            if (!prepare())
+                return;
             _contributionPrefabs = items.Select(item => item.Prefab).ToArray();
             _contributionInventory = ContributionInventory();
             var bounds = new (int Min, int Cap, int Deposited, int Required)[amounts.Length];
@@ -219,7 +227,8 @@ namespace ValeriusYAMM
             var dialog = new ListDialog(root, "Adjust Contributions", amounts.Length, _nativeScrollPositions,
                 !IsMailbox, () => _navigation.Set(MenuDialog.Contributions, false), () =>
                 {
-                    if (amounts.Any(value => value != 0)) execute();
+                    if (amounts.Any(value => value != 0))
+                        execute();
                     _menuUpdatePending = true;
                 }, amounts.Any(value => value != 0), scrollId,
                 "Confirm", ContributionWidth, 92f, 388f, ContributionStride, 58f, true, wheelStep: ContributionStride);
@@ -245,13 +254,16 @@ namespace ValeriusYAMM
             }
             CreateResetButton(modal, () =>
             {
-                foreach (var stepper in steppers) stepper.Select(0, true);
+                foreach (var stepper in steppers)
+                    stepper.Select(0, true);
             }, new Rect(ContributionWidth - 264, 15, 43, 35));
             addAll = NativeUI.CreateButton(modal, () =>
             {
-                if (!prepare()) return;
+                if (!prepare())
+                    return;
                 RefreshRows();
-                for (int i = 0; i < amounts.Length; i++) steppers[i].Select(bounds[i].Cap, true);
+                for (int i = 0; i < amounts.Length; i++)
+                    steppers[i].Select(bounds[i].Cap, true);
             }, "Add All", new Rect(ContributionWidth - 215, 15, 194, 35));
             Image artwork = addAll != null ? addAll.targetGraphic as Image : null;
             for (int rowIndex = 0; rowIndex < order.Length; rowIndex++)
@@ -264,7 +276,8 @@ namespace ValeriusYAMM
             }
             _refreshContributionPicker = () =>
             {
-                if (prepare()) RefreshRows();
+                if (prepare())
+                    RefreshRows();
             };
             Changed();
         }

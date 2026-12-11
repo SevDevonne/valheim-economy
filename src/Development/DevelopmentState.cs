@@ -48,7 +48,8 @@ namespace ValeriusYAMM
         private void NormalizeMerchants()
         {
             foreach (string id in Types)
-                if (!_merchants.ContainsKey(id)) _merchants.Add(id, new MerchantState { Id = id });
+                if (!_merchants.ContainsKey(id))
+                    _merchants.Add(id, new MerchantState { Id = id });
             foreach (var merchant in _merchants.Values)
                 merchant.Level = Math.Max(1, Math.Min(Progression.MaximumTier, merchant.Level));
         }
@@ -168,7 +169,7 @@ namespace ValeriusYAMM
             }
         }
 
-        public void RecordOwnedContribution(string merchant, long player, int tier, string prefab, int amount)
+        public void RecordOwnedContribution(string merchant, long player, int tier, string prefab, int amount, bool free = false)
         {
             if (amount <= 0)
             {
@@ -178,11 +179,13 @@ namespace ValeriusYAMM
             var existing = _contributions.Matches((merchant, tier, prefab)).FirstOrDefault(x => x.Player == player);
             if (existing == null)
             {
-                _contributions.Add(new OwnedMerchantContribution { Merchant = merchant, Player = player, Tier = tier, Prefab = prefab, Amount = amount });
+                _contributions.Add(new OwnedMerchantContribution { Merchant = merchant, Player = player, Tier = tier, Prefab = prefab, Amount = amount, FreeAmount = free ? amount : 0 });
             }
             else
             {
                 existing.Amount += amount;
+                if (free)
+                    existing.FreeAmount += amount;
             }
         }
         internal int AvailableContribution(MerchantState merchant, long player, string prefab, bool includeUnowned)
@@ -219,7 +222,7 @@ namespace ValeriusYAMM
                     allOwned = checked(allOwned + entry.Amount);
                 }
             }
-            int personal = owned?.Amount ?? 0;
+            int personal = owned == null ? 0 : owned.Amount - (includeUnowned ? 0 : owned.FreeAmount);
             return Math.Min(stock.Amount, personal + (includeUnowned ? Math.Max(0, stock.Amount - allOwned) : 0));
         }
 
@@ -233,16 +236,19 @@ namespace ValeriusYAMM
             }
 
             int unowned = includeUnowned ? Math.Max(0, available - (owned?.Amount ?? 0)) : 0;
-            int refund = quantity - Math.Min(quantity, unowned);
+            int ownedWithdrawal = quantity - Math.Min(quantity, unowned);
+            int freeWithdrawal = includeUnowned ? Math.Min(ownedWithdrawal, owned?.FreeAmount ?? 0) : 0;
+            int refund = ownedWithdrawal - freeWithdrawal;
             stock.Amount -= quantity;
             if (stock.Amount == 0)
             {
                 merchant.Contributions.Remove(stock);
             }
 
-            if (refund > 0)
+            if (ownedWithdrawal > 0)
             {
-                owned.Amount -= refund;
+                owned.Amount -= ownedWithdrawal;
+                owned.FreeAmount -= freeWithdrawal;
                 if (owned.Amount == 0)
                 {
                     _contributions.Remove(owned);
@@ -345,6 +351,8 @@ namespace ValeriusYAMM
         {
             get; set;
         }
+        // Admin-test deposits are attributed but cannot be refunded as real items.
+        public int FreeAmount { get; set; }
     }
 
     internal static class PlayerRecords
@@ -361,7 +369,8 @@ namespace ValeriusYAMM
                     Tier = group.Key.Tier,
                     Prefab = group.Key.Prefab,
                     Player = 0L,
-                    Amount = group.Sum(record => record.Amount)
+                    Amount = group.Sum(record => record.Amount),
+                    FreeAmount = group.Sum(record => record.FreeAmount)
                 }));
         }
     }

@@ -25,6 +25,9 @@ namespace ValeriusYAMM
             Instance = this;
             Log = Logger;
             ValeriusLocationGenerator.Structures.RegisterLegacyPrefix(StallBehaviour.StructureKey, protect: true);
+            // Decorative attachments belong to the blueprint, not to a player's inventory.
+            ValeriusLocationGenerator.Structures.SetContentRecoveryFilter(StallBehaviour.StructureKey,
+                type => type != typeof(Container) && type != typeof(ItemStand) && type != typeof(ArmorStand));
             BindSettings();
             RegisterSnapshotRpc();
             MerchantGeneration.Initialize();

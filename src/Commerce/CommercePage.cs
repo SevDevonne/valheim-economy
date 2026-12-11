@@ -18,7 +18,8 @@ namespace ValeriusYAMM
 
         private void MountCommercePage(Transform root)
         {
-            if (!BuildEconomyHeader(root, _merchant ?? "Merchant", new Rect(17, 6, 500, 48), new Rect(792, 14, 50, 38))) return;
+            if (!BuildEconomyHeader(root, _merchant ?? "Merchant", new Rect(17, 6, 500, 48), new Rect(792, 14, 50, 38)))
+                return;
             MerchantState merchant = State.FindMerchant(_merchant);
             BuildCommerceTierHeader(root, merchant);
             BuildCommerce(root, merchant);
@@ -28,7 +29,8 @@ namespace ValeriusYAMM
 
         private int CommerceAvailability()
         {
-            if (State == null || Player.m_localPlayer == null) return 0;
+            if (State == null || Player.m_localPlayer == null)
+                return 0;
             int fingerprint = MailMode && CanPayPostage ? 2 : 0;
             if (_nativeCommissionTimer != null && _nativeCommissionTimer.gameObject.activeSelf && State.CooldownRemainingTicks(_merchant,
                 Player.m_localPlayer.GetPlayerID(), System.DateTime.UtcNow.Ticks, ContractCooldownMinutes.Value) <= 0)
@@ -48,11 +50,13 @@ namespace ValeriusYAMM
 
         private void RefreshCommerceData()
         {
-            if (_bountyTitle == null || _shopScroll == null || _commerceTierMarkers == null) return;
+            if (_bountyTitle == null || _shopScroll == null || _commerceTierMarkers == null)
+                return;
             int tier = State.Tier(_merchant);
             if (tier != _commerceRenderedTier)
             {
-                foreach (StepMarker marker in _commerceTierMarkers) marker.Set(tier);
+                foreach (StepMarker marker in _commerceTierMarkers)
+                    marker.Set(tier);
                 _commerceRenderedTier = tier;
             }
             RefreshBountyPanel();

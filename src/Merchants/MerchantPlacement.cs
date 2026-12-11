@@ -83,7 +83,8 @@ namespace ValeriusYAMM
                     break;
                 }
             }
-            if (!found) return false;
+            if (!found)
+                return false;
             // Sample near the feet to avoid roofs and allow raised floors.
 
             Vector3 origin = marker;

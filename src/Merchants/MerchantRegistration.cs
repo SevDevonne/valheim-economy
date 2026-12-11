@@ -311,6 +311,7 @@ namespace ValeriusYAMM
                     config.PlatformRadius = platformRadius;
                     config.ProtectionRadius = protectionRadius;
                     config.VegetationRadius = platformRadius;
+                    config.ClutterRadius = platformRadius;
                     config.SmoothTerrain = smoothTerrain;
                     config.ProtectPieces = true;
                     config.IsAnchor = obj => obj.GetComponent<MerchantStallController>()?.MerchantId == merchant;
@@ -485,9 +486,12 @@ namespace ValeriusYAMM
         public string GetHoverText() => GetHoverName() + "\n[<color=yellow><b>E</b></color>] to " + (IsLeaderboard ? "view" : "interact");
         public bool Interact(Humanoid character, bool hold, bool alt)
         {
-            if (hold || !(character is Player)) return false;
-            if (IsLeaderboard) Plugin.OpenLeaderboard(transform);
-            else Plugin.OpenInfo(MerchantId, Upgrade, transform);
+            if (hold || !(character is Player))
+                return false;
+            if (IsLeaderboard)
+                Plugin.OpenLeaderboard(transform);
+            else
+                Plugin.OpenInfo(MerchantId, Upgrade, transform);
             return true;
         }
         public bool UseItem(Humanoid character, ItemDrop.ItemData item) => false;

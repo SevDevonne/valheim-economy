@@ -61,7 +61,8 @@ namespace ValeriusYAMM
                 model.transform.SetParent(root.transform, false);
                 // Keep native health, repair, weather and destruction, with one shared visual model.
                 WearNTear wear = root.GetComponent<WearNTear>();
-                if (wear != null) wear.m_new = wear.m_worn = wear.m_broken = model;
+                if (wear != null)
+                    wear.m_new = wear.m_worn = wear.m_broken = model;
                 LODGroup reference = sources.TryGetValue(Prefabs.Workbench, out GameObject workbench)
                     ? workbench.GetComponentInChildren<LODGroup>(true) : null;
                 LOD[] template = reference != null ? reference.GetLODs() : Array.Empty<LOD>();

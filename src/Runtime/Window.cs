@@ -238,7 +238,6 @@ namespace ValeriusYAMM
             }
             CancelCart();
             _shopAmounts.Clear();
-            _shopSearch = "";
 
             _navigation.Open(upgrade ? MenuPage.Development : MenuPage.Commerce);
             _window.InvalidatePage();
@@ -302,7 +301,8 @@ namespace ValeriusYAMM
         private void ResetNativeMenu()
         {
             _window.Reset();
-            if (_nativeNotice != null && _nativeNotice.Root != null) Destroy(_nativeNotice.Root);
+            if (_nativeNotice != null && _nativeNotice.Root != null)
+                Destroy(_nativeNotice.Root);
             _nativeNotice = null;
             ClearOverlayReferences();
             _windowClose = null;
@@ -322,24 +322,28 @@ namespace ValeriusYAMM
         {
             if (!NativeMenuAvailable)
             {
-                if (_window.Root != null) ResetNativeMenu();
+                if (_window.Root != null)
+                    ResetNativeMenu();
                 return;
             }
             bool open = IsMenuOpen && Player.m_localPlayer != null && Hud.instance != null;
-            if (_window.Show(open, "Economy_Window", new Vector2(MenuWindowWidth, 700f))) _menuUpdatePending = true;
+            if (_window.Show(open, "Economy_Window", new Vector2(MenuWindowWidth, 700f)))
+                _menuUpdatePending = true;
             int revision = RemoteClient ? _clientRevision : World.Revision;
             if (_nativeStatePending || _nativeStateRevision != revision)
             {
                 _nativeStatePending = false;
                 _nativeStateRevision = revision;
-                if (open) _menuUpdatePending = true;
+                if (open)
+                    _menuUpdatePending = true;
             }
             if (open)
             {
                 RefreshWindowContent();
                 _window.Fit(1.16f, new Vector2(40f, 60f));
                 _window.RefreshFrame();
-                if (_window.Tick(.35f)) RefreshSharedAvailability();
+                if (_window.Tick(.35f))
+                    RefreshSharedAvailability();
             }
             RenderNativeNotice();
         }
@@ -353,11 +357,15 @@ namespace ValeriusYAMM
             MenuDialog dialog = _navigation.ActiveDialog;
             bool review = _navigation.Has(MenuDialog.DepositReview);
             bool dialogChanged = _renderedDialog != dialog || _renderedReview != review;
-            if (!_menuUpdatePending && !pageChanged && !dialogChanged) return;
-            if (!pageChanged && !dialogChanged && UI.IsInteracting(_window.Root)) return;
+            if (!_menuUpdatePending && !pageChanged && !dialogChanged)
+                return;
+            if (!pageChanged && !dialogChanged && UI.IsInteracting(_window.Root))
+                return;
             _menuUpdatePending = false;
+            _window.BackgroundOpacity = _navigation.IsCommerce ? NativeRowColor.a : 1f;
             _window.SetSize(_window.PageSize(page), !IsMailbox);
-            if (pageChanged) { _windowClose = null; _windowTitle = null; }
+            if (pageChanged)
+            { _windowClose = null; _windowTitle = null; }
             _window.RefreshPage(page, _merchant, variant, ready || IsMailbox);
             RefreshConfirmationOverlay(pageChanged, dialogChanged, dialog, review, ready);
             SetButtonEnabled(_windowClose, _navigation.ActiveDialog == MenuDialog.None);
@@ -369,15 +377,18 @@ namespace ValeriusYAMM
         private void RefreshSharedAvailability()
         {
             bool editing = _navigation.ActiveDialog == MenuDialog.Contributions && !_navigation.Has(MenuDialog.DepositReview);
-            if (_contributionInventory.HasValue && editing && _contributionInventory.Value != ContributionInventory()) _menuUpdatePending = true;
-            if (State != null && _navigation.ActiveDialog == MenuDialog.None && _window.ObserveAvailability()) _menuUpdatePending = true;
+            if (_contributionInventory.HasValue && editing && _contributionInventory.Value != ContributionInventory())
+                _menuUpdatePending = true;
+            if (State != null && _navigation.ActiveDialog == MenuDialog.None && _window.ObserveAvailability())
+                _menuUpdatePending = true;
         }
 
         private bool BuildEconomyHeader(Transform root, string title, Rect titleBounds, Rect closeBounds, TextAnchor alignment = TextAnchor.MiddleLeft)
         {
             _windowTitle = NativeUI.CreateText(root, title, titleBounds, 30, NativeUI.NativeHeadingFont(), NativeHeadingColor, alignment);
             _windowClose = NativeUI.CreateButton(root, CloseInfo, "X", closeBounds, _navigation.ActiveDialog == MenuDialog.None);
-            if (State != null) return true;
+            if (State != null)
+                return true;
             NativeUI.CreateText(root, "Connecting to the world economy server...", new Rect(30, 110, 790, 100), 21);
             return false;
         }

@@ -130,8 +130,10 @@ namespace ValeriusYAMM
             if (_leaderboardViews[index] == null)
             {
                 GameObject view = _leaderboardViews[index] = NativeUI.CreatePanel(_leaderboardPanel, new Rect(0, 0, 824, 573), false);
-                if (_leaderCommodities) BuildNativeCommodityRanking(view.transform);
-                else BuildNativeOverviewRanking(view.transform);
+                if (_leaderCommodities)
+                    BuildNativeCommodityRanking(view.transform);
+                else
+                    BuildNativeOverviewRanking(view.transform);
                 _leaderboardUpdates[index] = _updateRankingRows;
                 _leaderboardValueUpdates[index] = _nativeRankingValues;
             }
@@ -161,7 +163,8 @@ namespace ValeriusYAMM
 
         private void RefreshLeaderboardData()
         {
-            if (State == null || _leaderboardPanel == null) return;
+            if (State == null || _leaderboardPanel == null)
+                return;
             ShowLeaderboardTab();
             if (_leaderCommodities)
             {
@@ -176,7 +179,8 @@ namespace ValeriusYAMM
             for (int i = 0; i < totals.Length; i++)
             {
                 string caption = totals[i].ToString("N0");
-                if (_overviewTotals[i].text != caption) _overviewTotals[i].text = caption;
+                if (_overviewTotals[i].text != caption)
+                    _overviewTotals[i].text = caption;
             }
         }
 
@@ -387,7 +391,8 @@ namespace ValeriusYAMM
                     new[] { "Amount" }, new[] { LeaderMetric.Commodity }, "commodity");
             }
             string caption = string.IsNullOrEmpty(_leaderCommodity) ? "All Commodities" : ItemLabel(_leaderCommodity);
-            if (_commodityTitle.text != caption) _commodityTitle.text = caption;
+            if (_commodityTitle.text != caption)
+                _commodityTitle.text = caption;
             if (_commodityIconPrefab != _leaderCommodity)
             {
                 if (_commodityIcon != null)
@@ -519,8 +524,10 @@ namespace ValeriusYAMM
                     new[] { entries.Sum(e => e.Coins), entries.Sum(e => e.Items), entries.Sum(e => e.Trades), entries.Sum(e => e.Upgrades) };
                 table.SetRows(entries, entry => entry.Player, (entry, column) =>
                 {
-                    if (column == 0) return entry.Name;
-                    if (!commodity && column == 5) return entry.Favourite;
+                    if (column == 0)
+                        return entry.Name;
+                    if (!commodity && column == 5)
+                        return entry.Favourite;
                     long value = commodity ? entry.Selected : column switch
                     { 1 => entry.Coins, 2 => entry.Items, 3 => entry.Trades, _ => entry.Upgrades };
                     return LeaderValue(value, totals[column - 1], _leaderPercent);

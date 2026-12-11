@@ -567,7 +567,8 @@ namespace ValeriusYAMM
         {
             var index = new GroupedRecordIndex<TKey, TRecord>(key);
             foreach (var record in records ?? Enumerable.Empty<TRecord>())
-                if (record != null) index.Add(copy(record));
+                if (record != null)
+                    index.Add(copy(record));
 
             return index;
         }
@@ -621,7 +622,8 @@ namespace ValeriusYAMM
         {
             var index = new RecordIndex<TKey, TRecord>(key, comparer);
             foreach (var record in records ?? Enumerable.Empty<TRecord>())
-                if (record != null) index.Add(copy(record));
+                if (record != null)
+                    index.Add(copy(record));
 
             return index;
         }

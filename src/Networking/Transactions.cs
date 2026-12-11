@@ -32,7 +32,8 @@ namespace ValeriusYAMM
                 {
                     for (int i = 0; i < tx.Items.Length; i++)
                     {
-                        if (tx.Amounts[i] <= 0) continue;
+                        if (tx.Amounts[i] <= 0)
+                            continue;
                         items.Add(tx.Items[i]);
                         payment.Add(tx.Amounts[i]);
                     }
@@ -41,7 +42,8 @@ namespace ValeriusYAMM
                 if (fee > 0)
                 {
                     int coins = items.IndexOf(Prefabs.Coins);
-                    if (coins >= 0) payment[coins] += fee;
+                    if (coins >= 0)
+                        payment[coins] += fee;
                     else
                     {
                         items.Add(Prefabs.Coins);

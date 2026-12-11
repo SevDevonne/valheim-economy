@@ -264,11 +264,19 @@ namespace ValeriusYAMM
                 bool prepared;
                 switch (action)
                 {
-                    case Request.MailCart: prepared = TryPrepareMailCart(tx, postage, prefab, amounts); break;
-                    case Request.Buy: prepared = TryPreparePurchase(tx, prefab, count, amounts); break;
+                    case Request.MailCart:
+                        prepared = TryPrepareMailCart(tx, postage, prefab, amounts);
+                        break;
+                    case Request.Buy:
+                        prepared = TryPreparePurchase(tx, prefab, count, amounts);
+                        break;
                     case Request.DepositCommission:
-                    case Request.Trade: prepared = TryPrepareBounty(tx, prefab, amounts); break;
-                    case Request.AdjustUpgrade: prepared = TryPrepareContribution(tx, prefab, count, amounts); break;
+                    case Request.Trade:
+                        prepared = TryPrepareBounty(tx, prefab, amounts);
+                        break;
+                    case Request.AdjustUpgrade:
+                        prepared = TryPrepareContribution(tx, prefab, count, amounts);
+                        break;
                     default:
                         Reject(sender, token, "Unknown request.");
                         return;
@@ -329,182 +337,182 @@ namespace ValeriusYAMM
                         FinishPaymentRecovery(token);
                         return;
                     case Reply.TxNotCommitted:
-                    {
-                        if (_paymentJournal == null || _paymentJournal.Token != token)
-                        {
-                            return;
-                        }
-
-                        _mailDispatches.Remove(token);
-                        bool refunded = RefundPayment(token);
-                        FinishSettlement(token, false);
-                        if (token == _commissionDepositToken)
-                        {
-                            _commissionDepositToken = 0;
-                        }
-
-                        CancelMailCheckout(token);
-                        CartPurchaseError(token);
-                        BuyFeedback(refunded ? "Uncommitted transaction recovered; payment returned." : "Recovery incomplete. Contact the server admin.", !refunded);
-                        _menuUpdatePending = true;
-                        return;
-                    }
-                    case Reply.Unchanged:
-                        return;
-
-                    case Reply.Revision:
-                    {
-                        int announced = pkg.ReadInt();
-                        if (RevisionOrder.IsNewer(announced, _clientRevision) &&
-                            RevisionOrder.IsNewer(announced, _highestAnnouncedRevision))
-                        {
-                            _highestAnnouncedRevision = announced;
-                            _nextNetworkSync = 0f;
-                        }
-                        return;
-                    }
-                    case Reply.StockRefreshNotice:
-                    {
-                        long nextRefresh = pkg.ReadLong();
-                        if (nextRefresh > _lastStockNoticeEpoch)
-                        {
-                            _lastStockNoticeEpoch = nextRefresh;
-                            PushNotice(Notice.OrdersRefreshed,
-                                "New bounties are available from all merchants.", 5f);
-                        }
-                        // Save() already tells clients to request fresh data.
-                        return;
-                    }
-                    case Reply.MerchantNotice:
-                    {
-                        string merchant = pkg.ReadString();
-                        int tier = pkg.ReadInt();
-                        PushNotice(Notice.MerchantUpgraded, merchant + " has reached Tier " + ToRoman(tier), 6f);
-                        _nextNetworkSync = 0f;
-                        return;
-                    }
-                    case Reply.ContractChanged:
-                    {
-                        _mailDispatches.Remove(token);
-                        if (token == _commissionDepositToken)
-                        {
-                            _commissionDepositToken = 0;
-                        }
-
-                        string merchant = pkg.ReadString();
-                        bool refunded = RefundPayment(token);
-                        FinishSettlement(token, false);
-                        if (_navigation.IsCommerce && _merchant == merchant)
-                        {
-                            _navigation.Set(MenuDialog.Settlement, false);
-                            _confirmedContract = null;
-                            _confirmedAmounts = null;
-                            _staleOfferRefundFailed = !refunded;
-                            _navigation.Set(MenuDialog.StaleOffer, true);
-                            _tradeMessage = null;
-                            _menuUpdatePending = true;
-                        }
-                        else if (!refunded)
-                        {
-                            Log.LogError("Bounty refund failed; contact the server admin.");
-                        }
-
-                        _nextNetworkSync = 0f;
-                        return;
-                    }
-                    case Reply.Error:
-                    {
-                        if (token == _commissionDepositToken)
-                        {
-                            _commissionDepositToken = 0;
-                        }
-
-                        string reason = pkg.ReadString();
-                        ErrorCode error = (ErrorCode)pkg.ReadInt();
-                        if (token == _mailQuoteToken || token == _mailClaimToken)
-                        {
-                            _mailQuoteToken = _mailClaimToken = 0;
-                            _mailDiscardPending = false;
-                            _mailMessage = reason;
-                        }
-                        CancelMailCheckout(token);
-                        if (token == _resetRequestToken && token != 0L)
-                        {
-                            _resetRequestToken = 0L;
-                            ReportAdminReset("Merchant reset rejected: " + reason);
-                            return;
-                        }
-                        if (_paymentJournal != null && _paymentJournal.Token == token && _paymentJournal.Status == PaymentStage.Paid)
-                        {
-                            _nextPaymentRecovery = 0f; // A generic connection error does not prove that payment was uncommitted.
-                        }
-
-                        else if (_paymentJournal == null || _paymentJournal.Token != token)
-                        {
-                            _mailDispatches.Remove(token);
-                            FinishSettlement(token, false);
-                        }
-                        _tradeMessage = reason;
-                        _nextNetworkSync = 0f;
-                        _menuUpdatePending = true;
-                        CartPurchaseError(token);
-                        if (State != null || error != ErrorCode.WaitingForCharacter)
-                        {
-                            BuyFeedback(reason);
-                        }
-
-                        return;
-                    }
-                    case Reply.Prepared:
-                    {
-                        Request kind = Protocol.ReadRequest(pkg.ReadInt());
-                        Packet.ReadAmounts(pkg, out var items, out var amounts, TransferLimits.MaximumItemTypes, int.MaxValue);
-                        if (kind == Request.Trade && token != _settlementToken && (_paymentJournal == null || _paymentJournal.Token != token))
-                        {
-                            SendCommit(Request.Abort, token);
-                            return;
-                        }
-                        if (kind == Request.MailCart)
-                        {
-                            if (token != _mailCartToken || !MatchesPurchasePayment(items, amounts, (long)_cartTotal + _mailFee))
-                            {
-                                SendCommit(Request.Abort, token);
-                                CancelMailCheckout(_mailCartToken);
-                                BuyFeedback("Postal price changed. Review purchase.");
-                                return;
-                            }
-                        }
-                        if (kind == Request.Buy)
-                        {
-                            bool quoted = _cartAwaiting && token == _cartRequestToken && _cartIndex < _cartOrders.Count;
-                            long expected = quoted ? (long)_cartOrders[_cartIndex].UnitPrice * _cartOrders[_cartIndex].Quantity : 0;
-                            if (!quoted || !MatchesPurchasePayment(items, amounts, expected))
-                            {
-                                SendCommit(Request.Abort, token);
-                                BuyFeedback("Server price changed. Review purchase.");
-                                CartPurchaseError(token);
-                                _nextNetworkSync = 0f;
-                                return;
-                            }
-                        }
-                        if (!PreparePayment(token, items, amounts))
                         {
                             if (_paymentJournal == null || _paymentJournal.Token != token)
                             {
-                                FinishSettlement(token, false);
+                                return;
                             }
 
-                            CancelMailCheckout(token);
+                            _mailDispatches.Remove(token);
+                            bool refunded = RefundPayment(token);
+                            FinishSettlement(token, false);
                             if (token == _commissionDepositToken)
                             {
                                 _commissionDepositToken = 0;
                             }
 
+                            CancelMailCheckout(token);
+                            CartPurchaseError(token);
+                            BuyFeedback(refunded ? "Uncommitted transaction recovered; payment returned." : "Recovery incomplete. Contact the server admin.", !refunded);
+                            _menuUpdatePending = true;
+                            return;
+                        }
+                    case Reply.Unchanged:
+                        return;
+
+                    case Reply.Revision:
+                        {
+                            int announced = pkg.ReadInt();
+                            if (RevisionOrder.IsNewer(announced, _clientRevision) &&
+                                RevisionOrder.IsNewer(announced, _highestAnnouncedRevision))
+                            {
+                                _highestAnnouncedRevision = announced;
+                                _nextNetworkSync = 0f;
+                            }
+                            return;
+                        }
+                    case Reply.StockRefreshNotice:
+                        {
+                            long nextRefresh = pkg.ReadLong();
+                            if (nextRefresh > _lastStockNoticeEpoch)
+                            {
+                                _lastStockNoticeEpoch = nextRefresh;
+                                PushNotice(Notice.OrdersRefreshed,
+                                    "New bounties are available from all merchants.", 5f);
+                            }
+                            // Save() already tells clients to request fresh data.
+                            return;
+                        }
+                    case Reply.MerchantNotice:
+                        {
+                            string merchant = pkg.ReadString();
+                            int tier = pkg.ReadInt();
+                            PushNotice(Notice.MerchantUpgraded, merchant + " has reached Tier " + ToRoman(tier), 6f);
+                            _nextNetworkSync = 0f;
+                            return;
+                        }
+                    case Reply.ContractChanged:
+                        {
+                            _mailDispatches.Remove(token);
+                            if (token == _commissionDepositToken)
+                            {
+                                _commissionDepositToken = 0;
+                            }
+
+                            string merchant = pkg.ReadString();
+                            bool refunded = RefundPayment(token);
+                            FinishSettlement(token, false);
+                            if (_navigation.IsCommerce && _merchant == merchant)
+                            {
+                                _navigation.Set(MenuDialog.Settlement, false);
+                                _confirmedContract = null;
+                                _confirmedAmounts = null;
+                                _staleOfferRefundFailed = !refunded;
+                                _navigation.Set(MenuDialog.StaleOffer, true);
+                                _tradeMessage = null;
+                                _menuUpdatePending = true;
+                            }
+                            else if (!refunded)
+                            {
+                                Log.LogError("Bounty refund failed; contact the server admin.");
+                            }
+
+                            _nextNetworkSync = 0f;
+                            return;
+                        }
+                    case Reply.Error:
+                        {
+                            if (token == _commissionDepositToken)
+                            {
+                                _commissionDepositToken = 0;
+                            }
+
+                            string reason = pkg.ReadString();
+                            ErrorCode error = (ErrorCode)pkg.ReadInt();
+                            if (token == _mailQuoteToken || token == _mailClaimToken)
+                            {
+                                _mailQuoteToken = _mailClaimToken = 0;
+                                _mailDiscardPending = false;
+                                _mailMessage = reason;
+                            }
+                            CancelMailCheckout(token);
+                            if (token == _resetRequestToken && token != 0L)
+                            {
+                                _resetRequestToken = 0L;
+                                ReportAdminReset("Merchant reset rejected: " + reason);
+                                return;
+                            }
+                            if (_paymentJournal != null && _paymentJournal.Token == token && _paymentJournal.Status == PaymentStage.Paid)
+                            {
+                                _nextPaymentRecovery = 0f; // A generic connection error does not prove that payment was uncommitted.
+                            }
+
+                            else if (_paymentJournal == null || _paymentJournal.Token != token)
+                            {
+                                _mailDispatches.Remove(token);
+                                FinishSettlement(token, false);
+                            }
+                            _tradeMessage = reason;
+                            _nextNetworkSync = 0f;
                             _menuUpdatePending = true;
                             CartPurchaseError(token);
+                            if (State != null || error != ErrorCode.WaitingForCharacter)
+                            {
+                                BuyFeedback(reason);
+                            }
+
+                            return;
                         }
-                        return;
-                    }
+                    case Reply.Prepared:
+                        {
+                            Request kind = Protocol.ReadRequest(pkg.ReadInt());
+                            Packet.ReadAmounts(pkg, out var items, out var amounts, TransferLimits.MaximumItemTypes, int.MaxValue);
+                            if (kind == Request.Trade && token != _settlementToken && (_paymentJournal == null || _paymentJournal.Token != token))
+                            {
+                                SendCommit(Request.Abort, token);
+                                return;
+                            }
+                            if (kind == Request.MailCart)
+                            {
+                                if (token != _mailCartToken || !MatchesPurchasePayment(items, amounts, (long)_cartTotal + _mailFee))
+                                {
+                                    SendCommit(Request.Abort, token);
+                                    CancelMailCheckout(_mailCartToken);
+                                    BuyFeedback("Postal price changed. Review purchase.");
+                                    return;
+                                }
+                            }
+                            if (kind == Request.Buy)
+                            {
+                                bool quoted = _cartAwaiting && token == _cartRequestToken && _cartIndex < _cartOrders.Count;
+                                long expected = quoted ? (long)_cartOrders[_cartIndex].UnitPrice * _cartOrders[_cartIndex].Quantity : 0;
+                                if (!quoted || !MatchesPurchasePayment(items, amounts, expected))
+                                {
+                                    SendCommit(Request.Abort, token);
+                                    BuyFeedback("Server price changed. Review purchase.");
+                                    CartPurchaseError(token);
+                                    _nextNetworkSync = 0f;
+                                    return;
+                                }
+                            }
+                            if (!PreparePayment(token, items, amounts))
+                            {
+                                if (_paymentJournal == null || _paymentJournal.Token != token)
+                                {
+                                    FinishSettlement(token, false);
+                                }
+
+                                CancelMailCheckout(token);
+                                if (token == _commissionDepositToken)
+                                {
+                                    _commissionDepositToken = 0;
+                                }
+
+                                _menuUpdatePending = true;
+                                CartPurchaseError(token);
+                            }
+                            return;
+                        }
                     case Reply.UpgradesReset:
                         if (token == _resetRequestToken && token != 0L)
                         {
@@ -522,77 +530,77 @@ namespace ValeriusYAMM
                         _menuUpdatePending = true;
                         return;
                     case Reply.Completed:
-                    {
-                        Request kind = Protocol.ReadRequest(pkg.ReadInt());
-                        pkg.ReadString(); // Merchant identifier retained in the wire format.
-                        string prefab = pkg.ReadString();
-                        int count = pkg.ReadInt(), coins = pkg.ReadInt();
-                        Packet.ReadAmounts(pkg, out var items, out var amounts);
-                        if (!BeginPaymentOutcome(token))
                         {
+                            Request kind = Protocol.ReadRequest(pkg.ReadInt());
+                            pkg.ReadString(); // Merchant identifier retained in the wire format.
+                            string prefab = pkg.ReadString();
+                            int count = pkg.ReadInt(), coins = pkg.ReadInt();
+                            Packet.ReadAmounts(pkg, out var items, out var amounts);
+                            if (!BeginPaymentOutcome(token))
+                            {
+                                return;
+                            }
+
+                            bool payoutSucceeded = true;
+                            if (kind == Request.Buy)
+                            {
+                                bool delivered = DeliverReward(Player.m_localPlayer, prefab, count);
+                                if (!delivered)
+                                {
+                                    Log.LogError(string.Format("PURCHASE AWARD FAILURE: {0}; admin intervention required.", prefab));
+                                }
+                                else
+                                {
+                                    BuyFeedback("Purchased " + count + " x " + ItemLabel(prefab) + " for " + coins + " Coins.", false);
+                                }
+
+                                payoutSucceeded = delivered;
+                                CompletePaymentOutcome(token, delivered);
+                                CartPurchaseComplete(token, prefab, delivered);
+                            }
+                            else if (kind == Request.Trade)
+                            {
+                                FinishSettlement(token, true);
+                                _confirmedContract = null;
+                                _menuUpdatePending = true;
+                                payoutSucceeded = DeliverTransactionRewards(Player.m_localPlayer,
+                                    new[] { new RewardItemSpec { Prefab = Prefabs.Coins, Amount = coins } }
+                                        .Concat(items.Select((name, i) => new RewardItemSpec { Prefab = name, Amount = amounts[i] })),
+                                    "BOUNTY AWARD FAILURE: {0}");
+                                _tradeMessage = null;
+                            }
+                            else if (kind == Request.DepositCommission || kind == Request.AdjustUpgrade)
+                            {
+                                bool bounty = kind == Request.DepositCommission;
+                                if (bounty)
+                                {
+                                    _commissionDepositToken = 0;
+                                }
+
+                                payoutSucceeded = DeliverTransactionRewards(Player.m_localPlayer,
+                                    items.Select((name, i) => new RewardItemSpec { Prefab = name, Amount = amounts[i] }),
+                                    bounty ? "BOUNTY WITHDRAWAL DELIVERY FAILURE: {0}" : "WITHDRAWAL DELIVERY FAILURE: {0}");
+                                if (bounty)
+                                {
+                                    _buyFeedback = null;
+                                }
+
+                                _tradeMessage = null;
+                                _menuUpdatePending = true;
+                            }
+                            if (kind != Request.Buy)
+                            {
+                                CompletePaymentOutcome(token, payoutSucceeded);
+                            }
+
+                            if (payoutSucceeded)
+                            {
+                                CompleteMailDispatch(token);
+                            }
+
+                            _nextNetworkSync = 0f;
                             return;
                         }
-
-                        bool payoutSucceeded = true;
-                        if (kind == Request.Buy)
-                        {
-                            bool delivered = DeliverReward(Player.m_localPlayer, prefab, count);
-                            if (!delivered)
-                            {
-                                Log.LogError(string.Format("PURCHASE AWARD FAILURE: {0}; admin intervention required.", prefab));
-                            }
-                            else
-                            {
-                                BuyFeedback("Purchased " + count + " x " + ItemLabel(prefab) + " for " + coins + " Coins.", false);
-                            }
-
-                            payoutSucceeded = delivered;
-                            CompletePaymentOutcome(token, delivered);
-                            CartPurchaseComplete(token, prefab, delivered);
-                        }
-                        else if (kind == Request.Trade)
-                        {
-                            FinishSettlement(token, true);
-                            _confirmedContract = null;
-                            _menuUpdatePending = true;
-                            payoutSucceeded = DeliverTransactionRewards(Player.m_localPlayer,
-                                new[] { new RewardItemSpec { Prefab = Prefabs.Coins, Amount = coins } }
-                                    .Concat(items.Select((name, i) => new RewardItemSpec { Prefab = name, Amount = amounts[i] })),
-                                "BOUNTY AWARD FAILURE: {0}");
-                            _tradeMessage = null;
-                        }
-                        else if (kind == Request.DepositCommission || kind == Request.AdjustUpgrade)
-                        {
-                            bool bounty = kind == Request.DepositCommission;
-                            if (bounty)
-                            {
-                                _commissionDepositToken = 0;
-                            }
-
-                            payoutSucceeded = DeliverTransactionRewards(Player.m_localPlayer,
-                                items.Select((name, i) => new RewardItemSpec { Prefab = name, Amount = amounts[i] }),
-                                bounty ? "BOUNTY WITHDRAWAL DELIVERY FAILURE: {0}" : "WITHDRAWAL DELIVERY FAILURE: {0}");
-                            if (bounty)
-                            {
-                                _buyFeedback = null;
-                            }
-
-                            _tradeMessage = null;
-                            _menuUpdatePending = true;
-                        }
-                        if (kind != Request.Buy)
-                        {
-                            CompletePaymentOutcome(token, payoutSucceeded);
-                        }
-
-                        if (payoutSucceeded)
-                        {
-                            CompleteMailDispatch(token);
-                        }
-
-                        _nextNetworkSync = 0f;
-                        return;
-                    }
                 }
             }
             catch (Exception ex)
