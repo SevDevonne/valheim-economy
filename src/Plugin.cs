@@ -6,6 +6,8 @@ using Jotunn.Utils;
 namespace ValeriusYAMM
 {
     [BepInDependency(Jotunn.Main.ModGuid)]
+    [BepInDependency(ValeriusUI.UIComponentsPlugin.Guid, "1.0.0")]
+    [BepInDependency(ValeriusLocationGenerator.LocationGeneratorPlugin.Guid, "1.0.0")]
     [NetworkCompatibility(CompatibilityLevel.EveryoneMustHaveMod, VersionStrictness.Patch)]
     [BepInPlugin(ModIdentity.Guid, ModIdentity.Name, ModIdentity.Version)]
     public partial class Plugin : BaseUnityPlugin
@@ -22,12 +24,18 @@ namespace ValeriusYAMM
         {
             Instance = this;
             Log = Logger;
-            Tuning.Check(Progression.MaximumTier);
+            ValeriusLocationGenerator.Structures.RegisterLegacyPrefix(StallBehaviour.StructureKey, protect: true);
+            // Decorative attachments belong to the blueprint, not to a player's inventory.
+            ValeriusLocationGenerator.Structures.SetContentRecoveryFilter(StallBehaviour.StructureKey,
+                type => type != typeof(Container) && type != typeof(ItemStand) && type != typeof(ArmorStand));
             BindSettings();
-            ValeriusLocationGenerator.Generator.Initialize();
+            RegisterSnapshotRpc();
             MerchantGeneration.Initialize();
-            Handshake.Initialize();
             RegisterEconomyAdminCommands();
+            RegisterCommercePages();
+            RegisterDevelopmentPage();
+            RegisterLeaderboardPage();
+            RegisterMailboxPage();
             InitializeNativeMenu();
             InitializeCatalogs();
             new Harmony(ModIdentity.Guid).PatchAll();
@@ -37,7 +45,6 @@ namespace ValeriusYAMM
         {
             UpdateMail();
             UpdateMerchantNetwork();
-            UpdateGallery();
             CheckInteractionDistance();
             if (IsMenuOpen && Player.m_localPlayer != null)
             {

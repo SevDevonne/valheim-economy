@@ -41,9 +41,6 @@
 
   <ItemGroup>
     <Compile Include="src/**/*.cs" Exclude="$(DefaultItemExcludes);$(DefaultExcludesInProjectFolder)" />
-    <EmbeddedResource Include="src/**/*.xml" Exclude="$(DefaultItemExcludes);$(DefaultExcludesInProjectFolder)">
-      <LogicalName>%(Filename)%(Extension)</LogicalName>
-    </EmbeddedResource>
   </ItemGroup>
 
   <ItemGroup Condition="'$(ModConfigured)' == 'true' Or '$(DesignTimeBuild)' == 'true'">
@@ -409,7 +406,7 @@ try {
   </UsingTask>
 
   <Target Name="ResolveModReferences" BeforeTargets="ResolveAssemblyReferences" Condition="('$(ModConfigured)' == 'true' Or '$(DesignTimeBuild)' == 'true') And Exists('$(ModConfigFile)')">
-    <FindModReferences Names="$(ModReferences)" PluginRoot="$(ModReferenceRoot)"
+    <FindModReferences Names="$(ModReferences);ValeriusUIComponents.dll;ValeriusLocationGenerator.dll;Jotunn.dll" PluginRoot="$(ModReferenceRoot)"
                        ManagedRoot="$(ValheimManagedPath)"
                        ConfigPath="$(ModConfigFile)">
       <Output TaskParameter="References" ItemName="ResolvedModReference" />

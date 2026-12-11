@@ -35,7 +35,6 @@ Discover the Woodland, Agricultural, Beastmaster, Mountaineer, and Industrial me
 
 | Command | Description |
 | :--- | :--- |
-| `yamm_ui_gallery` | Export trading UI screenshots as PNG files. Requires authorized administrator mode. Close the console to start. |
 | `yamm_reset_merchants` | Reset all merchant upgrades and upgrade deposits without refunds. Requires authorized administrator mode. |
 
 </details>
@@ -55,7 +54,7 @@ Discover the Woodland, Agricultural, Beastmaster, Mountaineer, and Industrial me
 
 **Requirements**
 
-[BepInEx](https://thunderstore.io/c/valheim/p/denikson/BepInExPack_Valheim/) and [Jötunn](https://thunderstore.io/c/valheim/p/ValheimModding/Jotunn/). Supported reward mods are optional.
+[BepInEx](https://thunderstore.io/c/valheim/p/denikson/BepInExPack_Valheim/) and [Jötunn](https://thunderstore.io/c/valheim/p/ValheimModding/Jotunn/). Also requires **Valerius Location Generator** (with legacy structure migration) and **Valerius UI Components**. Supported reward mods are optional.
 
 Install using a mod manager or follow the [manual installation guide](https://valheim-modding.github.io/Jotunn/guides/installation.html).
 

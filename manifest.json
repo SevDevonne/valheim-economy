@@ -1,9 +1,0 @@
-{
-    "name":  "ValeriusYAMM",
-    "version_number":  "0.0.1",
-    "website_url":  "",
-    "description":  "Adds a bangin\u0027 economy to valheim.",
-    "dependencies":  [
-                         "denikson-BepInExPack_Valheim-5.4.2351"
-                     ]
-}
