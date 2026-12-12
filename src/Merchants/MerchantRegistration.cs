@@ -452,6 +452,12 @@ namespace ValeriusYAMM
                 PrefabManager.Instance.AddPrefab(prefab);
                 return;
             }
+            if (!GUIManager.IsHeadless())
+            {
+                Sprite icon = RenderManager.Instance.Render(prefab, RenderManager.IsometricRotation);
+                if (icon != null)
+                    piece.m_icon = icon;
+            }
             RegisterMerchantPrefabs.SetFallbackIcon(scene, piece);
             PieceConfig config = new PieceConfig
             {

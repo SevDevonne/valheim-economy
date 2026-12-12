@@ -688,6 +688,7 @@ try {
     <Copy SourceFiles="@(ReleaseAssets)"
           DestinationFiles="@(ReleaseAssets->'$(PackageDirectory)/plugins/assets/%(RecursiveDir)%(Filename)%(Extension)')"
           Condition="'@(ReleaseAssets)' != ''" />
+    <VerifyRuntimeCopies Sources="@(ReleaseAssets)" Destinations="@(ReleaseAssets->'$(PackageDirectory)/plugins/assets/%(RecursiveDir)%(Filename)%(Extension)')" Condition="'@(ReleaseAssets)' != ''" />
     <ZipDirectory SourceDirectory="$(PackageDirectory)"
                   DestinationFile="$(ReleaseDirectory)/$(ModPackageName)-$(ModVersion).zip" Overwrite="true" />
     <CallTarget Targets="RemovePackageStage" />

@@ -362,7 +362,6 @@ namespace ValeriusYAMM
             if (!pageChanged && !dialogChanged && UI.IsInteracting(_window.Root))
                 return;
             _menuUpdatePending = false;
-            _window.BackgroundOpacity = _navigation.IsCommerce ? NativeRowColor.a : 1f;
             _window.SetSize(_window.PageSize(page), !IsMailbox);
             if (pageChanged)
             { _windowClose = null; _windowTitle = null; }

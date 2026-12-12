@@ -68,11 +68,15 @@ For multiplayer, install the same mod version on the server and all clients.
 
 ## Changelog
 
-### 1.0.0 - 1.0.1
+### 1.1.0
+- Move reusable code into separate mods (surprise tool for later) that are now dependencies 
+
+### 1.0.0 - 1.0.2
 
 - Initial release.
 - Merchants are no longer naked when discovered by clients on a multiplayer server.
 - Made README pretty
+- Move folders around so the mod isnt ruined
 
 ## AI declaration
 
