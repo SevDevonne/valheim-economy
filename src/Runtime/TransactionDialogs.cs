@@ -182,13 +182,23 @@ namespace ValeriusYAMM
                 new Rect(7, 6, NativeItemIconSize, NativeItemIconSize), new Rect(47, 0, 209, 40), 17,
                 rows.parent.parent, grand ? NativeProgressColor : Color.white).Content;
 
-            // Show the full requirement but limit travel to available inventory.
+            // Keep the numeric field and transaction values signed; the track represents the total.
             int maximum = Math.Max(cap, Math.Max(0, required() - deposited()));
-            return CreateSliderQuantitySelector(row, new Rect(286, 8, 304, 24), new Rect(614, 6, 144, 28), amounts[index], min, maximum, cap, deposited() >= required() && required() > 0, value => Math.Max(0L, (long)deposited() + value).ToString("N0") + " / " + required().ToString("N0"), rows.parent.parent, artwork, value =>
+            var selector = CreateSliderQuantitySelector(row, new Rect(286, 8, 304, 24), new Rect(614, 6, 144, 28), amounts[index], min, maximum, cap, deposited() >= required() && required() > 0, value => Math.Max(0L, (long)deposited() + value).ToString("N0") + " / " + required().ToString("N0"), rows.parent.parent, artwork, value =>
                 {
                     amounts[index] = value;
                     changed?.Invoke();
                 });
+            SetContributionSlider(selector, amounts[index], min, cap, deposited(), required());
+            return selector;
+        }
+
+        private static void SetContributionSlider(QuantitySelector selector, int amount, int min, int cap, int deposited, int required)
+        {
+            // Zero adjustment is the existing deposit. The left edge is zero total contributed.
+            int visualMin = Math.Min(min, -deposited);
+            int visualMax = Math.Max(cap, Math.Max(0, required - deposited));
+            selector.SetSliderRange(amount, visualMin, visualMax, min, cap, deposited >= required && required > 0);
         }
 
         private int? _contributionInventory;
@@ -246,8 +256,7 @@ namespace ValeriusYAMM
                 for (int i = 0; i < amounts.Length; i++)
                 {
                     var b = bounds[i];
-                    steppers[i].SetSliderRange(amounts[i], b.Min, Math.Max(b.Cap, Math.Max(0, b.Required - b.Deposited)),
-                        b.Cap, b.Deposited >= b.Required && b.Required > 0);
+                    SetContributionSlider(steppers[i], amounts[i], b.Min, b.Cap, b.Deposited, b.Required);
                 }
                 _contributionInventory = ContributionInventory();
                 Changed();

@@ -218,10 +218,19 @@ namespace ValeriusYAMM
                 Reject(sender, token, "Merchant development changed. Review the current upgrade.");
                 return;
             }
-            if (state.Level >= Progression.MaximumTier || state.Level + 1 > HighestUnlockedTier(isAdmin) ||
-                !MerchantUpgradeCatalog.HasRequiredMaterials(State, state))
+            if (state.Level >= Progression.MaximumTier)
             {
-                Reject(sender, token, "Upgrade prerequisites not met.");
+                Reject(sender, token, "Merchant is already at maximum tier.");
+                return;
+            }
+            if (state.Level + 1 > HighestUnlockedTier(isAdmin))
+            {
+                Reject(sender, token, "Upgrade locked: requires " + Progression.GateLabel(state.Level + 1));
+                return;
+            }
+            if (!MerchantUpgradeCatalog.HasRequiredMaterials(State, state))
+            {
+                Reject(sender, token, "Upgrade locked: material contributions are incomplete.");
                 return;
             }
             if (!TryPersist(() => State.StartUpgrade(state, count, player, peer.m_playerName,
@@ -327,10 +336,13 @@ namespace ValeriusYAMM
             if (merchant.Level + 1 > HighestUnlockedTier(RestrictionsRemoved))
             {
                 _tradeMessage = "Upgrade locked: requires " + Progression.GateLabel(merchant.Level + 1);
+                _menuUpdatePending = true;
                 return;
             }
             if (!MerchantUpgradeCatalog.HasRequiredMaterials(State, merchant))
             {
+                _tradeMessage = "Upgrade locked: material contributions are incomplete.";
+                _menuUpdatePending = true;
                 return;
             }
 

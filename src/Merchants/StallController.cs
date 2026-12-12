@@ -25,6 +25,7 @@ namespace ValeriusYAMM
             get; private set;
         }
         private readonly HashSet<string> _warnings = new HashSet<string>();
+        [NonSerialized]
         private readonly Dictionary<EconomyTerminal, BlueprintPiece> _defaults = new Dictionary<EconomyTerminal, BlueprintPiece>();
 
         private void Awake()

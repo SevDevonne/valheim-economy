@@ -357,7 +357,7 @@ namespace ValeriusYAMM
             NativeUI.SetRect(_developmentProgress.Root, footer);
             bool available = Player.m_localPlayer != null;
             SetButtonEnabled(_developmentAdjust, available);
-            _developmentProgress.SetCompletion(resources.Length == 0 ? 1f : fraction / resources.Length, complete, _developmentUpgrade, available && !gated);
+            _developmentProgress.SetCompletion(resources.Length == 0 ? 1f : fraction / resources.Length, complete, _developmentUpgrade, available && !gated, showProgressWhenBlocked: true);
         }
 
         private void RefreshDevelopmentBenefits(int tier, int target, bool building, bool max, float width)

@@ -454,9 +454,25 @@ namespace ValeriusYAMM
             }
             if (!GUIManager.IsHeadless())
             {
-                Sprite icon = RenderManager.Instance.Render(prefab, RenderManager.IsometricRotation);
-                if (icon != null)
-                    piece.m_icon = icon;
+                string iconPath = System.IO.Path.Combine(
+                    System.IO.Path.GetDirectoryName(typeof(Plugin).Assembly.Location),
+                    "assets", "Mailbox.png");
+                try
+                {
+                    Sprite icon = Jotunn.Utils.AssetUtils.LoadSpriteFromFile(iconPath, new Vector2(0.5f, 0.5f));
+                    if (icon != null)
+                    {
+                        piece.m_icon = icon;
+                    }
+                    else
+                    {
+                        Plugin.Log.LogWarning("Mailbox icon unavailable: " + iconPath);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Plugin.Log.LogWarning("Could not load mailbox icon: " + ex.Message);
+                }
             }
             RegisterMerchantPrefabs.SetFallbackIcon(scene, piece);
             PieceConfig config = new PieceConfig
