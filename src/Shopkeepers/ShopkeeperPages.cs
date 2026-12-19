@@ -65,10 +65,10 @@ namespace ValeriusYAMM
             _menuUpdatePending = true;
         }
 
-        private bool ShopkeeperHeader(Transform root, string title)
+        private bool ShopkeeperHeader(Transform root)
         {
             if (_shopkeeper == null || !_shopkeeper.Valid) return false;
-            _windowTitle = NativeUI.CreateText(root, title, new Rect(16, 5, 740, 42), 28, NativeUI.NativeHeadingFont());
+            _windowTitle = null;
             _windowClose = NativeUI.CreateButton(root, CloseInfo, "X", new Rect(_navigation.Page == MenuPage.PlayerAppearance ? AppearanceWindowWidth - 88 : 792, 8, 50, 36));
             if (_navigation.Page != MenuPage.PlayerAppearance)
                 NativeUI.CreateText(root, _playerStatus ?? "", new Rect(18, 465, 824, 36), 15);

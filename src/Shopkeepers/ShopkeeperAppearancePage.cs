@@ -22,7 +22,7 @@ namespace ValeriusYAMM
             // Window mounts pages at its default 860-unit width even on a wider frame.
             var pageBounds = (RectTransform)root;
             pageBounds.sizeDelta = new Vector2(AppearanceWindowWidth - 20f, 500f);
-            if (!ShopkeeperHeader(root, "Appearance")) return;
+            if (!ShopkeeperHeader(root)) return;
             var merchant = _shopkeeper;
             if (merchant.Data.GetInt("YAMM_Appearance") != 1 || ObjectDB.instance == null)
             {

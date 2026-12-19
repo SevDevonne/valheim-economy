@@ -45,7 +45,7 @@ namespace ValeriusYAMM
 
         private void MountPlayerStockPage(Transform root)
         {
-            if (!ShopkeeperHeader(root, "Trade")) return;
+            if (!ShopkeeperHeader(root)) return;
             _playerLedgerSnapshot = _shopkeeperServerLedger;
             _playerMenuAvailability = ShopkeeperMenuAvailability();
             if (!ReadShopkeeperForMenu(out var state))

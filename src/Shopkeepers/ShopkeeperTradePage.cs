@@ -15,7 +15,7 @@ namespace ValeriusYAMM
 
         private void MountPlayerTradePage(Transform root)
         {
-            if (!ShopkeeperHeader(root, _shopkeeper?.MerchantName + " | Buy items")) return;
+            if (!ShopkeeperHeader(root)) return;
             _playerLedgerSnapshot = _shopkeeperServerLedger;
             _playerMenuAvailability = ShopkeeperMenuAvailability();
             if (!ReadShopkeeperForMenu(out var state))
