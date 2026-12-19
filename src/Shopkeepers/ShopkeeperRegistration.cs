@@ -12,6 +12,7 @@ namespace ValeriusYAMM
     {
         internal const string PrefabName = "YAMM_Shopkeeper";
         internal const string DisplayName = "Shopkeeper";
+        internal const string Description = "Sell your own items to other players";
 
         internal static bool IsShopkeeper(Piece piece) => piece != null &&
             (piece.GetComponent<ShopkeeperInteraction>() != null ||
@@ -91,7 +92,7 @@ namespace ValeriusYAMM
             var config = new PieceConfig
             {
                 Name = DisplayName,
-                Description = "Sell your own items to other players",
+                Description = ShopkeeperRegistration.Description,
                 PieceTable = Prefabs.Hammer,
                 Category = "Misc",
                 Icon = piece.m_icon

@@ -95,8 +95,12 @@ namespace ValeriusYAMM
         [HarmonyPatch(typeof(Player), nameof(Player.HaveRequirements), typeof(Piece), typeof(Player.RequirementMode))]
         private static class Requirements
         {
-            private static bool Prefix(Piece piece, ref bool __result)
+            private static bool Prefix(Piece piece, Player.RequirementMode mode, ref bool __result)
             {
+                // Discovery and visibility follow the development unlock, not ownership.
+                // Actual build requirements still fail when a Shopkeeper already exists.
+                if (ShopkeeperRegistration.IsShopkeeper(piece) && mode != Player.RequirementMode.CanBuild &&
+                    ShopkeeperUnlock.Unlocked) return true;
                 if (!Locked(piece)) return true;
                 __result = false;
                 return false;
@@ -129,24 +133,57 @@ namespace ValeriusYAMM
 
     internal static class ShopkeeperUnlock
     {
-        internal static bool Available => Plugin.Instance != null && Plugin.Instance.ShopkeeperAvailable && Plugin.Instance.ShopkeeperPlacementAvailable;
+        internal static bool Unlocked => Plugin.Instance != null && Plugin.Instance.ShopkeeperAvailable;
+        internal static bool Available => Unlocked && Plugin.Instance.ShopkeeperPlacementAvailable;
         private static readonly DevelopmentPieceUnlock Unlock =
-            new DevelopmentPieceUnlock(ShopkeeperRegistration.PrefabName, () => Available);
+            new DevelopmentPieceUnlock(ShopkeeperRegistration.PrefabName, () => Unlocked);
+        private static bool _lastAvailable;
+        private static Player _lastPlayer;
+
         internal static void Update()
         {
             Plugin.Instance?.UpdateShopkeeperPlacement();
             Unlock.Update();
+            var piece = ZNetScene.instance?.GetPrefab(ShopkeeperRegistration.PrefabName)?.GetComponent<Piece>();
+            if (piece != null)
+            {
+                string description = Unlocked ? Plugin.Instance.ShopkeeperPlacementDescription : ShopkeeperRegistration.Description;
+                if (piece.m_description != description) piece.m_description = description;
+            }
+
+            // The native build button checks HaveRequirements when mounted, but
+            // ownership can change while the hammer menu is already open.
+            bool available = Available;
+            var player = Player.m_localPlayer;
+            if (_lastAvailable == available && _lastPlayer == player) return;
+            _lastAvailable = available;
+            _lastPlayer = player;
+            var buildUi = Hud.instance?.m_buildUi;
+            if (buildUi == null) return;
+            foreach (var button in buildUi.GetComponentsInChildren<BuildUiPieceButton>(true))
+                if (ShopkeeperRegistration.IsShopkeeper(button.Piece)) button.UpdateRequirements();
         }
 
-        // Vanilla no-cost mode can bypass Piece.m_enabled. Remove only this
-        // unavailable piece from the generated menu, not the underlying piece table.
+        [HarmonyPatch(typeof(Player), "UpdatePlacementGhost", typeof(bool))]
+        private static class LockedGhost
+        {
+            private static void Postfix(Player __instance, GameObject ___m_placementGhost)
+            {
+                if (__instance != Player.m_localPlayer || Available || ___m_placementGhost == null ||
+                    !ShopkeeperRegistration.IsShopkeeper(__instance.GetSelectedPiece())) return;
+                ___m_placementGhost.GetComponent<Piece>()?.SetInvalidPlacementHeightlight(true);
+            }
+        }
+
+        // No-cost mode can bypass Piece.m_enabled. Hide only before the
+        // development unlock; owned or pending Shopkeepers remain visible.
         [HarmonyPatch(typeof(PieceTable), nameof(PieceTable.UpdateAvailable))]
         private static class HideUnavailable
         {
             [HarmonyPriority(Priority.Last)]
             private static void Postfix(PieceTable __instance, List<List<Piece>> ___m_availablePiecesByCategory)
             {
-                if (Available) return;
+                if (Unlocked) return;
                 __instance.m_availablePieces.RemoveWhere(ShopkeeperRegistration.IsShopkeeper);
                 __instance.m_enabledPieces.RemoveWhere(ShopkeeperRegistration.IsShopkeeper);
                 foreach (var category in ___m_availablePiecesByCategory)

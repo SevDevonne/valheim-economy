@@ -201,12 +201,30 @@ namespace ValeriusYAMM
         private long _placementWorld, _placementPlayer, _placementToken;
         private float _nextPlacementQuery, _placementDeadline;
         private bool _placementAvailable, _placementPending;
+        private ShopkeeperMapPins.Entry[] _ownedShopkeepers;
+
+        internal string ShopkeeperPlacementDescription
+        {
+            get
+            {
+                if (ShopkeeperPlacementAvailable) return ShopkeeperRegistration.Description;
+                if (_ownedShopkeepers != null && _ownedShopkeepers.Length > 0)
+                {
+                    Vector3 position = _ownedShopkeepers[0].Position;
+                    return "You already have a Shopkeeper.\nLocation: X: " +
+                        Mathf.RoundToInt(position.x) + ", Z: " + Mathf.RoundToInt(position.z);
+                }
+                return _placementPending ? "Placing Shopkeeper..." : "Checking Shopkeeper ownership...";
+            }
+        }
+
         internal bool ShopkeeperPlacementAvailable => _placementAvailable && !_placementPending &&
             _placementWorld == WorldUid && _placementPlayer == (Player.m_localPlayer?.GetPlayerID() ?? 0L);
 
         private void ResetShopkeeperPlacement()
         {
             ShopkeeperMapPins.Reset();
+            _ownedShopkeepers = null;
             _placementWorld = _placementPlayer = _placementToken = 0L;
             _placementAvailable = _placementPending = false;
             _nextPlacementQuery = 0f;
@@ -228,6 +246,7 @@ namespace ValeriusYAMM
             if (_placementWorld != WorldUid || _placementPlayer != id)
             {
                 ShopkeeperMapPins.Reset();
+                _ownedShopkeepers = null;
                 _placementWorld = WorldUid;
                 _placementPlayer = id;
                 _placementToken = 0;
@@ -237,6 +256,7 @@ namespace ValeriusYAMM
             if (id <= 0 || WorldUid == 0L || !NetworkReady)
             {
                 ShopkeeperMapPins.Reset();
+                _ownedShopkeepers = null;
                 _placementAvailable = false;
                 return;
             }
@@ -262,6 +282,7 @@ namespace ValeriusYAMM
             {
                 var pins = ShopkeeperOwnership.OwnedMapPins(id);
                 _placementAvailable = ShopkeeperAvailable && pins != null && pins.Length == 0;
+                if (pins != null) _ownedShopkeepers = pins;
                 ShopkeeperMapPins.Apply(pins);
             }
         }
@@ -396,7 +417,8 @@ namespace ValeriusYAMM
                 player != (Player.m_localPlayer?.GetPlayerID() ?? 0L)) return;
             var pins = ShopkeeperMapPins.Read(package);
             _placementPending = false;
-            _placementAvailable = available && ShopkeeperAvailable;
+            _placementAvailable = available && ShopkeeperAvailable && pins != null && pins.Length == 0;
+            if (pins != null) _ownedShopkeepers = pins;
             ShopkeeperMapPins.Apply(pins);
             _nextPlacementQuery = Time.unscaledTime + 3f;
             if (!string.IsNullOrEmpty(message))
