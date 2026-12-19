@@ -393,7 +393,7 @@ function Copy-Assets([string]$destination) {
 function Deploy-Debug($c) {
     if (!$c.'Mod profile path') { Write-BuildLine 'No mod profile configured; skipping deployment.' 'Yellow'; return }
     $plugins = Join-Path (Resolve-LocalPath $c.'Mod profile path') 'BepInEx/plugins'
-    $destination = Join-Path $plugins $c.'Mod name'
+    $destination = Join-Path $plugins ('SevDevonne-' + $c.'Mod package name')
     $dll = $c.'Mod name' + '.dll'
     $bin = Join-Path $buildRoot 'bin/Debug/net48'
     $loose = Join-Path $plugins $dll
@@ -415,7 +415,14 @@ function Write-Archive([string]$stage,[string]$target) {
     [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target)) | Out-Null
     $temp = $target + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
     try {
-        [IO.Compression.ZipFile]::CreateFromDirectory($stage,$temp,[IO.Compression.CompressionLevel]::Optimal,$false)
+        $writer = [IO.Compression.ZipFile]::Open($temp,[IO.Compression.ZipArchiveMode]::Create)
+        try {
+            foreach ($file in Get-ChildItem -LiteralPath $stage -Recurse -File -Force) {
+                $name = $file.FullName.Substring($stage.Length + 1).Replace('\','/')
+                if (!$name -or $name.Contains(':') -or $name.Split('/') -contains '' -or $name.Split('/') -contains '..' -or $name.Split('/') -contains '.') { throw "Unsafe ZIP entry: $name" }
+                [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($writer,$file.FullName,$name,[IO.Compression.CompressionLevel]::Optimal)
+            }
+        } finally { $writer.Dispose() }
         $archive = [IO.Compression.ZipFile]::OpenRead($temp)
         try { foreach ($entry in $archive.Entries) { $stream = $entry.Open(); try { $stream.CopyTo([IO.Stream]::Null) } finally { $stream.Dispose() } } } finally { $archive.Dispose() }
         if ([IO.File]::Exists($target)) {
@@ -489,6 +496,7 @@ try {
     $script:log = [IO.StreamWriter]::new($logPath,$false,[Text.UTF8Encoding]::new($false)); $script:log.AutoFlush = $true
     try { $script:interactive = ![Console]::IsOutputRedirected -and [Console]::WindowHeight -ge 8 -and [Console]::WindowWidth -ge 25 } catch { $script:interactive = $false }
     if ($script:interactive) { Clear-Host }
+    Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $project = Find-Project $root
     if ($project.DirectoryName -ine $root) { throw 'Place build.cmd beside the project file.' }
