@@ -218,15 +218,15 @@ namespace ValeriusYAMM
             {
                 element.m_icon.sprite = item.GetIcon();
                 element.m_icon.color = Color.white;
-                element.m_quality.text = item.m_quality.ToString();
+                if (element.m_quality.enabled) element.m_quality.text = item.m_quality.ToString();
                 element.m_amount.text = item.m_stack + "/" + item.m_shared.m_maxStackSize;
                 if (worn)
                 {
                     element.m_durability.SetValue(item.GetDurabilityPercentage());
                     element.m_durability.ResetColor();
                 }
-                element.m_tooltip.Set(item.m_shared.m_name, item.GetTooltip() +
-                    (equipped ? "\n\nClick to unequip." : "\n\nClick to equip."), null);
+                element.m_tooltip.enabled = true;
+                element.m_tooltip.Set(item.m_shared.m_name, item.GetTooltip(), rect);
                 if (equipped) ApplyHammerSelection(element, hammerButton);
             }
             else element.m_tooltip.enabled = false;
@@ -242,7 +242,15 @@ namespace ValeriusYAMM
                 input.m_onLeftDown = null;
                 input.m_onLeftUp = null;
                 input.m_onRightDown = null;
+                // The cloned slot has no live InventoryGrid to manage its hover state.
+                // Route hover to the native tooltip, without the inventory's item actions.
                 input.m_onPointerEnter = null;
+                if (item != null) input.m_onPointerEnter = _ =>
+                {
+                    element.m_tooltip.Set(item.m_shared.m_name, item.GetTooltip(), rect);
+                    element.m_tooltip.OnHoverStart(input.gameObject);
+                };
+                input.m_onPointerExit = _ => UITooltip.HideTooltip();
             }
             else if (click != null) element.m_button.onClick.AddListener(() => click());
 
