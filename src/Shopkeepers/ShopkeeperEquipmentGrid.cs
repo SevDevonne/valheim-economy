@@ -12,8 +12,10 @@ namespace ValeriusYAMM
         private Action _shopkeeperEquipmentGridTick;
         private const float EquipmentPanelX = 608f;
         private const float EquipmentPanelWidth = 474f;
-        private const float EquipmentPanelHeight = 350f;
         private const float EquipmentCellPitch = 56f;
+        private const int EquipmentVisibleRows = 5;
+        private const float EquipmentHeaderHeight = 26f;
+        private const float EquipmentPanelHeight = EquipmentHeaderHeight + EquipmentVisibleRows * EquipmentCellPitch;
 
         // Clone only the native slot prefab, never the live InventoryGrid or its
         // inventory/event bindings. All transfers are routed through ShopkeeperEquipment.
@@ -47,15 +49,15 @@ namespace ValeriusYAMM
                     return;
                 }
 
-                NativeUI.CreateText(panel.transform, "Inventory", new Rect(0, 0, EquipmentPanelWidth, 26), 18);
+                NativeUI.CreateText(panel.transform, "Inventory", new Rect(0, 0, EquipmentPanelWidth, EquipmentHeaderHeight), 18);
                 const int columns = 8;
                 float pitch = EquipmentCellPitch;
                 var items = draft.Items(inventory).ToArray();
                 int rows = (items.Length + columns - 1) / columns;
-                const float y = 26f;
+                const float y = EquipmentHeaderHeight;
                 float viewHeight = EquipmentPanelHeight - y;
                 scroll = CreateScrollView(panel.transform, new Rect(0, y, EquipmentPanelWidth, viewHeight),
-                    Mathf.Max(viewHeight, rows * pitch + 4f), false, wheelStep: pitch);
+                    Mathf.Max(viewHeight, rows * pitch), false, wheelStep: pitch);
 
                 for (int i = 0; i < items.Length; ++i)
                 {
