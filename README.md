@@ -4,16 +4,20 @@
 
 Adds 5 upgradable merchants with 25 unique buildings, bounties, shops, player-owned shopkeepers, and a dynamic economy where player trading shapes prices, stock, and bounty requirements.
 
+
+<img width="100%" alt="Agricultural Merchant Development" src="https://github.com/user-attachments/assets/77cc343a-37d8-43b0-8175-06eef355ca8a"/>
+
+
 Discover the Woodland, Agricultural, Beastmaster, Mountaineer, and Industrial merchants across Valheim. Invest in their development across seven tiers as you defeat world bosses, transforming humble stalls into established settlements and unlocking new goods, better bounty rewards, purchase discounts, and trading features.
 
 | | |
 | :--- | :--- |
-| <img width="700" alt="Bounties and Shops" src="https://github.com/user-attachments/assets/09350a55-f853-4b83-81d2-453678de055a" /> | **Bounties & Shops**<br>Fulfil personal bounties to earn coins and additional rewards, and spend your earnings on merchant goods. Bounties are unique to each player, while shop stock is shared and replenishes periodically. |
-| <img width="700" alt="Leaderboard" src="https://github.com/user-attachments/assets/fc355b97-d250-4e69-9eb5-f9ea595a07a0" /> | **Leaderboard**<br>See who leads in earnings, resource contributions, completed bounties, and investment in merchant development. |
+| <img width="700" alt="Bounties and Shops" src="https://github.com/user-attachments/assets/5beb88f6-1638-412f-bba9-9a534b2c34a0" /> | **Bounties & Shops**<br>Fulfil personal bounties to earn coins and additional rewards, and spend your earnings on merchant goods. Bounties are unique to each player, while shop stock is shared and replenishes periodically. |
+| <img width="700" alt="Leaderboard" src="https://github.com/user-attachments/assets/de38ac68-37a0-438e-b180-0f0c712d95fa" /> | **Leaderboard**<br>See who leads in earnings, resource contributions, completed bounties, and investment in merchant development. |
 | <img width="700" alt="Grand Bounties" src="https://github.com/user-attachments/assets/4f48bc73-ccc9-4475-8327-1dccb107ffae" /> | **Grand Bounties *(Tier IV)***<br>25% chance by default of a more demanding bounty with larger rewards. |
-| <!-- Add Shopkeeper screenshot here --> | **Player Shopkeepers *(Tier V)***<br>Unlock your own shopkeeper to sell goods to other players, even while offline. Manage stock and prices, collect earnings, review sales history, and customise their name, appearance, and equipment. |
+| <img width="700" alt="Player Shopkeeper" src="https://github.com/user-attachments/assets/49f0d975-72fa-4548-b48b-3a7081ae98df" /> | **Player Shopkeepers *(Tier V)***<br>Unlock your own shopkeeper to sell goods to other players, even while offline. Manage stock and prices, collect earnings, review sales history, and customise their name, appearance, and equipment. |
 | <img width="700" alt="Thriving Economy" src="https://github.com/user-attachments/assets/984dd15a-f935-4d4e-b8a2-c34248d522d1" /> | **Thriving Economy *(Tier VI)***<br>Player trading activity dynamically influences shop prices, stock availability, and bounty requirements. |
-| <img width="700" alt="Munin Mailbox" src="https://github.com/user-attachments/assets/8b8c1a70-0885-4d7c-b455-f53b537adf08" /> | **Munin Mailbox *(Tier VII)***<br>Build a Munin Mailbox to complete bounties and order goods without leaving your base, subject to postage fees and delivery times. You can also remotely manage your own shopkeeper without paying postage. |
+| <img width="700" alt="Munin Mailbox" src="https://github.com/user-attachments/assets/06f923a1-cd91-4c6e-a538-47751d0e5202" /> | **Munin Mailbox *(Tier VII)***<br>Build a Munin Mailbox to complete bounties and order goods without leaving your base, subject to postage fees and delivery times. You can also remotely manage your own shopkeeper without paying postage. |
 
 <details>
 <summary>How do I find or place merchants?</summary>
