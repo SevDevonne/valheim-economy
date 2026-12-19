@@ -105,6 +105,11 @@ namespace ValeriusYAMM
                 return;
             }
             _pending.Remove(sender); // at-most-once server commit
+            if (tx.Kind == Request.Shopkeeper)
+            {
+                CommitShopkeeper(tx, peer);
+                return;
+            }
             string rejection = null;
             if (tx.Free && !ServerAllowsAdminTest(peer))
                 rejection = "Restriction override authorization changed. Review the transaction.";
@@ -575,6 +580,7 @@ namespace ValeriusYAMM
             copy._mail = _mail.Select(entry => entry.Copy()).ToList();
             copy._claims = _claims.Copy(entry => entry);
             copy._acknowledgements = _acknowledgements.Copy(entry => entry);
+            copy._shopkeeperLedgers = new Dictionary<string, ShopkeeperLedgerRecord>(_shopkeeperLedgers, StringComparer.Ordinal);
             copy._receipts = _receipts.Copy(entry => entry);
             copy._reservations = _reservations.Copy(entry => entry);
             return copy;

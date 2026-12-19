@@ -57,6 +57,11 @@ namespace ValeriusYAMM
             internal bool Free, ViaMailbox;
             internal string[] Items;
             internal int[] Amounts;
+            internal string ShopkeeperKey, ShopkeeperLedger;
+            internal string[] ShopkeeperOutput;
+            internal int[] ShopkeeperOutputAmounts;
+            internal long ShopkeeperCreator;
+            internal ZDOID ShopkeeperId;
         }
         private static bool RestrictionsRequested => RemoveRestrictions.Value || Player.m_debugMode;
         private bool RestrictionsRemoved => RestrictionsRequested && (!RemoteClient || _remoteAdminTestAllowed);
@@ -86,6 +91,7 @@ namespace ValeriusYAMM
                 _snapshotCache.Clear();
                 MerchantBuyCatalog.Initialize();
                 _pending.Clear();
+                ResetShopkeeperNetwork();
                 _requestLimiter.Clear();
                 _nextPendingCleanup = 0f;
                 _requestSequence = Math.Max(_requestSequence, DateTime.UtcNow.Ticks);
@@ -99,6 +105,7 @@ namespace ValeriusYAMM
                     World.Clear();
                 }
             }
+            UpdateShopkeeperRequest();
             long world = WorldUid;
             if (world == 0L)
             {
@@ -239,6 +246,8 @@ namespace ValeriusYAMM
             p.Write(_snapshotCache.Get(World.Revision, player, id =>
                 System.Text.Encoding.UTF8.GetBytes(Snapshot.Serialize(State, id))));
             MerchantBuyCatalog.WriteSnapshot(p);
+            Monstrum.WriteSnapshot(p);
+            VanillaBounties.WriteSnapshot(p);
             WriteMailDeadlines(p, player);
             _snapshotRpc.SendPackage(peer, p);
         }

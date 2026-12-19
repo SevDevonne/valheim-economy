@@ -84,7 +84,7 @@ namespace ValeriusYAMM
         }
 
         // Saves the planned payment before changing the local inventory.
-        private bool PreparePayment(long token, string[] items, int[] amounts)
+        private bool PreparePayment(long token, string[] items, int[] amounts, bool shopkeeper = false)
         {
             if (!_paymentLoaded)
             {
@@ -111,13 +111,13 @@ namespace ValeriusYAMM
                 }
                 return false;
             }
-            _paymentJournal = new PaymentJournal { Token = token, Status = PaymentStage.TakingPayment, Prefabs = items, Amounts = amounts };
+            _paymentJournal = new PaymentJournal { Token = token, Status = PaymentStage.TakingPayment, Prefabs = items, Amounts = amounts, Shopkeeper = shopkeeper };
             if (!SavePayment(PaymentPath, _paymentJournal, ref _paymentBlocked))
             {
                 SendCommit(Request.Abort, token);
                 return false;
             }
-            PaymentResult payment = TakePayment(items, amounts);
+            PaymentResult payment = shopkeeper ? TakeShopkeeperPayment(items, amounts) : TakePayment(items, amounts);
             if (payment == PaymentResult.Interrupted)
             {
                 _paymentBlocked = true;
@@ -131,6 +131,13 @@ namespace ValeriusYAMM
                 SendCommit(Request.Abort, token);
                 DeletePayment(PaymentPath, ref _paymentJournal, ref _paymentBlocked);
                 BuyFeedback(PaymentChanged);
+                return false;
+            }
+            if (shopkeeper && !SaveShopkeeperProfile())
+            {
+                _paymentBlocked = true;
+                Log.LogError("Shopkeeper payment requires reconciliation: " + PaymentPath);
+                SendCommit(Request.Abort, token);
                 return false;
             }
             _paymentJournal.Status = PaymentStage.Paid;
@@ -175,6 +182,7 @@ namespace ValeriusYAMM
                 return;
             }
 
+            if (succeeded && _paymentJournal.Shopkeeper) succeeded = SaveShopkeeperProfile();
             if (!succeeded)
             {
                 _paymentBlocked = true;
@@ -195,13 +203,17 @@ namespace ValeriusYAMM
                 return true;
             }
 
+            if (_paymentJournal.Shopkeeper && _paymentJournal.Status == PaymentStage.Paid &&
+                !CanReceiveShopkeeper(_paymentJournal.Prefabs, _paymentJournal.Amounts)) return false;
             if (!BeginPaymentOutcome(token))
             {
 
                 return !_paymentBlocked;
             }
 
-            bool refunded = ReturnNetworkItems(_paymentJournal.Prefabs, _paymentJournal.Amounts);
+            bool refunded = _paymentJournal.Shopkeeper
+                ? DeliverShopkeeperItems(_paymentJournal.Prefabs, _paymentJournal.Amounts)
+                : ReturnNetworkItems(_paymentJournal.Prefabs, _paymentJournal.Amounts);
             CompletePaymentOutcome(token, refunded);
             return refunded;
         }
@@ -257,6 +269,7 @@ namespace ValeriusYAMM
     public sealed class PaymentJournal
     {
         public long Token { get; set; }
+        public bool Shopkeeper { get; set; }
         public string Stage { get; set; }
         internal PaymentStage Status
         {

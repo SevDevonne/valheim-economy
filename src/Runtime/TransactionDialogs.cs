@@ -56,6 +56,9 @@ namespace ValeriusYAMM
                 case MenuDialog.StaleOffer:
                     BuildNativeStaleOffer(root);
                     break;
+                case MenuDialog.PlayerPurchase:
+                    BuildPlayerPurchaseConfirmation(root);
+                    break;
                 case MenuDialog.Cart:
                     BuildNativeCartConfirmation(root);
                     break;

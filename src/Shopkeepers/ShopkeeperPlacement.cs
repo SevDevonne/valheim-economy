@@ -1,0 +1,433 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+
+namespace ValeriusYAMM
+{
+    // Index only Shopkeeper ZDOs, including unloaded zones. Rebuild once per world,
+    // then track vanilla creation, incoming ZDO data and removal.
+    internal static class ShopkeeperOwnership
+    {
+        private static readonly int PrefabHash = ShopkeeperRegistration.PrefabName.GetStableHashCode();
+        private static readonly FieldInfo Objects = AccessTools.Field(typeof(ZDOMan), "m_objectsByID");
+        private static readonly HashSet<ZDOID> Merchants = new HashSet<ZDOID>();
+        private static ZDOMan _manager;
+        private static long _world;
+        private static readonly Dictionary<string, (ZDOID Merchant, long Expires)> NameReservations =
+            new Dictionary<string, (ZDOID Merchant, long Expires)>(StringComparer.OrdinalIgnoreCase);
+
+        private static bool EnsureIndex(bool refresh = false)
+        {
+            if (ZNet.instance == null || !ZNet.instance.IsServer() ||
+                ZDOMan.instance == null || Plugin.WorldUid == 0) return false;
+
+            if (refresh || _manager != ZDOMan.instance || _world != Plugin.WorldUid)
+            {
+                if (!(Objects?.GetValue(ZDOMan.instance) is Dictionary<ZDOID, ZDO> objects)) return false;
+                if (_manager != ZDOMan.instance || _world != Plugin.WorldUid) NameReservations.Clear();
+                Merchants.Clear();
+                foreach (var entry in objects)
+                    if (entry.Value.IsValid() && entry.Value.GetPrefab() == PrefabHash)
+                        Merchants.Add(entry.Key);
+                _manager = ZDOMan.instance;
+                _world = Plugin.WorldUid;
+            }
+
+            return true;
+        }
+
+        internal static bool TryHasMerchant(long player, out bool owned, bool refresh = false)
+        {
+            owned = false;
+            if (player <= 0 || !EnsureIndex(refresh)) return false;
+            foreach (var id in Merchants)
+            {
+                var data = _manager.GetZDO(id);
+                if (data != null && data.IsValid() && data.GetPrefab() == PrefabHash &&
+                    data.GetLong(ZDOVars.s_creator, 0L) == player)
+                {
+                    owned = true;
+                    break;
+                }
+            }
+            return true;
+        }
+
+        // Reserve before a remote editor can mutate appearance. The lease covers
+        // network propagation time; the saved ZDO name takes over after it arrives.
+        internal static string ReserveName(ZDO merchant, string name)
+        {
+            if (merchant == null || !EnsureIndex()) return "Unable to check name. Try again.";
+            if (ShopkeeperNames.IsReserved(name)) return "That trader name is already in use.";
+            // The default label is an unnamed placeholder, not a unique custom name.
+            if (ShopkeeperNames.Placeholder(name)) return "";
+            long now = DateTime.UtcNow.Ticks;
+            foreach (var reserved in NameReservations.Keys.ToArray())
+            {
+                var lease = NameReservations[reserved];
+                if (lease.Expires <= now || _manager.GetZDO(lease.Merchant) == null)
+                    NameReservations.Remove(reserved);
+            }
+            foreach (var id in Merchants)
+            {
+                if (id == merchant.m_uid) continue;
+                var other = _manager.GetZDO(id);
+                if (other != null && other.IsValid() && other.GetPrefab() == PrefabHash &&
+                    ShopkeeperNames.Same(ShopkeeperNames.Read(other), name))
+                    return "That trader name is already in use.";
+            }
+            if (NameReservations.TryGetValue(name, out var existing) && existing.Merchant != merchant.m_uid)
+                return "That trader name is already in use.";
+            NameReservations[name] = (merchant.m_uid, DateTime.UtcNow.AddSeconds(30).Ticks);
+            return "";
+        }
+
+        // Query the server index rather than the loaded client scene. Old saves
+        // without a ledger ID use the persistent ZDO ID until one is assigned.
+        internal static ShopkeeperMapPins.Entry[] OwnedMapPins(long player)
+        {
+            if (player <= 0 || !EnsureIndex()) return null;
+            var result = new List<ShopkeeperMapPins.Entry>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var id in Merchants)
+            {
+                var data = _manager.GetZDO(id);
+                if (data == null || !data.IsValid() || data.GetPrefab() != PrefabHash ||
+                    data.GetLong(ZDOVars.s_creator, 0L) != player) continue;
+                string identity = ShopkeeperIdentity.Read(data);
+                if (!ShopkeeperIdentity.ValidId(identity) || !seen.Add(identity))
+                {
+                    identity = "zdo:" + id;
+                    if (!seen.Add(identity)) continue;
+                }
+                string name = data.GetString(ShopkeeperInteraction.NameKey, ShopkeeperRegistration.DisplayName);
+                name = name.Trim().Replace("<", "").Replace(">", "").Replace("\n", "").Replace("\r", "");
+                if (string.IsNullOrWhiteSpace(name)) name = ShopkeeperRegistration.DisplayName;
+                if (name.Length > 40) name = name.Substring(0, 40);
+                result.Add(new ShopkeeperMapPins.Entry { Id = identity, Name = name, Position = data.GetPosition() });
+                if (result.Count >= ShopkeeperMapPins.MaxPins) break;
+            }
+            return result.ToArray();
+        }
+
+        // Reject duplicate IDs or copied legacy authority markers, even in unloaded zones.
+        internal static bool IsUnique(ZDO merchant, string identity, string legacy)
+        {
+            if (!EnsureIndex()) return false;
+            foreach (var id in Merchants)
+            {
+                if (id == merchant.m_uid) continue;
+                var other = _manager.GetZDO(id);
+                if (other == null || !other.IsValid() || other.GetPrefab() != PrefabHash) continue;
+                string otherId = ShopkeeperIdentity.Read(other);
+                string otherAuthority = other.GetString(ShopkeeperIdentity.AuthorityKey);
+                if ((!string.IsNullOrEmpty(identity) && (otherId == identity || otherAuthority == identity)) ||
+                    (!string.IsNullOrEmpty(legacy) && (otherAuthority == legacy ||
+                        (string.IsNullOrEmpty(otherId) && string.IsNullOrEmpty(otherAuthority) &&
+                         ShopkeeperIdentity.LegacyKey(other) == legacy))))
+                    return false;
+            }
+            return true;
+        }
+
+        // Called immediately after vanilla assigns the creator, including server-side placement.
+        internal static void RegisterPlaced(ZDO data)
+        {
+            if (data == null || data.GetLong(ZDOVars.s_creator, 0L) == 0L ||
+                !EnsureIndex() || data.GetPrefab() != PrefabHash) return;
+            ShopkeeperIdentity.AssignNew(data);
+            Track(data);
+            Plugin.Instance?.InvalidateShopkeeperPlacement();
+        }
+
+        private static void Track(ZDO data)
+        {
+            if (_manager == null || _manager != ZDOMan.instance ||
+                ZNet.instance == null || !ZNet.instance.IsServer()) return;
+            if (data.GetPrefab() == PrefabHash) Merchants.Add(data.m_uid);
+            else Merchants.Remove(data.m_uid);
+        }
+
+        [HarmonyPatch(typeof(ZDOMan), "ResetBeforeLoad")]
+        private static class ReloadWorld
+        {
+            private static void Prefix()
+            {
+                _manager = null;
+                _world = 0L;
+                Merchants.Clear();
+                NameReservations.Clear();
+            }
+        }
+
+        [HarmonyPatch(typeof(ZDO), nameof(ZDO.SetPrefab))]
+        private static class NewPrefab
+        {
+            private static void Postfix(ZDO __instance) => Track(__instance);
+        }
+
+        [HarmonyPatch(typeof(ZDO), nameof(ZDO.Deserialize))]
+        private static class ReceivedPrefab
+        {
+            private static void Postfix(ZDO __instance) => Track(__instance);
+        }
+
+        [HarmonyPatch(typeof(ZDOMan), "HandleDestroyedZDO")]
+        private static class RemovedPrefab
+        {
+            private static void Prefix(ZDOMan __instance, ZDOID uid, out bool __state)
+            {
+                __state = __instance.GetZDO(uid)?.GetPrefab() == PrefabHash;
+            }
+
+            private static void Postfix(ZDOMan __instance, ZDOID uid, bool __state)
+            {
+                if (__instance == _manager)
+                {
+                    Merchants.Remove(uid);
+                    foreach (var name in NameReservations.Where(pair => pair.Value.Merchant == uid).Select(pair => pair.Key).ToArray())
+                        NameReservations.Remove(name);
+                }
+                if (__state) Plugin.Instance?.InvalidateShopkeeperPlacement();
+            }
+        }
+    }
+
+    public partial class Plugin
+    {
+        private long _placementWorld, _placementPlayer, _placementToken;
+        private float _nextPlacementQuery, _placementDeadline;
+        private bool _placementAvailable, _placementPending;
+        internal bool ShopkeeperPlacementAvailable => _placementAvailable && !_placementPending &&
+            _placementWorld == WorldUid && _placementPlayer == (Player.m_localPlayer?.GetPlayerID() ?? 0L);
+
+        private void ResetShopkeeperPlacement()
+        {
+            ShopkeeperMapPins.Reset();
+            _placementWorld = _placementPlayer = _placementToken = 0L;
+            _placementAvailable = _placementPending = false;
+            _nextPlacementQuery = 0f;
+        }
+
+        internal void InvalidateShopkeeperPlacement() => _nextPlacementQuery = 0f;
+
+        private void RejectShopkeeperPlacement(string message)
+        {
+            _placementPending = _placementAvailable = false;
+            InvalidateShopkeeperPlacement();
+            Player.m_localPlayer?.Message(MessageHud.MessageType.Center, message);
+        }
+
+        internal void UpdateShopkeeperPlacement()
+        {
+            var player = Player.m_localPlayer;
+            long id = player?.GetPlayerID() ?? 0L;
+            if (_placementWorld != WorldUid || _placementPlayer != id)
+            {
+                ShopkeeperMapPins.Reset();
+                _placementWorld = WorldUid;
+                _placementPlayer = id;
+                _placementToken = 0;
+                _placementPending = _placementAvailable = false;
+                _nextPlacementQuery = 0f;
+            }
+            if (id <= 0 || WorldUid == 0L || !NetworkReady)
+            {
+                ShopkeeperMapPins.Reset();
+                _placementAvailable = false;
+                return;
+            }
+            // Map visibility does not depend on the current development unlock.
+            if (!ShopkeeperAvailable) _placementAvailable = false;
+            if (State == null) return;
+            float now = Time.unscaledTime;
+            if (_placementPending)
+            {
+                if (now < _placementDeadline) return;
+                _placementPending = false;
+                _placementAvailable = false;
+                _nextPlacementQuery = 0f;
+            }
+            if (now < _nextPlacementQuery) return;
+            _nextPlacementQuery = now + 3f;
+            if (RemoteClient)
+            {
+                _placementToken = ++_requestSequence;
+                SendRequestPacket(Request.ShopkeeperPlacement, _placementToken, "", "", 0, null);
+            }
+            else
+            {
+                var pins = ShopkeeperOwnership.OwnedMapPins(id);
+                _placementAvailable = ShopkeeperAvailable && pins != null && pins.Length == 0;
+                ShopkeeperMapPins.Apply(pins);
+            }
+        }
+
+        // The normal hammer still validates the ghost, wards and terrain before
+        // calling PlacePiece. The host uses vanilla placement; remote clients
+        // ask the server to instantiate the piece instead of spawning it locally.
+        internal bool TryPlaceShopkeeper(Player player, Vector3 position, Quaternion rotation)
+        {
+            if (player == null || player != Player.m_localPlayer || !ShopkeeperAvailable ||
+                !ShopkeeperPlacementAvailable) return false;
+            if (!RemoteClient)
+            {
+                if (!ShopkeeperOwnership.TryHasMerchant(player.GetPlayerID(), out bool owned, refresh: true) || owned)
+                    return false;
+                _placementAvailable = false;
+                _nextPlacementQuery = 0f;
+                return true;
+            }
+
+            var package = new ZPackage();
+            package.Write(position);
+            package.Write(rotation);
+            _placementToken = ++_requestSequence;
+            _placementPending = true;
+            _placementAvailable = false;
+            _placementDeadline = Time.unscaledTime + 10f;
+            SendRequestPacket(Request.ShopkeeperPlacement, _placementToken, package.GetBase64(), "", 1, null);
+            return false;
+        }
+
+        private void HandleShopkeeperPlacement(ZNetPeer peer, long player, long token, string encoded, int operation, bool admin)
+        {
+            if (token <= 0 || (operation != 0 && operation != 1)) return;
+            bool available = (State.ShopkeeperUnlocked || admin) &&
+                ShopkeeperOwnership.TryHasMerchant(player, out bool owned, refresh: operation == 1) && !owned;
+            string message = "";
+            if (operation == 1)
+            {
+                if (!available) message = "Shopkeeper already placed or not unlocked.";
+                else if (!TryShopkeeperPeer(peer, player, out var origin) || encoded.Length > 64 ||
+                    ZDOMan.instance.GetZDO(peer.m_characterID).GetBool(ZDOVars.s_dead))
+                    message = "Character unavailable.";
+                else
+                {
+                    GameObject placed = null;
+                    try
+                    {
+                        var package = new ZPackage(encoded);
+                        if (package.Size() != 28) throw new InvalidOperationException("Invalid placement data.");
+                        Vector3 position = package.ReadVector3();
+                        Quaternion rotation = package.ReadQuaternion();
+                        float magnitude = Quaternion.Dot(rotation, rotation);
+                        if (!((position - origin).sqrMagnitude <= 64f) ||
+                            !(magnitude > .99f && magnitude < 1.01f) ||
+                            Location.IsInsideNoBuildLocation(position) ||
+                            !ShopkeeperWardAccess.Allowed(position, player))
+                            message = "Invalid Shopkeeper placement.";
+                        else
+                        {
+                            var prefab = ZNetScene.instance?.GetPrefab(ShopkeeperRegistration.PrefabName);
+                            var info = ZNet.instance.GetPlayerList().FirstOrDefault(p => p.m_characterID == peer.m_characterID);
+                            if (prefab == null || info.m_characterID != peer.m_characterID)
+                                message = "Shopkeeper placement unavailable.";
+                            else
+                            {
+                                // The server owns this new ZDO until vanilla assigns simulation authority.
+                                placed = UnityEngine.Object.Instantiate(prefab, position, rotation);
+                                var piece = placed.GetComponent<Piece>();
+                                var view = placed.GetComponent<ZNetView>();
+                                if (piece == null || view == null || !view.IsValid() || !view.IsOwner())
+                                {
+                                    if (view != null && view.IsValid()) view.Destroy();
+                                    else UnityEngine.Object.Destroy(placed);
+                                    message = "Shopkeeper placement failed.";
+                                }
+                                else
+                                {
+                                    piece.SetCreator(player, info.m_userInfo.m_id);
+                                    var merchant = placed.GetComponent<ShopkeeperInteraction>();
+                                    if (merchant == null || !merchant.AssignBuilder(player, info.m_userInfo.m_id))
+                                    {
+                                        view.Destroy();
+                                        message = "Shopkeeper ownership could not be assigned.";
+                                    }
+                                    else
+                                    {
+                                        available = false;
+                                        ZDOMan.instance.ForceSendZDO(view.GetZDO().m_uid);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        if (placed != null)
+                        {
+                            var view = placed.GetComponent<ZNetView>();
+                            if (view != null && view.IsValid())
+                            {
+                                // Never destroy a correctly owned merchant if only sync failed.
+                                if (view.GetZDO().GetLong(ZDOVars.s_creator, 0L) == 0 && view.IsOwner())
+                                    view.Destroy();
+                            }
+                            else UnityEngine.Object.Destroy(placed);
+                        }
+                        Log.LogWarning("Shopkeeper placement failed: " + ex);
+                        message = "Shopkeeper placement failed.";
+                    }
+                }
+                // Recheck after placement, including a partial failure.
+                available = (State.ShopkeeperUnlocked || admin) &&
+                    ShopkeeperOwnership.TryHasMerchant(player, out bool exists, refresh: true) && !exists;
+            }
+            var pins = ShopkeeperOwnership.OwnedMapPins(player);
+            Respond(peer.m_uid, Reply.ShopkeeperPlacement, token, p =>
+            {
+                p.Write(player);
+                p.Write(available);
+                p.Write(message);
+                ShopkeeperMapPins.Write(p, pins);
+            });
+        }
+
+        private void ReceiveShopkeeperPlacement(long token, ZPackage package)
+        {
+            long player = package.ReadLong();
+            bool available = package.ReadBool();
+            string message = package.ReadString();
+            if (token != _placementToken || player != _placementPlayer || _placementWorld != WorldUid ||
+                player != (Player.m_localPlayer?.GetPlayerID() ?? 0L)) return;
+            var pins = ShopkeeperMapPins.Read(package);
+            _placementPending = false;
+            _placementAvailable = available && ShopkeeperAvailable;
+            ShopkeeperMapPins.Apply(pins);
+            _nextPlacementQuery = Time.unscaledTime + 3f;
+            if (!string.IsNullOrEmpty(message))
+                Player.m_localPlayer?.Message(MessageHud.MessageType.Center, message);
+        }
+    }
+
+    // Vanilla CheckAccess uses Player.m_localPlayer, which is not the requesting
+    // character on a dedicated server. Match its ordinary ward access rules
+    // for loaded wards using the authenticated character ID.
+    internal static class ShopkeeperWardAccess
+    {
+        private static readonly FieldInfo Areas = AccessTools.Field(typeof(PrivateArea), "m_allAreas");
+        private static readonly MethodInfo Enabled = AccessTools.Method(typeof(PrivateArea), "IsEnabled", Type.EmptyTypes);
+        private static readonly MethodInfo Inside = AccessTools.Method(typeof(PrivateArea), "IsInside", new[] { typeof(Vector3), typeof(float) });
+        private static readonly MethodInfo Permitted = AccessTools.Method(typeof(PrivateArea), "IsPermitted", new[] { typeof(long) });
+
+        internal static bool Allowed(Vector3 position, long player)
+        {
+            if (!(Areas?.GetValue(null) is List<PrivateArea> areas) || Enabled == null || Inside == null || Permitted == null)
+                return false;
+            bool blocked = false;
+            foreach (var area in areas)
+            {
+                if (area == null || !(bool)Enabled.Invoke(area, null) ||
+                    !(bool)Inside.Invoke(area, new object[] { position, 0f })) continue;
+                if (area.GetComponent<Piece>()?.GetCreator() == player ||
+                    (bool)Permitted.Invoke(area, new object[] { player })) return true;
+                blocked = true;
+            }
+            return !blocked;
+        }
+    }
+}

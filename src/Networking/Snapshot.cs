@@ -25,6 +25,7 @@ namespace ValeriusYAMM
         {
             var overrides = new XmlAttributeOverrides();
             overrides.Add(typeof(EconomyState), nameof(EconomyState.Mail), new XmlAttributes { XmlIgnore = true });
+            overrides.Add(typeof(EconomyState), nameof(EconomyState.ShopkeeperLedgers), new XmlAttributes { XmlIgnore = true });
             overrides.Add(typeof(EconomyState), nameof(EconomyState.TransactionReceipts), new XmlAttributes { XmlIgnore = true });
             overrides.Add(typeof(EconomyState), nameof(EconomyState.StockReservations), new XmlAttributes { XmlIgnore = true });
             overrides.Add(typeof(EconomyState), nameof(EconomyState.MailClaims), new XmlAttributes { XmlIgnore = true });
@@ -120,10 +121,14 @@ namespace ValeriusYAMM
 
             snapshot.MarketTuning.Validate();
             var listings = MerchantBuyCatalog.ReadSnapshot(pkg);
+            var optionalCommodities = Monstrum.ReadSnapshot(pkg);
+            var vanillaCommodities = VanillaBounties.ReadSnapshot(pkg);
             var parcels = ReadMailDeadlines(pkg);
 
             int previousReset = State == null ? -1 : State.MerchantResetSerial;
             MerchantBuyCatalog.ApplySnapshot(listings);
+            Monstrum.ApplySnapshot(optionalCommodities);
+            VanillaBounties.ApplySnapshot(vanillaCommodities);
             snapshot.Normalize();
             ApplyMailSnapshot(parcels);
             World.Accept(snapshot);
