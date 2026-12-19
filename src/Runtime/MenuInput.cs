@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -31,6 +32,32 @@ namespace ValeriusYAMM
             private static void Postfix(ref bool __result)
             {
                 if (MerchantFieldFocused) __result = true;
+            }
+        }
+
+        // Enter can submit and defocus a Unity field before Chat.Update runs.
+        // Guard the chat-opening branch itself for the entire merchant window,
+        // including the short existing input-release delay when the window closes.
+        [HarmonyPatch(typeof(Chat), nameof(Chat.Update))]
+        private static class MerchantChatInput
+        {
+            private static bool TextEntryActive() => GuardMenuCamera || TextInput.IsVisible();
+
+            private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+            {
+                var vanilla = AccessTools.Method(typeof(TextInput), nameof(TextInput.IsVisible));
+                var replacement = AccessTools.Method(typeof(MerchantChatInput), nameof(TextEntryActive));
+                bool replaced = false;
+                foreach (var instruction in instructions)
+                {
+                    if (instruction.opcode == OpCodes.Call && Equals(instruction.operand, vanilla))
+                    {
+                        instruction.operand = replacement;
+                        replaced = true;
+                    }
+                    yield return instruction;
+                }
+                if (!replaced) Log.LogWarning("Merchant chat-opening guard could not find TextInput.IsVisible in Chat.Update.");
             }
         }
 
@@ -88,7 +115,8 @@ namespace ValeriusYAMM
                 // Escape remains available to the window's cancel/close handler.
                 bool focusedKeyboard = MerchantFieldFocused && __0 != KeyCode.None &&
                     __0 != KeyCode.Escape && key < (int)KeyCode.Mouse0;
-                if (!letterOrNumber && !focusedKeyboard) return true;
+                bool submitKey = __0 == KeyCode.Return || __0 == KeyCode.KeypadEnter;
+                if (!letterOrNumber && !focusedKeyboard && !submitKey) return true;
                 __result = false;
                 return false;
             }
@@ -105,7 +133,7 @@ namespace ValeriusYAMM
                 "AltDodge", "Attack", "SecondaryAttack", "Block", "Use", "Hide", "ToggleWalk",
                 "GP", "AutoPickup", "BuildMenu", "Remove", "Sit", "OpenRadial", "OpenEmote",
                 "RadialSecondaryInteract", "Inventory", "Map", "MapZoomIn", "MapZoomOut",
-                "Chat", "Console"
+                "Chat", "JoyChat", "Console"
             };
 
             private static IEnumerable<MethodBase> TargetMethods() =>
