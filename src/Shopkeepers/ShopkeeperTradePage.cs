@@ -79,7 +79,7 @@ namespace ValeriusYAMM
             var selector = CreateSliderQuantitySelector(root,
                 new Rect(18, 411, 436, 24), new Rect(474, 405, 144, 36),
                 _playerPurchaseQuantity, 0, Math.Max(1, maximum), maximum, false,
-                value => Math.Max(0, selected.Stock - value).ToString("N0") + " remaining",
+                value => value.ToString("N0") + "/" + maximum.ToString("N0"),
                 root, buy.targetGraphic as Image, value =>
                 {
                     _playerPurchaseQuantity = value;

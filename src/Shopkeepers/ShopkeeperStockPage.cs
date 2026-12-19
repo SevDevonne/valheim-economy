@@ -130,7 +130,7 @@ namespace ValeriusYAMM
                 }
                 slider = CreateSignedSlider(row.Content, Select, shownDelta, min, Math.Max(1, cap),
                     new Rect(270, 8, 260, 24), selectableMaximum: ready ? cap : 0,
-                    complete: !adjustable, formatCaption: value => ((long)stock + value).ToString("N0") + " stock",
+                    complete: !adjustable, formatCaption: value => ((long)stock + value).ToString("N0") + "/" + ((long)stock + cap).ToString("N0"),
                     tooltipParent: root, artwork: apply.targetGraphic as Image);
                 slider.SetRange(shownDelta, min, Math.Max(1, cap), ready ? min : 0, ready ? cap : 0, !adjustable);
                 slider.SetEnabled(adjustable);
