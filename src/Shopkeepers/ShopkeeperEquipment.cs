@@ -112,6 +112,7 @@ namespace ValeriusYAMM
             private readonly Dictionary<VisSlot, ItemDrop.ItemData> _selected = new Dictionary<VisSlot, ItemDrop.ItemData>();
             private readonly Dictionary<VisSlot, byte[]> _saved = new Dictionary<VisSlot, byte[]>();
             internal bool Valid { get; }
+            internal bool HasChanges => Valid && Slots.Any(slot => !ReferenceEquals(_selected[slot], _original[slot]));
 
             internal Draft(ZDO data)
             {

@@ -72,8 +72,28 @@ namespace ValeriusYAMM
                 NativeUI.CreateText(root, "Equipment data unavailable.", new Rect(18, 465, AppearanceWindowWidth - 56f, 36), 15);
                 return;
             }
+            string originalName = ShopkeeperNames.Clean(name.text);
+            int originalModel = model, originalHair = hairHash, originalBeard = beardHash;
+            int originalSkin = skin, originalTone = tone, originalLevel = level;
+            Vector3 originalSkinColor = sc, originalHairColor = hc;
+            Button save = null, reset = null;
+            bool saving = false;
+            bool HasChanges() => ShopkeeperNames.Clean(name.text) != originalName ||
+                model != originalModel || hairHash != originalHair || beardHash != originalBeard ||
+                skin != originalSkin || tone != originalTone || level != originalLevel || draft.HasChanges;
+            void UpdateActions()
+            {
+                bool enabled = !saving && HasChanges();
+                if (save != null) SetButtonEnabled(save, enabled);
+                if (reset != null) SetButtonEnabled(reset, enabled);
+            }
+
             CreateMerchantPreview(root, draft);
-            Action preview = () => UpdateAppearancePreview(model, hairHash, beardHash, sc, hc);
+            Action preview = () =>
+            {
+                UpdateAppearancePreview(model, hairHash, beardHash, sc, hc);
+                UpdateActions();
+            };
             Button beardBack = null, beardNext = null;
             Action paint = () =>
             {
@@ -119,12 +139,13 @@ namespace ValeriusYAMM
             {
                 if (skin == value) return;
                 skin = value;
-                sc = Utils.ColorToVec3(Color.Lerp(skin0, skin1, skin / 20f));
+                sc = skin == originalSkin ? originalSkinColor : Utils.ColorToVec3(Color.Lerp(skin0, skin1, skin / 20f));
                 preview();
             }, skin, 0, 20, new Rect(155, 251, 175, 35));
             Action updateHair = () =>
             {
-                hc = Utils.ColorToVec3(Color.Lerp(hair0, hair1, tone / 20f) * Mathf.Lerp(low, high, level / 20f));
+                hc = tone == originalTone && level == originalLevel ? originalHairColor :
+                    Utils.ColorToVec3(Color.Lerp(hair0, hair1, tone / 20f) * Mathf.Lerp(low, high, level / 20f));
                 preview();
             };
             NativeUI.CreateText(root, "Hair tone", new Rect(18, 297, 135, 35), 18);
@@ -135,9 +156,9 @@ namespace ValeriusYAMM
                 level, 0, 20, new Rect(155, 343, 175, 35));
 
             Text feedback = NativeUI.CreateText(root, "", new Rect(18, 465, AppearanceWindowWidth - 56f, 36), 15);
-            Button save = null;
             save = NativeUI.CreateButton(root, () =>
             {
+                if (saving || !HasChanges()) return;
                 if (_shopkeeper != merchant || !TryMerchantEdit())
                 {
                     feedback.text = "Unable to save. Try again.";
@@ -145,13 +166,15 @@ namespace ValeriusYAMM
                 }
 
                 string proposedName = ShopkeeperNames.Clean(name.text);
-                SetButtonEnabled(save, false);
+                saving = true;
+                UpdateActions();
                 feedback.text = "Checking name...";
                 RequestShopkeeperName(merchant, proposedName, nameError =>
                 {
                     if (feedback == null || _navigation.Page != MenuPage.PlayerAppearance || _shopkeeper != merchant)
                         return;
-                    SetButtonEnabled(save, true);
+                    saving = false;
+                    UpdateActions();
                     if (!string.IsNullOrEmpty(nameError))
                     {
                         feedback.text = nameError;
@@ -179,7 +202,13 @@ namespace ValeriusYAMM
                     ZDOMan.instance?.ForceSendZDO(data.m_uid);
                     CloseInfo();
                 });
-            }, "Save", new Rect(18, 418, AppearanceWindowWidth - 56f, 36));
+            }, "Save", new Rect(18, 418, AppearanceWindowWidth - 56f, 36), false);
+            reset = CreateResetButton(root, () =>
+            {
+                if (!saving && HasChanges()) RedrawShopkeeper("");
+            }, new Rect(AppearanceWindowWidth - 132f, 8, 36, 36), false);
+            name.onValueChanged.AddListener(_ => UpdateActions());
+            UpdateActions();
 
             // Fit the wooden frame and its footer to the occupied inventory width,
             // without remounting the page or discarding unsaved appearance edits.
@@ -189,8 +218,10 @@ namespace ValeriusYAMM
                 _window.SetSize(new Vector2(AppearanceWindowWidth, 520f), true);
                 pageBounds.sizeDelta = new Vector2(AppearanceWindowWidth - 20f, 500f);
                 NativeUI.SetRect(_windowClose.gameObject, new Rect(AppearanceWindowWidth - 88f, 8, 50, 36));
+                NativeUI.SetRect(reset.gameObject, new Rect(AppearanceWindowWidth - 132f, 8, 36, 36));
                 NativeUI.SetRect(save.gameObject, new Rect(18, 418, AppearanceWindowWidth - 56f, 36));
                 NativeUI.SetRect(feedback.gameObject, new Rect(18, 465, AppearanceWindowWidth - 56f, 36));
+                UpdateActions();
             });
         }
 
