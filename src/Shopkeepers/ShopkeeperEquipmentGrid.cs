@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
 using ValeriusUI;
@@ -16,6 +17,7 @@ namespace ValeriusYAMM
         private const int EquipmentVisibleRows = 5;
         private const float EquipmentHeaderHeight = 26f;
         private const float EquipmentPanelHeight = EquipmentHeaderHeight + EquipmentVisibleRows * EquipmentCellPitch;
+        private static readonly System.Reflection.FieldInfo BuildPieceButton = AccessTools.Field(typeof(BuildUi), "m_pieceButtonPrefab");
 
         // Clone only the native slot prefab, never the live InventoryGrid or its
         // inventory/event bindings. All transfers are routed through ShopkeeperEquipment.
@@ -59,11 +61,13 @@ namespace ValeriusYAMM
                 scroll = CreateScrollView(panel.transform, new Rect(0, y, EquipmentPanelWidth, viewHeight),
                     Mathf.Max(viewHeight, rows * pitch), false, wheelStep: pitch);
 
+                var buildUi = Hud.instance?.m_buildUi;
+                var hammerButton = buildUi == null ? null : (BuildPieceButton?.GetValue(buildUi) as GameObject)?.GetComponent<Button>();
                 for (int i = 0; i < items.Length; ++i)
                 {
                     var selected = items[i];
                     CreateShopkeeperSlot(scroll.content, template, selected, draft.Selected(selected),
-                        new Rect(i % columns * pitch, i / columns * pitch, pitch - 4f, pitch - 4f),
+                        new Rect(i % columns * pitch, i / columns * pitch, pitch - 4f, pitch - 4f), hammerButton,
                         () =>
                         {
                             if (_shopkeeper != merchant || !merchant.InRange(Player.m_localPlayer)) return;
@@ -110,8 +114,64 @@ namespace ValeriusYAMM
             }
         }
 
+        // The hammer uses a Button selection state rather than inventory's blue
+        // equipment/selection overlays. Apply that appearance as a persistent
+        // normal state so several equipped items can remain highlighted at once.
+        private static void ApplyHammerSelection(InventoryElement element, Button hammerButton)
+        {
+            var target = element.m_button.targetGraphic as Image;
+            var source = hammerButton == null ? null : hammerButton.targetGraphic as Image;
+            if (target == null || target == element.m_icon || target == element.m_equiped ||
+                target.transform.IsChildOf(element.m_selected.transform) || source == null)
+            {
+                // Fallback if a different UI prefab has no usable background.
+                var overlay = new GameObject("EquipmentSelection", typeof(RectTransform), typeof(Image));
+                var rect = (RectTransform)overlay.transform;
+                rect.SetParent(element.transform, false);
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+                // Keep the highlight above the empty slot background but below
+                // the item icon and all the item labels.
+                Transform iconLayer = element.m_icon.transform;
+                while (iconLayer.parent != null && iconLayer.parent != element.transform)
+                    iconLayer = iconLayer.parent;
+                if (iconLayer.parent == element.transform) rect.SetSiblingIndex(iconLayer.GetSiblingIndex());
+                else rect.SetAsFirstSibling();
+                var image = overlay.GetComponent<Image>();
+                image.color = new Color(.72f, .72f, .72f, .35f);
+                image.raycastTarget = false;
+                return;
+            }
+
+            var colors = hammerButton.colors;
+            bool useSelection = colors.selectedColor != colors.normalColor;
+            Color selected = useSelection ? colors.selectedColor : colors.highlightedColor;
+            target.sprite = source.sprite;
+            target.overrideSprite = null;
+            target.type = source.type;
+            target.color = source.color;
+            target.material = source.material;
+            target.preserveAspect = source.preserveAspect;
+            target.fillCenter = source.fillCenter;
+            if (hammerButton.transition == Selectable.Transition.SpriteSwap)
+            {
+                var sprites = hammerButton.spriteState;
+                target.overrideSprite = sprites.selectedSprite ?? sprites.highlightedSprite ?? source.sprite;
+                element.m_button.transition = Selectable.Transition.None;
+            }
+            else
+            {
+                // Unity multiplies the target image by its ColorBlock tint.
+                colors.normalColor = colors.highlightedColor = colors.selectedColor = colors.pressedColor = selected;
+                element.m_button.transition = Selectable.Transition.ColorTint;
+                element.m_button.colors = colors;
+                target.CrossFadeColor(selected * colors.colorMultiplier, 0f, true, true);
+            }
+        }
+
         private static void CreateShopkeeperSlot(Transform parent, GameObject template,
-            ItemDrop.ItemData item, bool equipped, Rect bounds, Action click)
+            ItemDrop.ItemData item, bool equipped, Rect bounds, Button hammerButton, Action click)
         {
             var go = UnityEngine.Object.Instantiate(template, parent, false);
             var element = go.GetComponent<InventoryElement>();
@@ -133,7 +193,7 @@ namespace ValeriusYAMM
             element.m_noteleport.enabled = false;
             element.m_food.enabled = false;
             element.m_icon.enabled = item != null;
-            element.m_equiped.enabled = item != null && equipped;
+            element.m_equiped.enabled = false;
             element.m_quality.enabled = item != null && item.m_shared.m_maxQuality > 1;
             element.m_amount.enabled = item != null && item.m_shared.m_maxStackSize > 1;
             bool worn = item != null && item.m_shared.m_useDurability && item.m_durability < item.GetMaxDurability();
@@ -154,13 +214,7 @@ namespace ValeriusYAMM
                 }
                 element.m_tooltip.Set(item.m_shared.m_name, item.GetTooltip() +
                     (equipped ? "\n\nClick to unequip." : "\n\nClick to equip."), null);
-                if (equipped)
-                {
-                    element.m_selected.SetActive(true);
-                    var colors = element.m_button.colors;
-                    colors.normalColor = new Color(.64f, 1f, .72f, 1f);
-                    element.m_button.colors = colors;
-                }
+                if (equipped) ApplyHammerSelection(element, hammerButton);
             }
             else element.m_tooltip.enabled = false;
 
