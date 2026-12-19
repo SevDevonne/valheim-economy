@@ -4,11 +4,36 @@ using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace ValeriusYAMM
 {
     public partial class Plugin
     {
+        private static bool MerchantFieldFocused
+        {
+            get
+            {
+                if (!IsInfoOpen) return false;
+                var selected = EventSystem.current?.currentSelectedGameObject;
+                return selected != null && selected.GetComponent<InputField>()?.isFocused == true;
+            }
+        }
+
+        // Minimap, Chat and other vanilla systems consult the native text-entry
+        // guard outside Player.TakeInput. Advertise focused merchant fields there
+        // without activating the vanilla text panel or consuming Unity UI events.
+        [HarmonyPatch(typeof(TextInput), nameof(TextInput.IsVisible))]
+        private static class MerchantTextInput
+        {
+            [HarmonyPriority(Priority.Last)]
+            private static void Postfix(ref bool __result)
+            {
+                if (MerchantFieldFocused) __result = true;
+            }
+        }
+
         // Suppress gameplay for the entire window lifetime, not merely focused fields.
         // Unity text fields and Valerius UI still receive their normal input events.
         [HarmonyPatch(typeof(PlayerController), "TakeInput", typeof(bool))]
@@ -54,10 +79,16 @@ namespace ValeriusYAMM
             private static bool Prefix(KeyCode __0, ref bool __result)
             {
                 int key = (int)__0;
-                if (!IsInfoOpen || !((key >= (int)KeyCode.A && key <= (int)KeyCode.Z) ||
+                if (!IsInfoOpen) return true;
+                bool letterOrNumber = (key >= (int)KeyCode.A && key <= (int)KeyCode.Z) ||
                     (key >= (int)KeyCode.Alpha0 && key <= (int)KeyCode.Alpha9) ||
-                    (key >= (int)KeyCode.Keypad0 && key <= (int)KeyCode.Keypad9)))
-                    return true;
+                    (key >= (int)KeyCode.Keypad0 && key <= (int)KeyCode.Keypad9);
+                // While typing, suppress Valheim's queries for the rest of the
+                // keyboard too. Unity InputField handles editing independently.
+                // Escape remains available to the window's cancel/close handler.
+                bool focusedKeyboard = MerchantFieldFocused && __0 != KeyCode.None &&
+                    __0 != KeyCode.Escape && key < (int)KeyCode.Mouse0;
+                if (!letterOrNumber && !focusedKeyboard) return true;
                 __result = false;
                 return false;
             }
