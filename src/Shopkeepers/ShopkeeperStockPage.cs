@@ -211,8 +211,7 @@ namespace ValeriusYAMM
         private void TickPlayerStockEdits()
         {
             if (!StockBatchBusy) return;
-            if (!IsMenuOpen || _navigation.Page != MenuPage.PlayerStock || _shopkeeper == null ||
-                !_shopkeeper.InRange(Player.m_localPlayer) || !_shopkeeper.IsOwner(Player.m_localPlayer))
+            if (!IsMenuOpen || _navigation.Page != MenuPage.PlayerStock || !ShopkeeperSessionValid || !ShopkeeperOwner)
             { ResetPlayerStockEditor(); return; }
             if (_stockActive != null) return;
             if (Time.unscaledTime >= _stockBatchDeadline)

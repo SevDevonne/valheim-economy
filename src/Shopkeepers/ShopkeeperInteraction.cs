@@ -1,3 +1,4 @@
+using System;
 using HarmonyLib;
 using Splatform;
 using UnityEngine;
@@ -167,6 +168,44 @@ namespace ValeriusYAMM
             }
         }
 
+        internal static string StockRemovalReason(ShopkeeperState state)
+        {
+            if (state == null) return "Could not read shopkeeper stock. Try again.";
+            bool stocked = !state.Listings.TrueForAll(row => row.Stock == 0);
+            if (stocked && state.Coins > 0) return "Withdraw stock and collect earnings first.";
+            if (stocked) return "Withdraw all shopkeeper stock first.";
+            if (state.Coins > 0) return "Collect the shopkeeper's earnings first.";
+            return null;
+        }
+
+        private static bool _checkingRemoval;
+        private static string _removalFeedback;
+
+        // CanBeRemoved is also called outside hammer removal. Only show the
+        // reason when the player actually attempts to remove the piece.
+        [HarmonyPatch(typeof(Player), "RemovePiece")]
+        private static class RemovalFeedback
+        {
+            private static void Prefix(Player __instance)
+            {
+                _checkingRemoval = __instance == Player.m_localPlayer;
+                _removalFeedback = null;
+            }
+
+            private static void Postfix(Player __instance, bool __result)
+            {
+                if (_checkingRemoval && !__result && !string.IsNullOrEmpty(_removalFeedback))
+                    __instance.Message(MessageHud.MessageType.Center, _removalFeedback);
+            }
+
+            private static Exception Finalizer(Exception __exception)
+            {
+                _checkingRemoval = false;
+                _removalFeedback = null;
+                return __exception;
+            }
+        }
+
         [HarmonyPatch(typeof(Piece), nameof(Piece.CanBeRemoved))]
         private static class ProtectStock
         {
@@ -174,11 +213,20 @@ namespace ValeriusYAMM
             {
                 var merchant = __instance.GetComponent<ShopkeeperInteraction>();
                 if (merchant == null || !merchant.Valid) return;
-                // Don't silently destroy a merchant's assets, or another character's merchant.
-                __result &= merchant.IsOwner(Player.m_localPlayer) &&
-                    ShopkeeperState.TryRead(merchant, out var state) && state.Coins == 0 &&
-                    state.Listings.TrueForAll(row => row.Stock == 0) &&
-                    Plugin.Instance != null && Plugin.Instance.ShopkeeperRemovalAllowed(merchant);
+                string reason = null;
+                if (!merchant.IsOwner(Player.m_localPlayer))
+                    reason = "Only the shopkeeper's owner can remove it.";
+                else if (!ShopkeeperState.TryRead(merchant, out var state))
+                    reason = "Could not read shopkeeper stock. Try again.";
+                else
+                {
+                    reason = StockRemovalReason(state);
+                    if (reason == null && (Plugin.Instance == null || !Plugin.Instance.ShopkeeperRemovalAllowed(merchant)))
+                        reason = "Shopkeeper busy or unavailable. Try again.";
+                }
+                if (reason == null) return;
+                __result = false;
+                if (_checkingRemoval) _removalFeedback = reason;
             }
         }
     }

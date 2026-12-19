@@ -113,8 +113,19 @@ namespace ValeriusYAMM
             return true;
         }
 
-        private bool ShopkeeperAccess(ZDO zdo, long player, Vector3 position, ShopkeeperOperation op)
+        private bool ShopkeeperMailboxAccess(ZDO zdo, long player, Vector3 position, ZNetPeer peer)
         {
+            bool admin = peer == null ? RestrictionsRemoved : ServerAllowsAdminTest(peer);
+            return State != null && (admin || (State.MailboxUnlocked && State.ShopkeeperUnlocked)) &&
+                zdo != null && player > 0 && zdo.GetLong(ZDOVars.s_creator, 0L) == player &&
+                MailboxLocations.NearMailbox(position, out _);
+        }
+
+        private bool ShopkeeperAccess(ZDO zdo, long player, Vector3 position, ShopkeeperOperation op, bool viaMailbox, ZNetPeer peer)
+        {
+            if (viaMailbox)
+                return op != ShopkeeperOperation.Buy && op != ShopkeeperOperation.BuyCart &&
+                    ShopkeeperMailboxAccess(zdo, player, position, peer);
             if (zdo == null || player <= 0 || !((position - zdo.GetPosition()).sqrMagnitude <= MerchantAccess.InteractionRangeSquared)) return false;
             bool owner = player == zdo.GetLong(ZDOVars.s_creator, 0L);
             return op == ShopkeeperOperation.Read || owner == (op != ShopkeeperOperation.Buy && op != ShopkeeperOperation.BuyCart);
@@ -255,7 +266,9 @@ namespace ValeriusYAMM
             }
             else if (!TryShopkeeperPeer(peer, player, out position))
             { RejectShopkeeper(peerId, token, "Character unavailable."); return; }
-            if (!ResolveShopkeeper(id, out var zdo) || !ShopkeeperAccess(zdo, player, position, op) ||
+            bool viaMailbox = id.StartsWith(MailShopkeeperPrefix, StringComparison.Ordinal);
+            if (viaMailbox) id = id.Substring(MailShopkeeperPrefix.Length);
+            if (!ResolveShopkeeper(id, out var zdo) || !ShopkeeperAccess(zdo, player, position, op, viaMailbox, peer) ||
                 !LoadShopkeeperLedger(zdo, out var key, out var ledger))
             { RejectShopkeeper(peerId, token, "Merchant unavailable."); return; }
             if (op == ShopkeeperOperation.Read)
@@ -279,7 +292,7 @@ namespace ValeriusYAMM
             }
             if (stockBatch)
             {
-                PrepareShopkeeperStockBatch(peerId, player, token, peer, id, zdo, key, ledger, prefab);
+                PrepareShopkeeperStockBatch(peerId, player, token, peer, id, zdo, key, ledger, prefab, viaMailbox);
                 return;
             }
             int n = args[0], quote = args[1];
@@ -348,6 +361,7 @@ namespace ValeriusYAMM
             var tx = new PendingMerchantTransaction
             {
                 Kind = Request.Shopkeeper, Peer = peerId, Player = player, Token = token, Merchant = id,
+                ViaMailbox = viaMailbox,
                 ShopkeeperKey = key, ShopkeeperLedger = ledger.Encode(), ShopkeeperId = zdo.m_uid,
                 ShopkeeperCreator = zdo.GetLong(ZDOVars.s_creator, 0L),
                 Items = take > 0 ? new[] { input } : Array.Empty<string>(),
@@ -378,7 +392,7 @@ namespace ValeriusYAMM
         // Batches are homogeneous for transfers; metadata-only edits can mix price changes
         // and empty listing removals. This keeps existing payment/receipt recovery intact.
         private void PrepareShopkeeperStockBatch(long peerId, long player, long token, ZNetPeer peer,
-            string id, ZDO zdo, string key, ShopkeeperState ledger, string encoded)
+            string id, ZDO zdo, string key, ShopkeeperState ledger, string encoded, bool viaMailbox)
         {
             var edits = new List<StockEdit>();
             try
@@ -456,6 +470,7 @@ namespace ValeriusYAMM
             var tx = new PendingMerchantTransaction
             {
                 Kind = Request.Shopkeeper, Peer = peerId, Player = player, Token = token, Merchant = id,
+                ViaMailbox = viaMailbox,
                 ShopkeeperKey = key, ShopkeeperLedger = updated, ShopkeeperId = zdo.m_uid,
                 ShopkeeperCreator = zdo.GetLong(ZDOVars.s_creator, 0L),
                 Items = phase == 0 ? names : Array.Empty<string>(),
@@ -530,13 +545,14 @@ namespace ValeriusYAMM
         private void CommitShopkeeper(PendingMerchantTransaction tx, ZNetPeer peer)
         {
             var record = State.MerchantRecord(tx.ShopkeeperKey);
-            if (record == null || record.Owner != tx.ShopkeeperCreator ||
+            if (record == null || record.Packed || record.Owner != tx.ShopkeeperCreator ||
                 !ResolveShopkeeper(tx.Merchant, out var zdo) || zdo.m_uid != tx.ShopkeeperId ||
                 zdo.GetLong(ZDOVars.s_creator, 0L) != tx.ShopkeeperCreator ||
                 ShopkeeperKey(zdo) != tx.ShopkeeperKey ||
                 !ShopkeeperOwnership.IsUnique(zdo, tx.ShopkeeperKey, record.LegacyKey) ||
                 !TryShopkeeperPeer(peer, tx.Player, out var pos) ||
-                !((pos - zdo.GetPosition()).sqrMagnitude <= MerchantAccess.InteractionRangeSquared))
+                !(tx.ViaMailbox ? ShopkeeperMailboxAccess(zdo, tx.Player, pos, peer) :
+                    (pos - zdo.GetPosition()).sqrMagnitude <= MerchantAccess.InteractionRangeSquared))
             { Reject(tx.Peer, tx.Token, "Merchant moved or unavailable. Payment will be recovered."); return; }
             if (!PersistShopkeeper(tx, zdo, out var receipt))
             { Reject(tx.Peer, tx.Token, SaveRejected); return; }
@@ -695,13 +711,12 @@ namespace ValeriusYAMM
             return true;
         }
 
-        private bool ShopkeeperAssetsReady => NetworkReady && _shopkeeper != null &&
-            _shopkeeper.InRange(Player.m_localPlayer) && _shopkeeperToken == 0 &&
+        private bool ShopkeeperAssetsReady => NetworkReady && ShopkeeperSessionValid && _shopkeeperToken == 0 &&
             (RemoteClient ? _paymentLoaded && !_paymentBlocked && _paymentJournal == null : HasHostContext && !_hostPurchaseBlocked && _hostPurchase == null);
 
         private void RequestShopkeeper(ShopkeeperOperation op, string prefab = "", int n = 0, int quote = 0)
         {
-            if (_shopkeeper == null || !_shopkeeper.InRange(Player.m_localPlayer) || !NetworkReady || State == null) return;
+            if (!ShopkeeperSessionValid || !NetworkReady || State == null) return;
             long token = 0;
             if (op != ShopkeeperOperation.Read)
             {
@@ -729,14 +744,14 @@ namespace ValeriusYAMM
                 { FinishShopkeeperRequest("Insufficient inventory space or total too large."); return; }
                 RedrawShopkeeper("Processing...");
             }
-            string id = _shopkeeper.Data.m_uid.ToString();
+            string id = ShopkeeperRequestId;
             if (RemoteClient) SendRequestPacket(Request.Shopkeeper, token, id, prefab, (int)op, new[] { n, quote });
             else HandleShopkeeperRequest(0, Player.m_localPlayer.GetPlayerID(), token, null, id, prefab, (int)op, new[] { n, quote });
         }
 
         private void RequestShopkeeperStockBatch(StockEdit[] edits)
         {
-            if (!ShopkeeperAssetsReady || State == null || !_shopkeeper.IsOwner(Player.m_localPlayer) ||
+            if (!ShopkeeperAssetsReady || State == null || !ShopkeeperOwner ||
                 edits == null || edits.Length == 0 || edits.Length > TransferLimits.MaximumItemTypes)
             { FinishShopkeeperRequest("Stock adjustment unavailable."); return; }
 
@@ -770,7 +785,7 @@ namespace ValeriusYAMM
             _shopkeeperPendingOutputs = phase == 1 ? names : Array.Empty<string>();
             _shopkeeperPendingOutputAmounts = phase == 1 ? amounts : Array.Empty<int>();
             RedrawShopkeeper("Applying changes...");
-            string id = _shopkeeper.Data.m_uid.ToString(), encoded = packet.GetBase64();
+            string id = ShopkeeperRequestId, encoded = packet.GetBase64();
             if (RemoteClient) SendRequestPacket(Request.Shopkeeper, token, id, encoded, (int)ShopkeeperOperation.StockBatch, Array.Empty<int>());
             else HandleShopkeeperRequest(0, Player.m_localPlayer.GetPlayerID(), token, null, id, encoded,
                 (int)ShopkeeperOperation.StockBatch, Array.Empty<int>());
@@ -798,7 +813,7 @@ namespace ValeriusYAMM
             _shopkeeperPendingOutputs = orders.Select(order => order.Prefab).ToArray();
             _shopkeeperPendingOutputAmounts = orders.Select(order => order.Quantity).ToArray();
             RedrawShopkeeper("Processing...");
-            string id = _shopkeeper.Data.m_uid.ToString(), encoded = packet.GetBase64();
+            string id = ShopkeeperRequestId, encoded = packet.GetBase64();
             if (RemoteClient) SendRequestPacket(Request.Shopkeeper, token, id, encoded, (int)ShopkeeperOperation.BuyCart, Array.Empty<int>());
             else HandleShopkeeperRequest(0, Player.m_localPlayer.GetPlayerID(), token, null, id, encoded,
                 (int)ShopkeeperOperation.BuyCart, Array.Empty<int>());
@@ -819,7 +834,7 @@ namespace ValeriusYAMM
 
         private void AcceptShopkeeperLedger(string id, string ledger)
         {
-            if (_shopkeeper == null || !_shopkeeper.Valid || _shopkeeper.Data.m_uid.ToString() != id ||
+            if (ShopkeeperTargetId != id || !ShopkeeperSessionValid ||
                 !ShopkeeperState.TryDecode(ledger, out _)) return;
             bool changed = _shopkeeperServerLedger != ledger || _shopkeeperServerId != id;
             _shopkeeperServerId = id;
@@ -831,8 +846,8 @@ namespace ValeriusYAMM
         private bool ReadShopkeeperForMenu(out ShopkeeperState state)
         {
             state = null;
-            return _shopkeeper != null && _shopkeeper.Valid &&
-                _shopkeeperServerId == _shopkeeper.Data.m_uid.ToString() &&
+            return ShopkeeperSessionValid &&
+                _shopkeeperServerId == ShopkeeperTargetId &&
                 ShopkeeperState.TryDecode(_shopkeeperServerLedger, out state);
         }
 
@@ -860,6 +875,7 @@ namespace ValeriusYAMM
         private void ResetShopkeeperNetwork()
         {
             ResetShopkeeperNameRequest();
+            _mailShopkeeperId = null;
             ResetPlayerStockEditor();
             ResetPlayerCart();
             ResetShopkeeperPlacement();

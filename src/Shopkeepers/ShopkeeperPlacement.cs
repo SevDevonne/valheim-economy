@@ -130,24 +130,18 @@ namespace ValeriusYAMM
             return "";
         }
 
-        // Query the server index rather than the loaded client scene. Old saves
-        // without a ledger ID use the persistent ZDO ID until one is assigned.
+        // Query the server index rather than the loaded client scene. Use the
+        // placed object's ZDO ID for mailbox requests as well as map markers.
         internal static ShopkeeperMapPins.Entry[] OwnedMapPins(long player)
         {
             if (player <= 0 || !EnsureIndex()) return null;
             var result = new List<ShopkeeperMapPins.Entry>();
-            var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var id in Merchants)
             {
                 var data = _manager.GetZDO(id);
                 if (data == null || !data.IsValid() || data.GetPrefab() != PrefabHash ||
                     data.GetLong(ZDOVars.s_creator, 0L) != player) continue;
-                string identity = ShopkeeperIdentity.Read(data);
-                if (!ShopkeeperIdentity.ValidId(identity) || !seen.Add(identity))
-                {
-                    identity = "zdo:" + id;
-                    if (!seen.Add(identity)) continue;
-                }
+                string identity = "zdo:" + id;
                 string name = data.GetString(ShopkeeperInteraction.NameKey, ShopkeeperRegistration.DisplayName);
                 name = name.Trim().Replace("<", "").Replace(">", "").Replace("\n", "").Replace("\r", "");
                 if (string.IsNullOrWhiteSpace(name)) name = ShopkeeperRegistration.DisplayName;
@@ -356,6 +350,7 @@ namespace ValeriusYAMM
                 _placementAvailable = ShopkeeperAvailable && pins != null && pins.Length == 0;
                 if (pins != null) _ownedShopkeepers = pins;
                 ShopkeeperMapPins.Apply(pins);
+                if (IsMailbox) _refreshMailboxHome?.Invoke();
             }
         }
 
@@ -509,6 +504,7 @@ namespace ValeriusYAMM
             _placementAvailable = available && ShopkeeperAvailable && pins != null && pins.Length == 0;
             if (pins != null) _ownedShopkeepers = pins;
             ShopkeeperMapPins.Apply(pins);
+            if (IsMailbox) _refreshMailboxHome?.Invoke();
             _nextPlacementQuery = Time.unscaledTime + 3f;
             ShopkeeperUnlock.RefreshPlacementUI();
             if (!string.IsNullOrEmpty(message))

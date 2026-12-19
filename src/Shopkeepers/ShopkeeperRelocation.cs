@@ -205,8 +205,10 @@ namespace ValeriusYAMM
                 return "Unable to remove shopkeeper.";
             if (data.DataRevision < revision || AppearanceFingerprint(data) != fingerprint)
                 return "Shopkeeper changes are still being saved. Try removing again.";
+            if (!CanPackShopkeeper(data, out _, out var ledger))
+                return ShopkeeperInteraction.StockRemovalReason(ledger) ?? "Shopkeeper busy or unavailable. Try again.";
             if (!PackShopkeeper(data))
-                return "Empty the shopkeeper's stock and earnings before moving it, or try again.";
+                return "Could not save the shopkeeper for removal. Try again.";
             data.SetOwner(ZDOMan.GetSessionID());
             var view = ZNetScene.instance?.FindInstance(data);
             if (view != null) ZNetScene.instance.Destroy(view.gameObject);

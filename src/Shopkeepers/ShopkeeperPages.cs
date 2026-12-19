@@ -9,6 +9,44 @@ namespace ValeriusYAMM
     public partial class Plugin
     {
         private ShopkeeperInteraction _shopkeeper;
+        private string _mailShopkeeperId;
+        private const string MailShopkeeperPrefix = "mail:";
+        private bool MailShopkeeperActive => _navigation.Page == MenuPage.PlayerStock && !string.IsNullOrEmpty(_mailShopkeeperId);
+        private string ShopkeeperTargetId => MailShopkeeperActive ? _mailShopkeeperId :
+            (_shopkeeper != null && _shopkeeper.Valid ? _shopkeeper.Data.m_uid.ToString() : null);
+        private string ShopkeeperRequestId => MailShopkeeperActive ? MailShopkeeperPrefix + _mailShopkeeperId : ShopkeeperTargetId;
+        private bool ShopkeeperOwner => MailShopkeeperActive || (_shopkeeper != null && _shopkeeper.IsOwner(Player.m_localPlayer));
+
+        private ShopkeeperMapPins.Entry MailShopkeeperEntry
+        {
+            get
+            {
+                if (!MailboxAvailable || !ShopkeeperAvailable || _placementWorld != WorldUid ||
+                    _placementPlayer != (Player.m_localPlayer?.GetPlayerID() ?? 0L) ||
+                    _ownedShopkeepers == null || _ownedShopkeepers.Length != 1) return null;
+                var entry = _ownedShopkeepers[0];
+                return entry.Id.StartsWith("zdo:", StringComparison.Ordinal) ? entry : null;
+            }
+        }
+
+        private bool ShopkeeperSessionValid
+        {
+            get
+            {
+                var player = Player.m_localPlayer;
+                if (player == null || player.IsDead()) return false;
+                if (MailShopkeeperActive)
+                {
+                    var entry = MailShopkeeperEntry;
+                    return entry != null && entry.Id.Substring(4) == _mailShopkeeperId &&
+                        _interactionAnchor != null &&
+                        (player.transform.position - _interactionAnchor.position).sqrMagnitude <= MerchantAccess.InteractionRangeSquared;
+                }
+                return _shopkeeper != null && _shopkeeper.InRange(player) &&
+                    (_navigation.Page != MenuPage.PlayerTrade) == _shopkeeper.IsOwner(player);
+            }
+        }
+
         private string _playerSearch, _playerStatus;
         private int _playerMenuAvailability;
         private string _playerLedgerSnapshot;
@@ -34,7 +72,24 @@ namespace ValeriusYAMM
             if (owner != (page != MenuPage.PlayerTrade)) return;
             if (IsMenuOpen) CloseMerchantWindow();
             _shopkeeper = merchant;
+            _mailShopkeeperId = null;
             _interactionAnchor = merchant.transform;
+            OpenShopkeeperPage(page);
+        }
+
+        private void OpenMailShopkeeper()
+        {
+            var entry = MailShopkeeperEntry;
+            if (!IsMailbox || entry == null || _interactionAnchor == null || Player.m_localPlayer == null ||
+                (Player.m_localPlayer.transform.position - _interactionAnchor.position).sqrMagnitude > MerchantAccess.InteractionRangeSquared)
+                return;
+            _shopkeeper = null;
+            _mailShopkeeperId = entry.Id.Substring(4);
+            OpenShopkeeperPage(MenuPage.PlayerStock);
+        }
+
+        private void OpenShopkeeperPage(MenuPage page)
+        {
             _merchant = ShopkeeperRegistration.PrefabName;
             _playerSearch = _playerStatus = "";
             ResetPlayerStockEditor();
@@ -49,7 +104,7 @@ namespace ValeriusYAMM
 
         private void RefreshPlayerTradePage()
         {
-            if (_shopkeeper == null || !_shopkeeper.Valid || _window.Root == null ||
+            if (!ShopkeeperSessionValid || _window.Root == null ||
                 UI.IsInteracting(_window.Root)) return;
             string ledger = _shopkeeperServerLedger;
             int availability = ShopkeeperMenuAvailability();
@@ -65,7 +120,7 @@ namespace ValeriusYAMM
 
         private bool ShopkeeperHeader(Transform root)
         {
-            if (_shopkeeper == null || !_shopkeeper.Valid) return false;
+            if (!ShopkeeperSessionValid) return false;
             _windowTitle = null;
             _windowClose = NativeUI.CreateButton(root, CloseInfo, "X", new Rect(_navigation.Page == MenuPage.PlayerAppearance ? AppearanceWindowWidth - 88 : 792, 8, 50, 36));
             if (_navigation.Page != MenuPage.PlayerAppearance)
