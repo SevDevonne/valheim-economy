@@ -12,8 +12,10 @@ namespace ValeriusYAMM
     {
         private Action _shopkeeperEquipmentGridTick;
         private const float EquipmentPanelX = 608f;
-        private const float EquipmentPanelWidth = 474f;
         private const float EquipmentCellPitch = 56f;
+        private const int EquipmentColumns = 8;
+        private const int EquipmentMinimumColumns = 3;
+        private const float EquipmentPanelWidth = EquipmentColumns * EquipmentCellPitch + 26f;
         private const int EquipmentVisibleRows = 5;
         private const float EquipmentHeaderHeight = 26f;
         private const float EquipmentPanelHeight = EquipmentHeaderHeight + EquipmentVisibleRows * EquipmentCellPitch;
@@ -22,7 +24,7 @@ namespace ValeriusYAMM
         // Clone only the native slot prefab, never the live InventoryGrid or its
         // inventory/event bindings. All transfers are routed through ShopkeeperEquipment.
         private void MountShopkeeperEquipmentGrid(Transform root, ShopkeeperInteraction merchant,
-            ShopkeeperEquipment.Draft draft, Text feedback, Action preview)
+            ShopkeeperEquipment.Draft draft, Text feedback, Action preview, Action<float> resize)
         {
             var panel = NativeUI.CreatePanel(root, new Rect(EquipmentPanelX, 57, EquipmentPanelWidth, EquipmentPanelHeight), false);
             ScrollView scroll = null;
@@ -48,18 +50,23 @@ namespace ValeriusYAMM
                 var template = InventoryGui.instance?.m_playerGrid?.m_elementPrefab;
                 if (inventory == null || template == null || template.GetComponent<InventoryElement>() == null)
                 {
+                    resize(EquipmentPanelWidth);
+                    NativeUI.SetRect(panel, new Rect(EquipmentPanelX, 57, EquipmentPanelWidth, EquipmentPanelHeight));
                     NativeUI.CreateText(panel.transform, "Inventory unavailable.", new Rect(0, 0, EquipmentPanelWidth, 35), 18);
                     return;
                 }
 
-                NativeUI.CreateText(panel.transform, "Inventory", new Rect(0, 0, EquipmentPanelWidth, EquipmentHeaderHeight), 18);
-                const int columns = 8;
+                const int columns = EquipmentColumns;
                 float pitch = EquipmentCellPitch;
                 var items = draft.Items(inventory).ToArray();
+                float panelWidth = Mathf.Clamp(items.Length, EquipmentMinimumColumns, columns) * pitch + 26f;
+                resize(panelWidth);
+                NativeUI.SetRect(panel, new Rect(EquipmentPanelX, 57, panelWidth, EquipmentPanelHeight));
+                NativeUI.CreateText(panel.transform, "Inventory", new Rect(0, 0, panelWidth, EquipmentHeaderHeight), 18);
                 int rows = (items.Length + columns - 1) / columns;
                 const float y = EquipmentHeaderHeight;
                 float viewHeight = EquipmentPanelHeight - y;
-                scroll = CreateScrollView(panel.transform, new Rect(0, y, EquipmentPanelWidth, viewHeight),
+                scroll = CreateScrollView(panel.transform, new Rect(0, y, panelWidth, viewHeight),
                     Mathf.Max(viewHeight, rows * pitch), false, wheelStep: pitch);
 
                 var buildUi = Hud.instance?.m_buildUi;

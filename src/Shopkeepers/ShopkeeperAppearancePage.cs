@@ -9,7 +9,8 @@ namespace ValeriusYAMM
 {
     public partial class Plugin
     {
-        private const float AppearanceWindowWidth = 1120f;
+        private const float MaxAppearanceWindowWidth = EquipmentPanelX + EquipmentPanelWidth + 38f;
+        private float AppearanceWindowWidth = MaxAppearanceWindowWidth;
         private Camera _merchantPreviewCamera;
         private RenderTexture _merchantPreviewTexture;
         private Light _merchantPreviewLight;
@@ -19,6 +20,8 @@ namespace ValeriusYAMM
         private void MountPlayerAppearancePage(Transform root)
         {
             _shopkeeperEquipmentGridTick = null;
+            AppearanceWindowWidth = MaxAppearanceWindowWidth;
+            _window.SetSize(new Vector2(AppearanceWindowWidth, 520f), true);
             // Window mounts pages at its default 860-unit width even on a wider frame.
             var pageBounds = (RectTransform)root;
             pageBounds.sizeDelta = new Vector2(AppearanceWindowWidth - 20f, 500f);
@@ -66,7 +69,7 @@ namespace ValeriusYAMM
             var draft = new ShopkeeperEquipment.Draft(merchant.Data);
             if (!draft.Valid)
             {
-                NativeUI.CreateText(root, "Equipment data unavailable.", new Rect(18, 465, 1064, 36), 15);
+                NativeUI.CreateText(root, "Equipment data unavailable.", new Rect(18, 465, AppearanceWindowWidth - 56f, 36), 15);
                 return;
             }
             CreateMerchantPreview(root, draft);
@@ -131,8 +134,7 @@ namespace ValeriusYAMM
             CreateSlider(root, value => { if (level != value) { level = value; updateHair(); } },
                 level, 0, 20, new Rect(155, 343, 175, 35));
 
-            Text feedback = NativeUI.CreateText(root, "", new Rect(18, 465, 1064, 36), 15);
-            MountShopkeeperEquipmentGrid(root, merchant, draft, feedback, preview);
+            Text feedback = NativeUI.CreateText(root, "", new Rect(18, 465, AppearanceWindowWidth - 56f, 36), 15);
             Button save = null;
             save = NativeUI.CreateButton(root, () =>
             {
@@ -177,7 +179,19 @@ namespace ValeriusYAMM
                     ZDOMan.instance?.ForceSendZDO(data.m_uid);
                     CloseInfo();
                 });
-            }, "Save", new Rect(18, 418, 1064, 36));
+            }, "Save", new Rect(18, 418, AppearanceWindowWidth - 56f, 36));
+
+            // Fit the wooden frame and its footer to the occupied inventory width,
+            // without remounting the page or discarding unsaved appearance edits.
+            MountShopkeeperEquipmentGrid(root, merchant, draft, feedback, preview, inventoryWidth =>
+            {
+                AppearanceWindowWidth = EquipmentPanelX + inventoryWidth + 38f;
+                _window.SetSize(new Vector2(AppearanceWindowWidth, 520f), true);
+                pageBounds.sizeDelta = new Vector2(AppearanceWindowWidth - 20f, 500f);
+                NativeUI.SetRect(_windowClose.gameObject, new Rect(AppearanceWindowWidth - 88f, 8, 50, 36));
+                NativeUI.SetRect(save.gameObject, new Rect(18, 418, AppearanceWindowWidth - 56f, 36));
+                NativeUI.SetRect(feedback.gameObject, new Rect(18, 465, AppearanceWindowWidth - 56f, 36));
+            });
         }
 
         private static int[] CosmeticStyles(string prefix) => new[] { 0 }.Concat(ObjectDB.instance
