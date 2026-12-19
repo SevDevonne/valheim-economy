@@ -8,7 +8,7 @@ namespace ValeriusYAMM
     internal static class ShopkeeperNames
     {
         private static readonly HashSet<string> Reserved = new HashSet<string>(
-            MerchantIdentity.Names().Select(name => name + " Merchant")
+            MerchantIdentity.Names().Select(MerchantIdentity.DisplayName)
                 .Concat(new[] { "Haldor", "Hildir", "Bog Witch", "The Bog Witch" }), StringComparer.OrdinalIgnoreCase);
 
         internal static string Clean(string name)

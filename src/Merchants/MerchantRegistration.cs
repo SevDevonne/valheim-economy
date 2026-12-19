@@ -96,7 +96,7 @@ namespace ValeriusYAMM
             SetFallbackIcon(scene, piece);
             var cfg = new PieceConfig
             {
-                Name = merchant + " Merchant",
+                Name = MerchantIdentity.DisplayName(merchant),
                 Description = "Complete merchant settlement at its current tier",
                 PieceTable = Prefabs.Hammer,
                 Category = "Misc",
@@ -504,7 +504,7 @@ namespace ValeriusYAMM
         public bool Upgrade;
         public bool IsLeaderboard;
 
-        public string GetHoverName() => IsLeaderboard ? "Economy Leaderboard" : MerchantId + (Upgrade ? " Development" : " Trader");
+        public string GetHoverName() => IsLeaderboard ? "Economy Leaderboard" : (Upgrade ? MerchantId + " Development" : MerchantIdentity.DisplayName(MerchantId));
         public float GetHoverOffset() => 0f;
         public string GetHoverText() => GetHoverName() + "\n[<color=yellow><b>E</b></color>] to " + (IsLeaderboard ? "view" : "interact");
         public bool Interact(Humanoid character, bool hold, bool alt)

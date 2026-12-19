@@ -32,7 +32,7 @@ namespace ValeriusYAMM
             else
             {
                 Chat.instance.SetNpcText(target.gameObject, Vector3.up * 1.45f, 15f, 4.5f,
-                    merchant + " Trader", line, false);
+                    MerchantIdentity.DisplayName(merchant), line, false);
             }
         }
 
@@ -437,7 +437,7 @@ namespace ValeriusYAMM
                 MerchantName label = gameObject.AddComponent<MerchantName>();
                 float height = capsule != null && capsule.direction == 1
                     ? Mathf.Max(capsule.height, capsule.radius * 2f) : 2f;
-                label.Initialize(IsShopkeeper ? (GetComponent<ShopkeeperInteraction>()?.MerchantName ?? ShopkeeperRegistration.DisplayName) : MerchantId + " Trader", height + config.HeightOffset);
+                label.Initialize(IsShopkeeper ? (GetComponent<ShopkeeperInteraction>()?.MerchantName ?? ShopkeeperRegistration.DisplayName) : MerchantIdentity.DisplayName(MerchantId), height + config.HeightOffset);
             }
         }
     }
