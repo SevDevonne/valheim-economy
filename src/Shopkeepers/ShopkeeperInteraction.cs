@@ -39,12 +39,12 @@ namespace ValeriusYAMM
 
         // Vanilla calls IPlaced.OnPlaced on the actual newly placed instance.
         // Shopkeeper ownership is mandatory even if a build tool disables ordinary piece attribution.
-        internal bool AssignBuilder(long builder, PlatformUserID platform)
+        internal bool AssignBuilder(long builder, PlatformUserID platform, string playerName)
         {
             if (builder <= 0 || !Valid || !View.IsOwner() || ZNet.instance == null || !ZNet.instance.IsServer() ||
                 (Creator != 0 && Creator != builder)) return false;
             var piece = GetComponent<Piece>();
-            if (piece == null) return false;
+            if (piece == null || Plugin.Instance == null || !Plugin.Instance.EnsureShopkeeperDefaultName(builder, playerName)) return false;
             if (Creator == 0)
             {
                 // Do not call SetCreator again: attribution mods can intercept that method.
@@ -59,6 +59,8 @@ namespace ValeriusYAMM
                 platformField.SetValue(piece, index);
                 Plugin.Log.LogInfo("Shopkeeper builder assigned independently of piece attribution.");
             }
+            if (string.IsNullOrEmpty(Data.GetString(NameKey)))
+                Data.Set(NameKey, Plugin.State.DefaultShopkeeperName(builder));
             ShopkeeperOwnership.RegisterPlaced(Data);
             return Creator == builder;
         }
@@ -67,7 +69,7 @@ namespace ValeriusYAMM
         {
             var player = Player.m_localPlayer;
             if (player == null || !Valid || !View.IsOwner() || ZNet.instance == null || !ZNet.instance.IsServer()) return;
-            if (!AssignBuilder(player.GetPlayerID(), PlatformManager.DistributionPlatform.LocalUser.PlatformUserID))
+            if (!AssignBuilder(player.GetPlayerID(), PlatformManager.DistributionPlatform.LocalUser.PlatformUserID, player.GetPlayerName()))
                 Plugin.Log.LogError("Shopkeeper placement did not assign the builder as creator.");
         }
 

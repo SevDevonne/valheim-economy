@@ -56,14 +56,8 @@ namespace ValeriusYAMM
             return true;
         }
 
-        // Reserve before a remote editor can mutate appearance. The lease covers
-        // network propagation time; the saved ZDO name takes over after it arrives.
-        internal static string ReserveName(ZDO merchant, string name)
+        private static void ExpireNameReservations()
         {
-            if (merchant == null || !EnsureIndex()) return "Unable to check name. Try again.";
-            if (ShopkeeperNames.IsReserved(name)) return "That trader name is already in use.";
-            // The default label is an unnamed placeholder, not a unique custom name.
-            if (ShopkeeperNames.Placeholder(name)) return "";
             long now = DateTime.UtcNow.Ticks;
             foreach (var reserved in NameReservations.Keys.ToArray())
             {
@@ -71,6 +65,40 @@ namespace ValeriusYAMM
                 if (lease.Expires <= now || _manager.GetZDO(lease.Merchant) == null)
                     NameReservations.Remove(reserved);
             }
+        }
+
+        internal static string FindDefaultName(long player, string playerName)
+        {
+            if (Plugin.State == null || !EnsureIndex()) return null;
+            ExpireNameReservations();
+            var occupied = new HashSet<string>(NameReservations.Keys, StringComparer.OrdinalIgnoreCase);
+            foreach (var id in Merchants)
+            {
+                var data = _manager.GetZDO(id);
+                if (data != null && data.IsValid() && data.GetPrefab() == PrefabHash &&
+                    data.GetLong(ZDOVars.s_creator, 0L) != player)
+                    occupied.Add(ShopkeeperNames.Read(data));
+            }
+            for (int ordinal = 1; ordinal <= 10000; ordinal++)
+            {
+                string name = ShopkeeperNames.DefaultName(playerName, ordinal);
+                if (!ShopkeeperNames.IsReserved(name) && !occupied.Contains(name) &&
+                    !Plugin.State.DefaultShopkeeperNameTaken(name, player)) return name;
+            }
+            return null;
+        }
+
+        // Reserve before a remote editor can mutate appearance. The lease covers
+        // network propagation time; the saved ZDO name takes over after it arrives.
+        internal static string ReserveName(ZDO merchant, string name)
+        {
+            if (merchant == null || Plugin.State == null || !EnsureIndex()) return "Unable to check name. Try again.";
+            long player = merchant.GetLong(ZDOVars.s_creator, 0L);
+            if (ShopkeeperNames.IsReserved(name) || Plugin.State.DefaultShopkeeperNameTaken(name, player) ||
+                (ShopkeeperNames.IsDefaultPattern(name) && !ShopkeeperNames.Same(name, Plugin.State.DefaultShopkeeperName(player))))
+                return "That trader name is reserved.";
+            if (ShopkeeperNames.Placeholder(name)) return "Enter a unique Shopkeeper name.";
+            ExpireNameReservations();
             foreach (var id in Merchants)
             {
                 if (id == merchant.m_uid) continue;
@@ -298,6 +326,11 @@ namespace ValeriusYAMM
             {
                 if (!ShopkeeperOwnership.TryHasMerchant(player.GetPlayerID(), out bool owned, refresh: true) || owned)
                     return false;
+                if (!EnsureShopkeeperDefaultName(player.GetPlayerID(), player.GetPlayerName()))
+                {
+                    player.Message(MessageHud.MessageType.Center, "Unable to reserve Shopkeeper name. Try again.");
+                    return false;
+                }
                 _placementAvailable = false;
                 _nextPlacementQuery = 0f;
                 return true;
@@ -347,6 +380,8 @@ namespace ValeriusYAMM
                             var info = ZNet.instance.GetPlayerList().FirstOrDefault(p => p.m_characterID == peer.m_characterID);
                             if (prefab == null || info.m_characterID != peer.m_characterID)
                                 message = "Shopkeeper placement unavailable.";
+                            else if (!EnsureShopkeeperDefaultName(player, info.m_name))
+                                message = "Unable to reserve Shopkeeper name. Try again.";
                             else
                             {
                                 // The server owns this new ZDO until vanilla assigns simulation authority.
@@ -363,7 +398,7 @@ namespace ValeriusYAMM
                                 {
                                     piece.SetCreator(player, info.m_userInfo.m_id);
                                     var merchant = placed.GetComponent<ShopkeeperInteraction>();
-                                    if (merchant == null || !merchant.AssignBuilder(player, info.m_userInfo.m_id))
+                                    if (merchant == null || !merchant.AssignBuilder(player, info.m_userInfo.m_id, info.m_name))
                                     {
                                         view.Destroy();
                                         message = "Shopkeeper ownership could not be assigned.";

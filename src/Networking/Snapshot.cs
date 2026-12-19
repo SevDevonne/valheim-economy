@@ -26,6 +26,7 @@ namespace ValeriusYAMM
             var overrides = new XmlAttributeOverrides();
             overrides.Add(typeof(EconomyState), nameof(EconomyState.Mail), new XmlAttributes { XmlIgnore = true });
             overrides.Add(typeof(EconomyState), nameof(EconomyState.ShopkeeperLedgers), new XmlAttributes { XmlIgnore = true });
+            overrides.Add(typeof(EconomyState), nameof(EconomyState.ShopkeeperDefaultNames), new XmlAttributes { XmlIgnore = true });
             overrides.Add(typeof(EconomyState), nameof(EconomyState.TransactionReceipts), new XmlAttributes { XmlIgnore = true });
             overrides.Add(typeof(EconomyState), nameof(EconomyState.StockReservations), new XmlAttributes { XmlIgnore = true });
             overrides.Add(typeof(EconomyState), nameof(EconomyState.MailClaims), new XmlAttributes { XmlIgnore = true });
