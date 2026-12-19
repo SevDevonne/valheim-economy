@@ -217,7 +217,7 @@ namespace ValeriusYAMM
                 }
                 catch (Exception ex)
                 {
-                    Plugin.Log.LogWarning("Shopkeeper equipment serialization failed: " + ex);
+                    Plugin.Log.LogWarning("Could not prepare the shopkeeper equipment for saving: " + ex);
                     return false;
                 }
 
@@ -274,13 +274,13 @@ namespace ValeriusYAMM
                     }
                     foreach (var item in equipped) player.EquipItem(item, false);
                     try { InventoryChanged.Invoke(inventory, new object[] { false, false }); }
-                    catch (Exception refresh) { Plugin.Log.LogWarning("Shopkeeper equipment rollback refresh: " + refresh); }
-                    Plugin.Log.LogWarning("Shopkeeper equipment save rolled back: " + ex);
+                    catch (Exception refresh) { Plugin.Log.LogWarning("Could not update the inventory after undoing the equipment changes: " + refresh); }
+                    Plugin.Log.LogWarning("Could not save shopkeeper equipment. The changes were undone: " + ex);
                     error = "Could not save equipment.";
                     return false;
                 }
                 try { InventoryChanged.Invoke(inventory, new object[] { true, false }); }
-                catch (Exception ex) { Plugin.Log.LogWarning("Shopkeeper equipment inventory refresh: " + ex); }
+                catch (Exception ex) { Plugin.Log.LogWarning("Could not update the inventory after changing shopkeeper equipment: " + ex); }
                 // The appearance editor sends the completed equipment and cosmetic data together.
                 error = "";
                 return true;
@@ -311,7 +311,7 @@ namespace ValeriusYAMM
             }
             catch (Exception e)
             {
-                Plugin.Log.LogWarning("Shopkeeper equipment could not be loaded: " + e);
+                Plugin.LogWarningOnce("Shopkeeper equipment could not be loaded: " + e);
                 return false;
             }
         }

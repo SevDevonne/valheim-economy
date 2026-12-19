@@ -321,7 +321,7 @@ namespace ValeriusYAMM
                     Packet.WriteAmounts(p, names, payment);
                 });
             }
-            catch (Exception ex) { Log.LogError(string.Format("[ECON-NET] Merchant request failed: {0}", ex)); }
+            catch (Exception ex) { Log.LogError(string.Format("Could not process the merchant request: {0}", ex)); }
         }
 
         private void ReceiveMerchantReply(long sender, ZPackage pkg)
@@ -630,7 +630,7 @@ namespace ValeriusYAMM
                                 bool delivered = DeliverReward(Player.m_localPlayer, prefab, count);
                                 if (!delivered)
                                 {
-                                    Log.LogError(string.Format("PURCHASE AWARD FAILURE: {0}; admin intervention required.", prefab));
+                                    Log.LogError(string.Format("Could not deliver purchased item {0}. Contact the server admin.", prefab));
                                 }
                                 else
                                 {
@@ -649,7 +649,7 @@ namespace ValeriusYAMM
                                 payoutSucceeded = DeliverTransactionRewards(Player.m_localPlayer,
                                     new[] { new RewardItemSpec { Prefab = Prefabs.Coins, Amount = coins } }
                                         .Concat(items.Select((name, i) => new RewardItemSpec { Prefab = name, Amount = amounts[i] })),
-                                    "BOUNTY AWARD FAILURE: {0}");
+                                    "Could not deliver bounty reward {0}.");
                                 _tradeMessage = null;
                             }
                             else if (kind == Request.DepositCommission || kind == Request.AdjustUpgrade)
@@ -662,7 +662,7 @@ namespace ValeriusYAMM
 
                                 payoutSucceeded = DeliverTransactionRewards(Player.m_localPlayer,
                                     items.Select((name, i) => new RewardItemSpec { Prefab = name, Amount = amounts[i] }),
-                                    bounty ? "BOUNTY WITHDRAWAL DELIVERY FAILURE: {0}" : "WITHDRAWAL DELIVERY FAILURE: {0}");
+                                    bounty ? "Could not return bounty item {0}." : "Could not return merchant contribution {0}.");
                                 if (bounty)
                                 {
                                     _buyFeedback = null;
@@ -693,7 +693,7 @@ namespace ValeriusYAMM
                     _forceSnapshot = true;
                     _nextNetworkSync = Time.unscaledTime + SyncRetrySeconds;
                 }
-                Log.LogError(string.Format("Merchant reply error: {0}", ex));
+                Log.LogError(string.Format("Could not process the merchant response: {0}", ex));
             }
         }
     }

@@ -172,9 +172,9 @@ namespace ValeriusYAMM
 
                     if (!Compatibility.Registered(prefab))
                     {
-                        if (!commodity.Optional && MissingWarnings.Add(merchant + ":" + prefab) && Plugin.Log != null)
+                        if (!commodity.Optional && MissingWarnings.Add(prefab) && Plugin.Log != null)
                         {
-                            Plugin.Log.LogWarning(string.Format("Contract item not registered in ObjectDB (no substitution): {0} tier {1} {2}", merchant, (band + 1), prefab));
+                            Plugin.Log.LogWarning(string.Format("Bounty item {2} is missing from the game ({0}, tier {1}). It will not be offered.", merchant, (band + 1), prefab));
                         }
 
                         continue;

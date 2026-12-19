@@ -803,7 +803,7 @@ namespace ValeriusYAMM
             }
             catch (Exception ex)
             {
-                Log.LogError(string.Format("Mail recovery journal could not be saved: {0}", ex));
+                Log.LogError(string.Format("Could not save the mail recovery file: {0}", ex));
                 _mailRecoveryBlocked = true;
                 return false;
             }
@@ -833,7 +833,7 @@ namespace ValeriusYAMM
 
                     _mailRecoveryBlocked = _mailRecovery != null && !_mailRecovery.Applied;
                 }
-                catch (Exception ex) { _mailRecoveryBlocked = true; Log.LogError(string.Format("Mail recovery journal unreadable: {0}", ex)); }
+                catch (Exception ex) { _mailRecoveryBlocked = true; Log.LogError(string.Format("Could not read the mail recovery file: {0}", ex)); }
             }
             if (_mailRecoveryBlocked || _mailRecovery == null || !_mailRecovery.Applied || Time.unscaledTime < _nextMailRecovery)
             {
@@ -889,7 +889,7 @@ namespace ValeriusYAMM
             catch (Exception ex)
             {
                 _mailRecoveryBlocked = true;
-                Log.LogError(string.Format("Mail collection interrupted. Reconcile journal {0}: {1}", MailRecoveryPath, ex));
+                Log.LogError(string.Format("Mail collection was interrupted. Check the items received against the recovery file at {0} before trying again: {1}", MailRecoveryPath, ex));
             }
         }
 
@@ -927,7 +927,7 @@ namespace ValeriusYAMM
             {
                 File.Delete(MailRecoveryPath);
             }
-            catch (Exception ex) { _mailRecoveryBlocked = true; Log.LogError(string.Format("Mail journal cleanup failed: {0}", ex)); return; }
+            catch (Exception ex) { _mailRecoveryBlocked = true; Log.LogError(string.Format("Could not remove the mail recovery file: {0}", ex)); return; }
             for (int i = 0; i < _mailRecovery.Items.Length; i++)
             {
                 int amount = _mailRecovery.Delivered[i];

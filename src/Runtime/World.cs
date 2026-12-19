@@ -139,16 +139,16 @@ namespace ValeriusYAMM
             {
                 // Never overwrite an unreadable save automatically.
                 string path = WorldStorage.WorldPath(uid);
-                Log.LogError(string.Format("Failed to load {0}. Economy DISABLED to avoid overwriting saved progress: {1}", path, ex));
+                Log.LogError(string.Format("Could not load merchant data at {0}. The economy has been disabled to protect saved progress: {1}", path, ex));
                 string backup = path + XmlFiles.BackupSuffix;
                 if (WorldStorage.CheckBackup(uid, out Exception backupError))
                 {
-                    Log.LogWarning(string.Format("A readable economy backup exists at {0}. Stop the game/server, preserve the primary and journals, then copy the backup to {1} only after checking for transactions since the backup. Automatic rollback is unsafe.", backup, path));
+                    Log.LogWarning(string.Format("A backup is available at {0}. Stop the game or server and keep copies of the current save and transaction recovery files. Check for trades made since the backup before restoring it to {1}. Restoring automatically could lose or duplicate items.", backup, path));
                 }
 
                 else if (backupError != null)
                 {
-                    Log.LogWarning(string.Format("Economy backup {0} is unreadable: {1}", backup, backupError));
+                    Log.LogWarning(string.Format("Could not read the merchant backup at {0}: {1}", backup, backupError));
                 }
 
                 World.Clear();
@@ -170,7 +170,7 @@ namespace ValeriusYAMM
             // Any successful write also includes outstanding market-view flags.
             publish |= _marketViewSaveAt != 0f;
             bool notify = publish || World.SavePending;
-            if (!World.TrySave(WorldStorage.Save, ex => Log.LogError(string.Format("Economy save failed: {0}", ex)), publish))
+            if (!World.TrySave(WorldStorage.Save, ex => Log.LogError(string.Format("Could not save merchant data: {0}", ex)), publish))
             {
                 return false;
             }
@@ -185,7 +185,7 @@ namespace ValeriusYAMM
             {
                 NotifyEconomyChanged();
             }
-            catch (Exception ex) { Log.LogError(string.Format("Economy state saved but notification failed: {0}", ex)); }
+            catch (Exception ex) { Log.LogError(string.Format("Merchant data was saved, but the update could not be sent: {0}", ex)); }
             return true;
         }
 

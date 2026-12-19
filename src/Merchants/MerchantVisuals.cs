@@ -87,7 +87,7 @@ namespace ValeriusYAMM
             }
             catch (Exception e)
             {
-                Plugin.Log.LogError(string.Format("Merchant visual {0} failed: {1}", MerchantId, e));
+                Plugin.Log.LogError(string.Format("Could not display merchant {0}: {1}", MerchantId, e));
             }
         }
 
@@ -150,7 +150,7 @@ namespace ValeriusYAMM
             }
             if (validCount == 0)
             {
-                Plugin.Log.LogError(string.Format("Merchant {0}{1} replacement renderers invalid/away from placement origin {2}; keeping original sign visible", MerchantId, (Upgrade ? " station" : " NPC"), transform.position));
+                Plugin.Log.LogError(string.Format("Could not show the model for merchant {0}{1} at {2}. The original sign will remain visible.", MerchantId, (Upgrade ? " station" : " NPC"), transform.position));
                 return false;
             }
             foreach (Renderer renderer in GetComponentsInChildren<Renderer>(true))
@@ -192,7 +192,7 @@ namespace ValeriusYAMM
             GameObject source = ZNetScene.instance.GetPrefab("piece_cartographytable");
             if (source == null)
             {
-                Plugin.Log.LogError(string.Format("Merchant {0}: piece_cartographytable missing from ZNetScene", MerchantId));
+                Plugin.Log.LogError(string.Format("Merchant {0}: could not find the cartography table in the game.", MerchantId));
                 return;
             }
 
@@ -327,7 +327,7 @@ namespace ValeriusYAMM
             {
                 UnityEngine.Object.Destroy(anchor);
                 gear = null;
-                Plugin.Log.LogWarning("Could not create Shopkeeper preview: " + ex.Message);
+                Plugin.LogWarningOnce("Could not create Shopkeeper preview: " + ex.Message);
                 return null;
             }
         }
@@ -337,7 +337,7 @@ namespace ValeriusYAMM
             GameObject source = ZNetScene.instance.GetPrefab("Player");
             if (source == null)
             {
-                Plugin.Log.LogError(string.Format("Merchant {0}: Player prefab unavailable", MerchantId));
+                Plugin.Log.LogError(string.Format("Merchant {0}: could not find the player model.", MerchantId));
                 return;
             }
             Transform sourceVisual = source.transform.Find("Visual");
@@ -347,7 +347,7 @@ namespace ValeriusYAMM
                 : MerchantId != null && Appearances.TryGetValue(MerchantId, out var appearance) ? appearance : null;
             if (sourceVisual == null || original == null || config == null)
             {
-                Plugin.Log.LogError(string.Format("Merchant {0}: missing Player.Visual, VisEquipment or appearance settings", MerchantId));
+                Plugin.Log.LogError(string.Format("Merchant {0}: the player model is missing equipment or appearance components.", MerchantId));
                 return;
             }
 
@@ -371,7 +371,7 @@ namespace ValeriusYAMM
             ZNetView rootView = GetComponentInParent<ZNetView>();
             if (body == null || rootView == null || original.m_models == null || original.m_models.Length == 0)
             {
-                Plugin.Log.LogError(string.Format("Merchant {0}: cloned Player.Visual has no body/available models", MerchantId));
+                Plugin.Log.LogError(string.Format("Merchant {0}: the copied player model has no usable body.", MerchantId));
                 UnityEngine.Object.Destroy(anchor);
                 return;
             }
@@ -410,7 +410,7 @@ namespace ValeriusYAMM
             int active = CountActiveRenderers(anchor);
             if (active == 0)
             {
-                Plugin.Log.LogError(string.Format("Merchant {0}: Player.Visual has no active renderers", MerchantId));
+                Plugin.Log.LogError(string.Format("Merchant {0}: the player model has no visible parts.", MerchantId));
                 UnityEngine.Object.Destroy(anchor);
                 return;
             }

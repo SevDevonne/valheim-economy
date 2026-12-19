@@ -57,7 +57,6 @@ namespace ValeriusYAMM
                 Data.Set(ZDOVars.s_creatorIndex, index);
                 creatorField.SetValue(piece, builder);
                 platformField.SetValue(piece, index);
-                Plugin.Log.LogInfo("Shopkeeper builder assigned independently of piece attribution.");
             }
             if (string.IsNullOrEmpty(Data.GetString(NameKey)))
                 Data.Set(NameKey, Plugin.State.DefaultShopkeeperName(builder));
@@ -70,7 +69,7 @@ namespace ValeriusYAMM
             var player = Player.m_localPlayer;
             if (player == null || !Valid || !View.IsOwner() || ZNet.instance == null || !ZNet.instance.IsServer()) return;
             if (!AssignBuilder(player.GetPlayerID(), PlatformManager.DistributionPlatform.LocalUser.PlatformUserID, player.GetPlayerName()))
-                Plugin.Log.LogError("Shopkeeper placement did not assign the builder as creator.");
+                Plugin.Log.LogError("Could not give the newly placed shopkeeper to its builder.");
         }
 
         public string GetHoverName() => MerchantName;
@@ -88,11 +87,7 @@ namespace ValeriusYAMM
         public bool Interact(Humanoid human, bool hold, bool alt)
         {
             if (hold || !(human is Player player) || player != Player.m_localPlayer) return false;
-            if (!InRange(player) || Plugin.Instance == null)
-            {
-                Plugin.Log.LogWarning($"Shopkeeper interaction rejected: valid={Valid}, inRange={InRange(player)}, creator={Creator}.");
-                return false;
-            }
+            if (!InRange(player) || Plugin.Instance == null) return false;
 
             if (Creator == 0L)
             {

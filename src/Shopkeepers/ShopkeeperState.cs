@@ -56,7 +56,7 @@ namespace ValeriusYAMM
             }
             catch (Exception ex)
             {
-                Plugin.Log.LogWarning("Shopkeeper ledger could not be read: " + ex.Message);
+                Plugin.LogWarningOnce("Could not read the shopkeeper stock and earnings: " + ex.Message);
                 return false;
             }
         }

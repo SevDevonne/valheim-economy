@@ -44,7 +44,7 @@ namespace ValeriusYAMM
             GameObject root = PrefabManager.Instance.CreateClonedPrefab(name, source);
             if (root == null)
             {
-                Plugin.Log.LogError("Unable to clone " + name);
+                Plugin.Log.LogError("Could not create " + name);
                 return;
             }
 
@@ -52,7 +52,7 @@ namespace ValeriusYAMM
             Piece piece = root.GetComponent<Piece>();
             if (piece == null || root.GetComponent<ZNetView>() == null)
             {
-                Plugin.Log.LogError(name + " missing Piece or ZNetView");
+                Plugin.Log.LogError(name + " is missing required building or multiplayer components.");
                 UnityEngine.Object.DestroyImmediate(root);
                 return;
             }
@@ -100,9 +100,7 @@ namespace ValeriusYAMM
             var custom = new CustomPiece(root, false, config);
             piece.m_enabled = false; // Same discovery lifecycle as the mailbox.
             if (!PieceManager.Instance.AddPiece(custom))
-                Plugin.Log.LogError("Failed to register " + name + " in Hammer");
-            else
-                Plugin.Log.LogInfo("Shopkeeper registered with dedicated interaction target.");
+                Plugin.Log.LogError("Could not add " + name + " to the hammer menu.");
         }
     }
 }

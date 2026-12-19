@@ -100,9 +100,12 @@ namespace ValeriusYAMM
             int version = pkg.ReadInt();
             long sequence = pkg.ReadLong();
             bool adminTestAllowed = pkg.ReadBool();
-            if (world != WorldUid)
+            long localWorld = WorldUid;
+            if (world != localWorld)
             {
-                Log.LogWarning(string.Format("[ECON-NET] State world mismatch: server={0}, local={1}", world, WorldUid));
+                // While joining, the local world is not initialized yet.
+                if (localWorld != 0L)
+                    LogWarningOnce(string.Format("Merchant data belongs to a different world (server: {0}, game: {1}).", world, localWorld));
                 return;
             }
             if (sequence <= _receivedSnapshotSequence || (State != null && RevisionOrder.IsNewer(_clientRevision, version)))

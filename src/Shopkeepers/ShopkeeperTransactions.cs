@@ -191,7 +191,7 @@ namespace ValeriusYAMM
                 zdo.Set(ShopkeeperState.LedgerKey, encoded);
                 ZDOMan.instance?.ForceSendZDO(zdo.m_uid);
             }
-            catch (Exception ex) { Log.LogWarning("Merchant ledger projection failed: " + ex.Message); }
+            catch (Exception ex) { LogWarningOnce("Could not send the updated shopkeeper stock and earnings: " + ex.Message); }
         }
 
         private void SendShopkeeperLedger(long peer, long token, ZDO zdo, string encoded)
@@ -554,7 +554,7 @@ namespace ValeriusYAMM
                         return PaymentResult.Changed;
                 }
             }
-            catch (Exception ex) { Log.LogWarning(ex); return PaymentResult.Changed; }
+            catch (Exception ex) { Log.LogWarning("Could not check the items required for the shopkeeper payment: " + ex.Message); return PaymentResult.Changed; }
             try
             {
                 foreach (var entry in plan)
@@ -567,7 +567,7 @@ namespace ValeriusYAMM
                 }
                 return PaymentResult.Paid;
             }
-            catch (Exception ex) { Log.LogError(ex); return PaymentResult.Interrupted; }
+            catch (Exception ex) { Log.LogError("Could not complete the shopkeeper payment: " + ex); return PaymentResult.Interrupted; }
         }
 
         private void ExecuteHostShopkeeper(PendingMerchantTransaction tx, ZDO zdo)
@@ -612,7 +612,7 @@ namespace ValeriusYAMM
             {
                 if (!DeliverShopkeeperItems(items, amounts) || (items.Length > 0 && !SaveShopkeeperProfile())) { BlockHostPurchase(); return HostPurchaseStatus.Blocked; }
             }
-            catch (Exception ex) { Log.LogError(ex); BlockHostPurchase(); return HostPurchaseStatus.Blocked; }
+            catch (Exception ex) { Log.LogError("Could not deliver the shopkeeper items or refund: " + ex); BlockHostPurchase(); return HostPurchaseStatus.Blocked; }
             _hostPurchase.Status = PaymentStage.Applied;
             if (!SavePayment(HostPurchasePath, _hostPurchase, ref _hostPurchaseBlocked)) return HostPurchaseStatus.Blocked;
             AcknowledgeHostPurchase();
@@ -632,7 +632,7 @@ namespace ValeriusYAMM
                 profile.SavePlayerData(Player.m_localPlayer);
                 return profile.Save();
             }
-            catch (Exception ex) { Log.LogError("Shopkeeper character save failed: " + ex); return false; }
+            catch (Exception ex) { Log.LogError("Could not save the player character after a shopkeeper trade: " + ex); return false; }
         }
 
         private static bool CanReceiveShopkeeper(string[] items, int[] amounts)

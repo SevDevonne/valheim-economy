@@ -269,7 +269,7 @@ namespace ValeriusYAMM
             }
             catch (Exception ex)
             {
-                Log.LogWarning("Shopkeeper preview outfit unavailable: " + ex.Message);
+                LogWarningOnce("Could not show equipment on the shopkeeper preview: " + ex.Message);
                 ClearPlayerAppearancePreview();
                 NativeUI.CreateText(root, "Preview unavailable.", new Rect(344, 57, 250, 350), 18,
                     null, NativeSecondaryText, TextAnchor.MiddleCenter);
@@ -347,7 +347,7 @@ namespace ValeriusYAMM
             }
             catch (Exception ex)
             {
-                Log.LogWarning("Shopkeeper appearance preview failed: " + ex.Message);
+                LogWarningOnce("Could not show the shopkeeper appearance preview: " + ex.Message);
                 ClearPlayerAppearancePreview();
             }
             finally { ZNetView.m_forceDisableInit = oldForce; }

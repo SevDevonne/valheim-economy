@@ -18,7 +18,7 @@ namespace ValeriusYAMM
             GameObject source = __instance.m_prefabs.FirstOrDefault(p => p != null && p.name == Prefabs.Sign);
             if (source == null)
             {
-                Plugin.Log.LogError("Merchant prefabs: vanilla sign prefab unavailable");
+                Plugin.Log.LogError("Could not create merchants because the original game sign is missing.");
                 return;
             }
             foreach (string merchant in EconomyState.Types)
@@ -52,7 +52,7 @@ namespace ValeriusYAMM
             GameObject root = PrefabManager.Instance.CreateClonedPrefab(name, source);
             if (root == null)
             {
-                Plugin.Log.LogError(string.Format("Unable to clone {0}", name));
+                Plugin.Log.LogError(string.Format("Could not create {0}.", name));
                 return;
             }
             root.SetActive(false);
@@ -67,7 +67,7 @@ namespace ValeriusYAMM
             Piece piece = root.GetComponent<Piece>();
             if (piece == null || root.GetComponent<ZNetView>() == null)
             {
-                Plugin.Log.LogError(string.Format("{0} missing Piece or ZNetView", name));
+                Plugin.Log.LogError(string.Format("{0} is missing required building or multiplayer components.", name));
                 UnityEngine.Object.DestroyImmediate(root);
                 return;
             }
@@ -104,7 +104,7 @@ namespace ValeriusYAMM
             };
             if (!PieceManager.Instance.AddPiece(new CustomPiece(root, false, cfg)))
             {
-                Plugin.Log.LogError(string.Format("Failed to register {0} in Hammer", name));
+                Plugin.Log.LogError(string.Format("Could not add {0} to the hammer menu.", name));
             }
         }
 
@@ -335,7 +335,7 @@ namespace ValeriusYAMM
                         child.SetActive(true);
                         if (!Generator.Register(template, config))
                         {
-                            Plugin.Log.LogError(string.Format("Merchant location registration rejected: {0}", name));
+                            Plugin.Log.LogError(string.Format("The game rejected merchant location {0}.", name));
                         }
                     }
                     finally
@@ -343,7 +343,7 @@ namespace ValeriusYAMM
                         UnityEngine.Object.Destroy(template);
                     }
                 }
-                catch (Exception ex) { Plugin.Log.LogError(string.Format("Merchant location registration failed: {0}: {1}", name, ex)); }
+                catch (Exception ex) { Plugin.Log.LogError(string.Format("Could not add merchant location {0}: {1}", name, ex)); }
             }
         }
 
@@ -420,7 +420,7 @@ namespace ValeriusYAMM
             Piece piece = prefab.GetComponent<Piece>();
             if (piece == null || prefab.GetComponent<ZNetView>() == null)
             {
-                Plugin.Log.LogError(string.Format("{0} piece missing Piece or ZNetView", label));
+                Plugin.Log.LogError(string.Format("{0} is missing required building or multiplayer components.", label));
                 UnityEngine.Object.DestroyImmediate(prefab);
                 return;
             }
@@ -467,7 +467,7 @@ namespace ValeriusYAMM
                     }
                     else
                     {
-                        Plugin.Log.LogWarning("Mailbox icon unavailable: " + iconPath);
+                        Plugin.Log.LogWarning("Could not find the mailbox icon: " + iconPath);
                     }
                 }
                 catch (Exception ex)
@@ -494,7 +494,7 @@ namespace ValeriusYAMM
             if (!PieceManager.Instance.AddPiece(custom))
             {
 
-                Plugin.Log.LogError(string.Format("Could not register {0} in Hammer", label));
+                Plugin.Log.LogError(string.Format("Could not add {0} to the hammer menu.", label));
             }
         }
     }

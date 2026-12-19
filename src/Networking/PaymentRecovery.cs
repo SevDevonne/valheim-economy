@@ -33,7 +33,7 @@ namespace ValeriusYAMM
             catch (Exception ex)
             {
                 blocked = true;
-                Log.LogError(string.Format("Payment journal could not be saved: {0}", ex));
+                Log.LogError(string.Format("Could not save the payment recovery file: {0}", ex));
                 return false;
             }
         }
@@ -63,10 +63,10 @@ namespace ValeriusYAMM
                     _paymentBlocked = _paymentJournal != null && _paymentJournal.Status != PaymentStage.Paid && _paymentJournal.Status != PaymentStage.Applied;
                     if (_paymentBlocked)
                     {
-                        Log.LogWarning(string.Format("Interrupted inventory mutation requires reconciliation: {0}", PaymentPath));
+                        Log.LogWarning(string.Format("A transfer was interrupted. Check the inventory against the recovery file before trading again: {0}", PaymentPath));
                     }
                 }
-                catch (Exception ex) { _paymentBlocked = true; Log.LogError(string.Format("Payment journal unreadable: {0}", ex)); }
+                catch (Exception ex) { _paymentBlocked = true; Log.LogError(string.Format("Could not read the payment recovery file: {0}", ex)); }
             }
             if (_paymentBlocked || _paymentJournal == null || Time.unscaledTime < _nextPaymentRecovery)
             {
@@ -76,7 +76,7 @@ namespace ValeriusYAMM
             if (_paymentJournal.Status != PaymentStage.Paid && _paymentJournal.Status != PaymentStage.Applied)
             {
                 _paymentBlocked = true;
-                Log.LogError(string.Format("Inventory mutation did not complete. Retained journal {0}", PaymentPath));
+                Log.LogError(string.Format("An item transfer was interrupted. The recovery file has been kept at {0}.", PaymentPath));
                 return;
             }
             _nextPaymentRecovery = Time.unscaledTime + PaymentRecoverySeconds;
@@ -122,7 +122,7 @@ namespace ValeriusYAMM
             if (payment == PaymentResult.Interrupted)
             {
                 _paymentBlocked = true;
-                Log.LogError(string.Format("Inventory mutation did not complete. Retained journal {0}", PaymentPath));
+                Log.LogError(string.Format("An item transfer was interrupted. The recovery file has been kept at {0}.", PaymentPath));
                 SendCommit(Request.Abort, token);
                 BuyFeedback(PaymentInterrupted);
                 return false;
@@ -137,7 +137,7 @@ namespace ValeriusYAMM
             if (shopkeeper && inventoryChanged && !SaveShopkeeperProfile())
             {
                 _paymentBlocked = true;
-                Log.LogError("Shopkeeper payment requires reconciliation: " + PaymentPath);
+                Log.LogError("A shopkeeper payment needs to be checked against its recovery file before trading again: " + PaymentPath);
                 SendCommit(Request.Abort, token);
                 return false;
             }
@@ -187,7 +187,7 @@ namespace ValeriusYAMM
             if (!succeeded)
             {
                 _paymentBlocked = true;
-                Log.LogError(string.Format("Transaction payout/refund failed; retained journal {0}", PaymentPath));
+                Log.LogError(string.Format("Could not deliver the items or refund. The recovery file has been kept at {0}.", PaymentPath));
                 return;
             }
             _paymentJournal.Status = PaymentStage.Applied;
@@ -230,7 +230,7 @@ namespace ValeriusYAMM
             catch (Exception ex)
             {
                 blocked = true;
-                Log.LogError(string.Format("Payment journal cleanup failed: {0}", ex));
+                Log.LogError(string.Format("Could not remove the payment recovery file: {0}", ex));
                 return false;
             }
         }

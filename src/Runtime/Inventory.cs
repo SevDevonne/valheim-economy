@@ -298,7 +298,7 @@ namespace ValeriusYAMM
                     if (!DeliverReward(Player.m_localPlayer, prefabs[i], amounts[i]))
                     {
                         delivered = false;
-                        Log.LogError(string.Format("REFUND DELIVERY FAILURE: {0} x {1}", prefabs[i], amounts[i]));
+                        Log.LogError(string.Format("Could not return these items: {1} x {0}.", prefabs[i], amounts[i]));
                     }
                 }
             }

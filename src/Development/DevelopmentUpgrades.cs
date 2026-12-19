@@ -305,7 +305,7 @@ namespace ValeriusYAMM
                 return;
             }
             DeliverTransactionRewards(player, names.Select((name, i) => new RewardItemSpec { Prefab = name, Amount = refunds[i] }),
-                "WITHDRAWAL DELIVERY FAILURE: {0}");
+                "Could not return merchant contribution {0}.");
             _tradeMessage = null;
         }
 

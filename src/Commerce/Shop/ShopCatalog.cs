@@ -256,10 +256,10 @@ namespace ValeriusYAMM
             }
 
             bool valid = Compatibility.Registered(listing.Prefab);
-            if (!valid && !listing.Optional && Warned.Add(listing.Key) && Plugin.Log != null)
+            if (!valid && !listing.Optional && Warned.Add(listing.Prefab) && Plugin.Log != null)
             {
 
-                Plugin.Log.LogWarning(string.Format("Buy item unavailable in ObjectDB: {0}; skipping listing.", listing.Key));
+                Plugin.Log.LogWarning(string.Format("Shop item {0} is missing from the game and will not be offered.", listing.Key));
             }
 
             return valid;

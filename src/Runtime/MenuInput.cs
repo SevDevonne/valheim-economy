@@ -57,7 +57,7 @@ namespace ValeriusYAMM
                     }
                     yield return instruction;
                 }
-                if (!replaced) Log.LogWarning("Merchant chat-opening guard could not find TextInput.IsVisible in Chat.Update.");
+                if (!replaced) Log.LogWarning("Could not stop the chat from opening while typing in merchant menus.");
             }
         }
 

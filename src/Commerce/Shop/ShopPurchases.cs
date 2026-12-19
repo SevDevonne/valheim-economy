@@ -485,7 +485,7 @@ namespace ValeriusYAMM
             catch (Exception error)
             {
                 _hostPurchaseBlocked = true;
-                Log.LogError(string.Format("Payment journal unreadable: {0}", error));
+                Log.LogError(string.Format("Could not read the payment recovery file: {0}", error));
                 return false;
             }
         }
@@ -493,7 +493,7 @@ namespace ValeriusYAMM
         private void BlockHostPurchase()
         {
             _hostPurchaseBlocked = true;
-            Log.LogWarning(string.Format("Host purchase journal {0} (stage {1}) requires reconciliation. Inspect the world receipt and character inventory before changing the journal; automatic replay across game saves is unsafe.", HostPurchasePath, _hostPurchase?.Stage));
+            Log.LogWarning(string.Format("A purchase was interrupted. Check the saved trade and character inventory before changing the recovery file at {0} (step {1}). Repeating the purchase automatically could lose or duplicate items.", HostPurchasePath, _hostPurchase?.Stage));
         }
 
         private HostPurchaseStatus PurchaseHost(BuyListing listing, int quantity, int price)
@@ -575,7 +575,7 @@ namespace ValeriusYAMM
             catch (Exception error)
             {
                 BlockHostPurchase();
-                Log.LogError(string.Format("Economy change could not be committed: {0}", error));
+                Log.LogError(string.Format("Could not save the merchant transaction: {0}", error));
                 return HostPurchaseStatus.Blocked;
             }
             return FinishHostPurchase();
@@ -655,7 +655,7 @@ namespace ValeriusYAMM
             catch (Exception error)
             {
                 BlockHostPurchase();
-                Log.LogError(string.Format("Purchase delivery interrupted after payment; inspect inventory and ground drops before recovery: {0}", error));
+                Log.LogError(string.Format("Payment was taken, but item delivery was interrupted. Check the inventory and nearby dropped items before recovering the purchase: {0}", error));
                 return HostPurchaseStatus.Blocked;
             }
             _hostPurchase.Status = PaymentStage.Applied;

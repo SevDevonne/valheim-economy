@@ -148,7 +148,7 @@ namespace ValeriusYAMM
                 return;
             }
             DeliverTransactionRewards(Player.m_localPlayer, refunds.Select((amount, i) => new RewardItemSpec { Prefab = contract.Items[i].Prefab, Amount = amount }),
-                "BOUNTY WITHDRAWAL DELIVERY FAILURE: {0}");
+                "Could not return bounty item {0}.");
             _tradeMessage = _buyFeedback = null;
             _menuUpdatePending = true;
         }
@@ -400,7 +400,7 @@ namespace ValeriusYAMM
                             continue;
                         }
 
-                        Log.LogError(string.Format("Cannot deliver reward {0}. Contract retained for recovery.", reward.Prefab));
+                        Log.LogError(string.Format("Could not deliver reward {0}. The bounty has been kept for recovery.", reward.Prefab));
                     }
                     catch (Exception ex)
                     {

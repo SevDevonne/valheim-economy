@@ -398,7 +398,7 @@ namespace ValeriusYAMM
             }
             catch (Exception ex)
             {
-                Log.LogError(string.Format("Economy change could not be committed: {0}", ex));
+                Log.LogError(string.Format("Could not save the merchant transaction: {0}", ex));
                 return false;
             }
         }
@@ -413,7 +413,7 @@ namespace ValeriusYAMM
             }
             catch (Exception ex)
             {
-                Log.LogError(string.Format("Economy change could not be committed: {0}", ex));
+                Log.LogError(string.Format("Could not take the payment from inventory: {0}", ex));
                 return PaymentResult.Interrupted;
             }
         }
@@ -443,7 +443,7 @@ namespace ValeriusYAMM
             }
             catch (Exception ex)
             {
-                Log.LogError(string.Format("Payment return interrupted after an unsuccessful economy change: {0}", ex));
+                Log.LogError(string.Format("The trade failed, and the payment could not be returned: {0}", ex));
                 return RefundInterrupted;
             }
         }

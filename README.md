@@ -64,7 +64,7 @@ For multiplayer, install the same mod version on the server and all clients.
 
 ## Source code & issues
 
-[GitHub repository](https://github.com/SevDevonne/REPOSITORY) · [Bug reports and suggestions](https://github.com/SevDevonne/REPOSITORY/issues)
+[GitHub repository](https://github.com/SevDevonne/valheim-economy) · [Bug reports and suggestions](https://github.com/SevDevonne/valheim-economy/issues)
 
 ## Changelog
 

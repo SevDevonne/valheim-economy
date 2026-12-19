@@ -1,5 +1,6 @@
 using BepInEx;
 using BepInEx.Logging;
+using System.Collections.Generic;
 using HarmonyLib;
 using Jotunn.Utils;
 
@@ -21,6 +22,14 @@ namespace ValeriusYAMM
         {
             get; private set;
         }
+        private static readonly HashSet<string> ReportedWarnings = new HashSet<string>();
+
+        internal static void LogWarningOnce(string message)
+        {
+            if (Log != null && ReportedWarnings.Add(message))
+                Log.LogWarning(message);
+        }
+
         private void Awake()
         {
             Instance = this;

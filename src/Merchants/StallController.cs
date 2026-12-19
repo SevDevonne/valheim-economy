@@ -81,7 +81,7 @@ namespace ValeriusYAMM
                 }
                 else
                 {
-                    WarnOnce(string.Format("Skipping construction model: missing {0}", next));
+                    WarnOnce(string.Format("Could not show the stall under construction because {0} is missing.", next));
                 }
             }
 
@@ -135,13 +135,13 @@ namespace ValeriusYAMM
             catch (Exception ex) { WarnOnce(string.Format("Invalid stall blueprint '{0}': {1}", path, ex.Message)); return false; }
             if (pieces.Count == 0)
             {
-                WarnOnce(string.Format("Stall blueprint has no usable structure: {0}", path));
+                WarnOnce(string.Format("The stall blueprint contains no usable building parts: {0}", path));
                 return false;
             }
             var layout = new BlueprintLayout(pieces, MerchantId, state);
             if (layout.Development == null)
             {
-                WarnOnce(string.Format("No development station marker for automatic elevation in {0}", file));
+                WarnOnce(string.Format("Cannot set the stall height automatically because its development station marker is missing: {0}", file));
             }
 
             float automaticElevation = layout.AutomaticElevation;

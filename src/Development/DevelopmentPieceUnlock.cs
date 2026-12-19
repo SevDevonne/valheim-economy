@@ -64,7 +64,7 @@ namespace ValeriusYAMM
                 if (!_warned)
                 {
                     _warned = true;
-                    Plugin.Log.LogError(_prefab + " discovery methods unavailable in this Valheim assembly.");
+                    Plugin.Log.LogError(_prefab + " cannot be unlocked with this version of Valheim.");
                 }
                 _refreshed = true;
                 return;
@@ -80,7 +80,7 @@ namespace ValeriusYAMM
             catch (Exception ex)
             {
                 _refreshed = true;
-                Plugin.Log.LogError(_prefab + " recipe refresh failed: " + ex);
+                Plugin.Log.LogError(_prefab + " could not be updated in the building menu: " + ex);
             }
         }
 

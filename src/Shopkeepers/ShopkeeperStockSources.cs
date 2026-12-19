@@ -47,7 +47,7 @@ namespace ValeriusYAMM
         {
             if (_warned) return;
             _warned = true;
-            Plugin.Log?.LogWarning("Shopkeeper AzuCraftyBoxes stock integration unavailable: " + error.Message);
+            Plugin.Log?.LogWarning("Could not use AzuCraftyBoxes to stock the shopkeeper: " + error.Message);
         }
 
         private static bool Bind()

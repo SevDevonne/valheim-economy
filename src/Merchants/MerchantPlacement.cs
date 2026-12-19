@@ -209,7 +209,7 @@ namespace ValeriusYAMM
                 }
 
                 _missingIcon = true;
-                Plugin.Log.LogWarning("Vanilla trader map icon unavailable; merchant map pins cannot be displayed.");
+                Plugin.Log.LogWarning("Could not find the trader map icon. Merchant map markers will not be shown.");
             }
         }
 
