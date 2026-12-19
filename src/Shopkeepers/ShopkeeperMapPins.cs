@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
+using ValeriusLocationGenerator;
 using UnityEngine;
 
 namespace ValeriusYAMM
@@ -99,6 +100,7 @@ namespace ValeriusYAMM
                 var pin = map.AddPin(entry.Position, Minimap.PinType.None, entry.Name, false, false);
                 pin.m_icon = icon;
                 pin.m_doubleSize = true;
+                MapPinLOD.SetEnabled(pin, true);
                 Pins.Add(entry.Id, pin);
             }
         }

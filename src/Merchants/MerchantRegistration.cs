@@ -301,6 +301,7 @@ namespace ValeriusYAMM
                         RandomRotation = true,
                         IconPlaced = true,
                         IconAlways = false,
+                        IconLOD = true,
                     };
                     float platformRadius = MerchantTuning.Generation.PlatformRadius;
                     bool smoothTerrain = MerchantTuning.Generation.SmoothTerrain;
