@@ -13,7 +13,7 @@ namespace ValeriusYAMM
         internal static void Bind(BepInEx.Configuration.ConfigFile config)
         {
             foreach (string category in new[] { "Meat", "Hides and Pelts", "Creature Materials", "Trophies" })
-                Settings[category] = new CompatibilitySettings(config, "Compatibility - Monstrum", category, 1);
+                Settings[category] = new CompatibilitySettings(config, "Mod - Monstrum", category, 1);
         }
 
         private static string Category(string prefab)

@@ -16,10 +16,6 @@ namespace ValeriusYAMM
 #pragma warning disable S2696 //Setting Bindings keep making warnings and I don't like warnings
         private void BindSettings()
         {
-            VanillaBounties.Bind(Config);
-            Monstrum.Bind(Config);
-            EpicLoot.Bind(Config);
-            Jewelcrafting.Bind(Config);
             ContractCooldownMinutes = Config.Bind(GeneralSection, "CooldownMinutes", 30,
                     new ConfigDescription("Per-player cooldown in minutes.", new AcceptableValueRange<int>(1, 1440), new ConfigurationManagerAttributes { IsAdminOnly = true }));
             ContractCooldownMinutes.SettingChanged += (_, __) =>
@@ -51,6 +47,11 @@ namespace ValeriusYAMM
             RemoveRestrictions = Config.Bind(GeneralSection, "RemoveRestrictions", false,
                 "Remove gameplay restrictions for authorized administrators. Also active in Valheim Debug Mode.");
             RemoveRestrictions.SettingChanged += (_, __) => { _nextNetworkSync = 0f; _menuUpdatePending = true; };
+
+            VanillaBounties.Bind(Config);
+            Jewelcrafting.Bind(Config);
+            Monstrum.Bind(Config);
+            EpicLoot.Bind(Config);
 
         }
 

@@ -14,7 +14,7 @@ namespace ValeriusYAMM
         internal static void Bind(BepInEx.Configuration.ConfigFile config)
         {
             for (int i = 0; i < Categories.Length; i++)
-                Settings[Categories[i]] = new CompatibilitySettings(config, "Compatibility - Jewelcrafting",
+                Settings[Categories[i]] = new CompatibilitySettings(config, "Mod - Jewelcrafting",
                     Categories[i], i == 0 ? 1 : 0);
         }
 

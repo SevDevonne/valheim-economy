@@ -26,7 +26,7 @@ namespace ValeriusYAMM
         internal static void Bind(BepInEx.Configuration.ConfigFile config)
         {
             foreach (EpicRarity rarity in Enum.GetValues(typeof(EpicRarity)))
-                Settings[rarity] = new CompatibilitySettings(config, "Compatibility - Epic Loot",
+                Settings[rarity] = new CompatibilitySettings(config, "Mod - Epic Loot",
                     rarity.ToString(), DefaultTiers[(int)rarity]);
         }
 

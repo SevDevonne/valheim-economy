@@ -29,7 +29,7 @@ namespace ValeriusYAMM
             Category("Processed Materials", "LinenThread BarleyFlour OatFlour Coal BronzeNails IronNails Chain JuteRed JuteBlue");
             Category("Other Materials", "Resin Honey Feathers GreydwarfEye Guck Ooze FreezeGland Crystal RoyalJelly CharcoalResin DeadPulp Ice LuminousLarva Obsidian Carapace SurtlingCore Sulfur Tar PetrifiedTissue LiquidFrost FrostCore BoneFragments Entrails Needle MorgenHeart MorgenSinew CharredBone SealBlubber ElakingHairBundle BjornPaw Bloodbag WolfFang SerpentScale Mandible BonemawSerpentTooth MooseSinew");
             foreach (string category in Categories.Values.Concat(new[] { "Trophies" }).Distinct())
-                Settings[category] = new CompatibilitySettings(config, "Bounties - Vanilla", category, 1);
+                Settings[category] = new CompatibilitySettings(config, "Bounties", category, 1);
 
             // One setting per item category, shared by every merchant. Maintain original
             // merchant-specific progression and use stable catalogue order for reductions.
