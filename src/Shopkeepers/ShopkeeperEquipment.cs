@@ -128,12 +128,48 @@ namespace ValeriusYAMM
             internal ItemDrop.ItemData Item(VisSlot slot) => _selected.TryGetValue(slot, out var item) ? item : null;
             internal bool Selected(ItemDrop.ItemData item) => _selected.Values.Any(value => ReferenceEquals(value, item));
             internal IEnumerable<ItemDrop.ItemData> Items(Inventory inventory) =>
-                (inventory?.GetAllItems() ?? new List<ItemDrop.ItemData>()).Where(CanAttach)
+                (inventory?.GetAllItems() ?? new List<ItemDrop.ItemData>()).Where(item => !item.m_equipped && CanAttach(item))
                     .OrderBy(item => item.m_gridPos.y).ThenBy(item => item.m_gridPos.x)
                     .Concat(_original.Values).Concat(_selected.Values)
                     .Where(item => item != null).Distinct();
 
-            internal void Toggle(ItemDrop.ItemData item)
+            internal bool TryToggle(ItemDrop.ItemData item, Inventory inventory, out string error, bool apply = true)
+            {
+                var previous = _selected.ToDictionary(pair => pair.Key, pair => pair.Value);
+                Toggle(item);
+                bool ok = CanFit(inventory, out error);
+                if (!ok || !apply)
+                    foreach (var pair in previous) _selected[pair.Key] = pair.Value;
+                return ok;
+            }
+
+            private bool CanFit(Inventory inventory, out string error)
+            {
+                error = "Equipment is not ready.";
+                if (!Valid || inventory == null) return false;
+                var list = inventory.GetAllItems();
+                var changed = Slots.Where(slot => !ReferenceEquals(_selected[slot], _original[slot])).ToArray();
+                var consumed = new HashSet<ItemDrop.ItemData>();
+                foreach (var slot in changed)
+                {
+                    var item = _selected[slot];
+                    if (item == null) continue;
+                    if (!list.Contains(item) || item.m_equipped || item.m_stack < 1 || !consumed.Add(item))
+                    { error = "Inventory changed. Select the items again."; return false; }
+                }
+                var occupied = new HashSet<Vector2i>(list.Where(item => !consumed.Contains(item) || item.m_stack > 1)
+                    .Select(item => item.m_gridPos));
+                int free = 0;
+                for (int y = 0; y < inventory.GetHeight(); y++)
+                    for (int x = 0; x < inventory.GetWidth(); x++)
+                        if (!occupied.Contains(new Vector2i(x, y))) free++;
+                if (changed.Count(slot => _original[slot] != null) > free)
+                { error = Plugin.InventorySpaceMessage; return false; }
+                error = "";
+                return true;
+            }
+
+            private void Toggle(ItemDrop.ItemData item)
             {
                 if (!Valid || item == null) return;
                 foreach (var slot in Slots)
@@ -164,7 +200,7 @@ namespace ValeriusYAMM
                     {
                         var source = _selected[slot];
                         if (source == null) { encoded[slot] = Array.Empty<byte>(); incoming[slot] = null; continue; }
-                        if (!list.Contains(source) || source.m_stack < 1 || !consumed.Add(source) ||
+                        if (!list.Contains(source) || source.m_equipped || source.m_stack < 1 || !consumed.Add(source) ||
                             !TryEquipmentSlot(source, out var prefab, out var actual) || actual != slot)
                         { error = "Inventory changed. Select the items again."; return false; }
                         var item = source.Clone();
@@ -205,7 +241,7 @@ namespace ValeriusYAMM
                             found = true;
                             break;
                         }
-                    if (!found) { error = "Inventory is full."; return false; }
+                    if (!found) { error = Plugin.InventorySpaceMessage; return false; }
                 }
 
                 // All checks and serialization have completed. Batch exact item changes

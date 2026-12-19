@@ -212,7 +212,7 @@ namespace ValeriusYAMM
         {
             unchecked
             {
-                int hash = 17;
+                int hash = 17 + (Player.m_localPlayer?.GetInventory()?.GetEmptySlots() ?? 0);
                 foreach (string prefab in _contributionPrefabs)
                     hash = hash * 31 + InventoryAmount(prefab);
                 return hash;
@@ -240,17 +240,20 @@ namespace ValeriusYAMM
             var dialog = new ListDialog(root, "Adjust Contributions", amounts.Length, _nativeScrollPositions,
                 !IsMailbox, () => _navigation.Set(MenuDialog.Contributions, false), () =>
                 {
-                    if (amounts.Any(value => value != 0))
+                    if (amounts.Any(value => value != 0) && CanFitContributionChanges(_contributionPrefabs, amounts))
                         execute();
                     _menuUpdatePending = true;
                 }, amounts.Any(value => value != 0), scrollId,
                 "Confirm", ContributionWidth, 92f, 388f, ContributionStride, 58f, true, wheelStep: ContributionStride);
             Transform modal = dialog.Content;
             Button addAll = null;
+            var capacityFeedback = NativeUI.CreateText(modal, "", new Rect(20, 55, ContributionWidth - 40, 30), 15);
             var steppers = new QuantitySelector[amounts.Length];
             void Changed()
             {
-                SetButtonEnabled(dialog.Confirm, amounts.Any(value => value != 0));
+                bool fits = CanFitContributionChanges(_contributionPrefabs, amounts);
+                capacityFeedback.text = fits ? "" : InventorySpaceMessage;
+                SetButtonEnabled(dialog.Confirm, fits && amounts.Any(value => value != 0));
                 SetButtonEnabled(addAll, Enumerable.Range(0, amounts.Length).Any(i => bounds[i].Cap > 0 && amounts[i] < bounds[i].Cap));
             }
             void RefreshRows()

@@ -60,12 +60,15 @@ namespace ValeriusYAMM
             var earnings = CreateItemRowContent(root, Prefabs.Coins, "Earnings", new Rect(378, 49, 320, 40),
                 new Rect(7, 4, NativeItemIconSize, NativeItemIconSize), new Rect(47, 0, 125, 40), 18, root);
             NativeUI.CreateText(earnings.Content, state.Coins.ToString("N0"), new Rect(176, 3, 136, 34), 18, null, Color.white, TextAnchor.MiddleRight);
-            NativeUI.CreateButton(root, () =>
+            if (state.Coins > 0)
             {
-                int amount = Math.Min(state.Coins, ShopkeeperReceiveCapacity(Prefabs.Coins));
-                if (amount > 0) RequestShopkeeper(ShopkeeperOperation.WithdrawCoins, "", amount);
-            }, "Collect", new Rect(706, 52, 124, 34),
-                ready && Math.Min(state.Coins, ShopkeeperReceiveCapacity(Prefabs.Coins)) > 0);
+                NativeUI.CreateButton(root, () =>
+                {
+                    int amount = Math.Min(state.Coins, ShopkeeperReceiveCapacity(Prefabs.Coins));
+                    if (amount > 0) RequestShopkeeper(ShopkeeperOperation.WithdrawCoins, "", amount);
+                }, "Collect", new Rect(706, 52, 124, 34),
+                    ready && Math.Min(state.Coins, ShopkeeperReceiveCapacity(Prefabs.Coins)) > 0);
+            }
 
             NativeUI.CreateText(root, "Stock", new Rect(600, 96, 92, 30), 16, null, NativeSecondaryText, TextAnchor.MiddleCenter);
             NativeUI.CreateText(root, "Adjustment", new Rect(245, 96, 350, 30), 16, null, NativeSecondaryText, TextAnchor.MiddleCenter);
@@ -84,7 +87,15 @@ namespace ValeriusYAMM
 
             Button apply = NativeUI.CreateButton(root, ApplyPlayerStockEdits, "Apply", new Rect(630, 418, 200, 36), false);
             bool emptyListings = state.Listings.Any(row => row.Stock == 0 && row.SellPrice == 0 && ShopkeeperState.Supported(row.Prefab));
-            void Changed() => SetButtonEnabled(apply, ready && (emptyListings || _stockDrafts.Values.Any(d => d.Delta != 0 || d.Price != null)));
+            var capacityFeedback = NativeUI.CreateText(root, "", new Rect(18, 423, 600, 30), 15);
+            void Changed()
+            {
+                bool fits = CanFitStockDrafts();
+                bool blocked = (state.Coins > 0 && ShopkeeperReceiveCapacity(Prefabs.Coins) == 0) ||
+                    state.Listings.Any(row => row.Stock > 0 && ShopkeeperState.Supported(row.Prefab) && ShopkeeperReceiveCapacity(row.Prefab) == 0);
+                capacityFeedback.text = !fits || blocked ? InventorySpaceMessage : "";
+                SetButtonEnabled(apply, ready && fits && (emptyListings || _stockDrafts.Values.Any(d => d.Delta != 0 || d.Price != null)));
+            }
 
             var rows = prefabs.Select((prefab, i) =>
             {
@@ -153,9 +164,15 @@ namespace ValeriusYAMM
             Changed();
         }
 
+        private bool CanFitStockDrafts() => CanFitInventoryChanges(_stockDrafts
+            .Where(pair => pair.Value.Delta != 0)
+            .Select(pair => new KeyValuePair<string, long>(pair.Key, -(long)pair.Value.Delta))
+            .OrderBy(change => change.Value > 0), shopkeeperPayment: true, allowNearbyPayment: true);
+
         private void ApplyPlayerStockEdits()
         {
             if (!ShopkeeperAssetsReady || StockBatchBusy || !ReadShopkeeperForMenu(out var state)) return;
+            if (!CanFitStockDrafts()) { RedrawShopkeeper(InventorySpaceMessage); return; }
             var edits = new List<StockEdit>();
             var counts = ShopkeeperStockSources.Counts(Player.m_localPlayer);
             foreach (var pair in _stockDrafts)

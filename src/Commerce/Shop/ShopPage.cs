@@ -16,6 +16,7 @@ namespace ValeriusYAMM
         private Amount _nativeCartSummary;
         private Button _nativeCartButton;
         private Text _purchaseFeedback;
+        private bool _cartInventoryBlocked;
         private ScrollView _shopScroll;
         private Transform _shopPanel;
         private Text _shopHeading;
@@ -42,6 +43,7 @@ namespace ValeriusYAMM
             _nativeCartButton = null;
             _nativeCartReset = null;
             _purchaseFeedback = null;
+            _cartInventoryBlocked = false;
             _nativeCartConfirm = null;
             _nativeStockRows.Clear();
             _shopScroll = null;
@@ -68,13 +70,13 @@ namespace ValeriusYAMM
 
                 _buyFeedback = null;
             }
-            string message = active ? _buyFeedback : _tradeMessage ?? "";
+            string message = active ? _buyFeedback : (_cartInventoryBlocked || _bountyInventoryBlocked) ? InventorySpaceMessage : _tradeMessage ?? "";
             if (_purchaseFeedback.text != message)
             {
                 _purchaseFeedback.text = message;
             }
 
-            Color tint = active && _buyError ? NativeNegativeColor : Color.white;
+            Color tint = (active && _buyError) || (!active && (_cartInventoryBlocked || _bountyInventoryBlocked)) ? NativeNegativeColor : Color.white;
             if (_purchaseFeedback.color != tint)
             {
                 _purchaseFeedback.color = tint;
@@ -384,13 +386,15 @@ namespace ValeriusYAMM
             bool canEditCart = !CheckoutBusy && !_navigation.Has(MenuDialog.Cart);
             bool hasSelection = amount > 0;
             bool canAfford = RestrictionsRemoved || cost <= balance;
-            bool canBuy = hasSelection && cost > 0 && canAfford && cost <= int.MaxValue && canEditCart;
+            bool fits = !hasSelection || !canAfford || CanFitCart(SelectedCart(out _));
+            _cartInventoryBlocked = !fits;
+            bool canBuy = hasSelection && cost > 0 && canAfford && fits && cost <= int.MaxValue && canEditCart;
             SetButtonEnabled(_nativeCartButton, canBuy);
             SetButtonEnabled(_nativeCartReset, hasSelection && canEditCart);
             _nativeWallet?.Set(RestrictionsRemoved ? balance : (long)balance - cost);
             if (_navigation.Has(MenuDialog.Cart))
             {
-                SetButtonEnabled(_nativeCartConfirm, (RestrictionsRemoved || _cartTotal + Postage <= balance) && !CheckoutBusy && CanPayPostage);
+                SetButtonEnabled(_nativeCartConfirm, (RestrictionsRemoved || _cartTotal + Postage <= balance) && !CheckoutBusy && CanPayPostage && CanFitCart(_cartOrders));
             }
 
             _nativeCartSummary?.Set(RestrictionsRemoved ? 0 : cost);
@@ -436,6 +440,7 @@ namespace ValeriusYAMM
                 RefreshCartFooter();
                 return;
             }
+            if (!CanFitCart(selected)) { BuyFeedback(InventorySpaceMessage); return; }
             SetCartConfirmation(selected, total);
         }
 
@@ -453,7 +458,7 @@ namespace ValeriusYAMM
             var changes = _cartOrders.Select(x => new KeyValuePair<string, long>(x.Listing.Prefab, x.Quantity)).ToList();
             changes.Add(new KeyValuePair<string, long>(Prefabs.Coins, RestrictionsRemoved ? 0 : -_cartTotal));
             _nativeCartConfirm = NativeAccountingConfirmation(root, "Purchase", changes,
-                () => _navigation.Set(MenuDialog.Cart, false), StartCartCheckout, affordable && !CheckoutBusy, includePostage: true);
+                () => _navigation.Set(MenuDialog.Cart, false), StartCartCheckout, affordable && !CheckoutBusy && CanFitCart(_cartOrders), includePostage: true);
         }
 
     }

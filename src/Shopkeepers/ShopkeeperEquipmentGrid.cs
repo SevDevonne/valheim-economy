@@ -28,6 +28,7 @@ namespace ValeriusYAMM
             ScrollView scroll = null;
             int inventoryFingerprint = 0;
             float nextRefresh = 0f;
+            ItemDrop.ItemData blockedItem = null;
             Action rebuild = null;
             rebuild = () =>
             {
@@ -71,7 +72,13 @@ namespace ValeriusYAMM
                         () =>
                         {
                             if (_shopkeeper != merchant || !merchant.InRange(Player.m_localPlayer)) return;
-                            draft.Toggle(selected);
+                            if (!draft.TryToggle(selected, Player.m_localPlayer?.GetInventory(), out string error))
+                            {
+                                blockedItem = selected;
+                                feedback.text = error;
+                                return;
+                            }
+                            blockedItem = null;
                             feedback.text = "";
                             if (_merchantPreviewGear != null)
                             {
@@ -90,8 +97,13 @@ namespace ValeriusYAMM
                 if (panel == null || !panel.activeInHierarchy || _shopkeeper != merchant || !merchant.Valid ||
                     Time.unscaledTime < nextRefresh) return;
                 nextRefresh = Time.unscaledTime + .35f;
-                if (EquipmentInventoryFingerprint(Player.m_localPlayer?.GetInventory()) != inventoryFingerprint)
+                var inventory = Player.m_localPlayer?.GetInventory();
+                if (EquipmentInventoryFingerprint(inventory) != inventoryFingerprint)
+                {
+                    if (blockedItem != null && draft.TryToggle(blockedItem, inventory, out _, apply: false))
+                    { blockedItem = null; if (feedback.text == InventorySpaceMessage) feedback.text = ""; }
                     rebuild();
+                }
             };
         }
 
@@ -106,6 +118,7 @@ namespace ValeriusYAMM
                     hash = hash * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(item);
                     hash = hash * 31 + item.m_gridPos.GetHashCode();
                     hash = hash * 31 + item.m_stack;
+                    hash = hash * 31 + (item.m_equipped ? 1 : 0);
                     hash = hash * 31 + item.m_quality;
                     hash = hash * 31 + item.m_variant;
                     hash = hash * 31 + item.m_durability.GetHashCode();

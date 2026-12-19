@@ -192,13 +192,23 @@ namespace ValeriusYAMM
             var cells = new Dictionary<string, (ItemRow Row, Toggle Toggle, bool Registered)>(StringComparer.Ordinal);
             string[] available = Array.Empty<string>();
             Button selectAll = null, collect = null;
+            Text status = null;
             bool AllSelected() => available.Length > 0 && available.All(selection.Contains);
             void RefreshSelection()
             {
                 bool enabled = MailActionsAvailable;
                 SetButtonText(selectAll, AllSelected() ? "Deselect All" : "Select All");
                 SetButtonEnabled(selectAll, enabled && available.Length > 0);
-                SetButtonEnabled(collect, enabled && available.Any(selection.Contains));
+                bool hasSelection = available.Any(selection.Contains);
+                bool fits = !hasSelection || CanFitSelectedMail();
+                bool canCollect = hasSelection && (fits || CanCollectSelectedMail());
+                SetButtonEnabled(collect, enabled && canCollect);
+                if (status != null && enabled)
+                {
+                    if (!fits) { status.text = canCollect ? PartialMailMessage : InventorySpaceMessage; status.gameObject.SetActive(true); }
+                    else if (status.text == InventorySpaceMessage || status.text == PartialMailMessage)
+                    { status.text = ""; status.gameObject.SetActive(false); if (_mailMessage == InventorySpaceMessage) _mailMessage = null; }
+                }
                 foreach (var pair in cells)
                 {
                     pair.Value.Toggle.interactable = enabled && pair.Value.Registered;
@@ -218,11 +228,11 @@ namespace ValeriusYAMM
             CreateRefreshButton(modal, RefreshMail, new Rect(width - 79, 15, 32, 32));
             NativeUI.CreateButton(modal, CloseInfo, "X", new Rect(width - 41, 15, 31, 32));
             float buttonY = height - NativeDialogBottomPadding - NativeDialogButtonHeight;
-            float maxListHeight = buttonY - 65f - 12f;
+            float maxListHeight = buttonY - 65f - 46f;
             Transform rows = CreateScrollView(modal, new Rect(20, 65, width - 40, maxListHeight), maxListHeight, false, positions: _nativeScrollPositions, id: "mail_inbox").content;
             ScrollView scroll = rows.parent.GetComponent<ScrollView>();
             Text empty = NativeUI.CreateText(rows, "No arrived items.", new Rect(0, 0, rowWidth, 40), 17, null, NativeSecondaryText, TextAnchor.MiddleCenter);
-            Text status = NativeUI.CreateText(modal, "", new Rect(20, buttonY - 39f, width - 40, 32), 14, null, NativeSecondaryText, TextAnchor.MiddleCenter);
+            status = NativeUI.CreateText(modal, "", new Rect(20, buttonY - 39f, width - 40, 32), 14, null, NativeSecondaryText, TextAnchor.MiddleCenter);
             collect = CreatePrimaryButton(modal, CollectSelected, "Collect", new Rect(20, buttonY, width - 40, NativeDialogButtonHeight), false);
             _refreshInbox = () =>
             {
@@ -258,11 +268,13 @@ namespace ValeriusYAMM
                 string message = _mailRecoveryBlocked ? "Interrupted collection. Contact the server admin." :
                     _mailDiscardPending ? "Discard pending..." :
                     _mailRecovery != null || _mailClaimToken != 0 ? "Collection pending..." : _mailMessage;
+                if (MailActionsAvailable && selection.Count > 0 && !CanFitSelectedMail())
+                    message = CanCollectSelectedMail() ? PartialMailMessage : InventorySpaceMessage;
                 bool showMessage = !string.IsNullOrEmpty(message);
                 status.text = message ?? "";
                 status.gameObject.SetActive(showMessage);
                 empty.gameObject.SetActive(items.Length == 0);
-                float listHeight = maxListHeight - (showMessage ? 34f : 0f);
+                float listHeight = maxListHeight;
                 ResizeScroll(scroll, new Rect(20, 65, width - 40, listHeight), Mathf.Max(listHeight, items.Length * pitch));
                 RefreshSelection();
             };

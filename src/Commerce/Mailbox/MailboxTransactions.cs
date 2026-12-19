@@ -183,6 +183,13 @@ namespace ValeriusYAMM
             }
         }
 
+        private bool CanFitSelectedMail() => CanFitInventoryChanges(VisibleMail().Where(item => _mailSelected.Contains(item.Prefab))
+            .Select(item => new KeyValuePair<string, long>(item.Prefab, item.Amount)));
+
+        private const string PartialMailMessage = "Only items that fit will be collected.";
+        private bool CanCollectSelectedMail() => VisibleMail().Any(item => _mailSelected.Contains(item.Prefab) &&
+            item.Amount > 0 && CanFitInventoryChanges(new[] { new KeyValuePair<string, long>(item.Prefab, 1) }));
+
         private void CollectSelected()
         {
             string[] selected = VisibleMail().Where(item => _mailSelected.Contains(item.Prefab))
@@ -192,6 +199,7 @@ namespace ValeriusYAMM
                 return;
             }
 
+            if (!CanCollectSelectedMail()) { _mailMessage = InventorySpaceMessage; _refreshInbox?.Invoke(); return; }
             ClaimMail(string.Join("|", selected));
         }
 
@@ -886,7 +894,7 @@ namespace ValeriusYAMM
         }
 
         private static int StoreMailItem(MailItem item) =>
-            item == null ? 0 : DeliverItems(Player.m_localPlayer, item.Prefab, item.Amount);
+            item == null ? 0 : DeliverItems(Player.m_localPlayer, item.Prefab, item.Amount, dropOverflow: false);
 
         private void AcknowledgeMail()
         {
@@ -935,7 +943,7 @@ namespace ValeriusYAMM
             _mailRecovery = null;
             _mailSelected.Clear();
             _nativeScrollPositions.Remove("accounting_Mail Received");
-            _mailMessage = _mailReceipt.Count > 0 ? null : "No selected items could be delivered.";
+            _mailMessage = _mailReceipt.Count > 0 ? null : InventorySpaceMessage;
             _menuUpdatePending = true;
         }
     }

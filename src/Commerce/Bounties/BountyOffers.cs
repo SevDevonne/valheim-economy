@@ -272,7 +272,7 @@ namespace ValeriusYAMM
 
     internal enum BountyStatus
     {
-        Incomplete, Settling, Waiting, Cooldown, MissingItem, MissingReward, Postage, Ready
+        Incomplete, Settling, Waiting, Cooldown, MissingItem, MissingReward, Postage, InventoryFull, Ready
     }
 
     internal readonly struct BountyCheck

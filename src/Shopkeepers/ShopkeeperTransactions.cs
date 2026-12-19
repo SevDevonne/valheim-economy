@@ -66,6 +66,8 @@ namespace ValeriusYAMM
         private string _shopkeeperPayment;
         private bool _shopkeeperDeposit;
         private int _shopkeeperPaymentAmount;
+        private string _shopkeeperPendingOutput;
+        private int _shopkeeperPendingOutputAmount;
         private string _shopkeeperServerLedger, _shopkeeperServerId;
         private static string ShopkeeperKey(ZDO zdo) => ShopkeeperIdentity.Read(zdo);
 
@@ -535,6 +537,8 @@ namespace ValeriusYAMM
                 string output = op == ShopkeeperOperation.WithdrawStock || op == ShopkeeperOperation.Buy ? prefab :
                     op == ShopkeeperOperation.WithdrawCoins ? Prefabs.Coins : "";
                 long give = string.IsNullOrEmpty(output) ? 0 : n;
+                _shopkeeperPendingOutput = output;
+                _shopkeeperPendingOutputAmount = give > ShopkeeperState.MaxAmount ? 0 : (int)give;
                 if (give > ShopkeeperState.MaxAmount || (give > 0 && !CanReceiveShopkeeper(new[] { output }, new[] { (int)give })))
                 { FinishShopkeeperRequest("Insufficient inventory space or total too large."); return; }
                 RedrawShopkeeper("Processing...");
@@ -543,6 +547,9 @@ namespace ValeriusYAMM
             if (RemoteClient) SendRequestPacket(Request.Shopkeeper, token, id, prefab, (int)op, new[] { n, quote });
             else HandleShopkeeperRequest(0, Player.m_localPlayer.GetPlayerID(), token, null, id, prefab, (int)op, new[] { n, quote });
         }
+
+        private bool CanReceivePendingShopkeeperOutput() => _shopkeeperPendingOutputAmount == 0 ||
+            CanReceiveShopkeeper(new[] { _shopkeeperPendingOutput }, new[] { _shopkeeperPendingOutputAmount });
 
         private bool MatchesShopkeeperPayment(string[] items, int[] amounts) =>
             _shopkeeperPaymentAmount == 0 ? items.Length == 0 :
@@ -577,6 +584,8 @@ namespace ValeriusYAMM
         private void FinishShopkeeperRequest(string status)
         {
             _shopkeeperToken = 0;
+            _shopkeeperPendingOutputAmount = 0;
+            _shopkeeperPendingOutput = null;
             _shopkeeperDeposit = false;
             _nextPlayerLedgerRead = 0;
             status = CompletePlayerStockEdit(status);
@@ -599,6 +608,8 @@ namespace ValeriusYAMM
             ResetPlayerStockEditor();
             ResetShopkeeperPlacement();
             _shopkeeperToken = 0;
+            _shopkeeperPendingOutputAmount = 0;
+            _shopkeeperPendingOutput = null;
             _shopkeeperDeposit = false;
             _shopkeeperServerId = _shopkeeperServerLedger = null;
             _nextPlayerLedgerRead = 0;

@@ -269,6 +269,8 @@ namespace ValeriusYAMM
             var merchant = State.FindMerchant(_merchant);
             string[] names = _pickerItems.Select(x => x.Prefab).ToArray();
             int[] amounts = (int[])_selectedUpgradeAmounts.Clone();
+            if (!CanFitContributionChanges(names, amounts))
+            { _tradeMessage = InventorySpaceMessage; return; }
             if (!UpgradeContributions.Validate(State, merchant, player.GetPlayerID(), _pickerTier, names, amounts, RestrictionsRemoved))
             {
                 _tradeMessage = "Contribution records changed. Reopen the materials menu.";

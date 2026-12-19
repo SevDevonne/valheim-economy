@@ -22,6 +22,8 @@ namespace ValeriusYAMM
                     return "Missing reward prefab: " + check.Prefab;
                 case BountyStatus.Postage:
                     return "Not enough coins for postage.";
+                case BountyStatus.InventoryFull:
+                    return InventorySpaceMessage;
                 case BountyStatus.Ready:
                     return "Ready to submit";
                 default:
@@ -100,6 +102,8 @@ namespace ValeriusYAMM
                 _tradeMessage = "Materials changed. Review your contribution.";
                 return;
             }
+            if (!CanFitContributionChanges(contract.Items.Select(item => item.Prefab).ToArray(), amounts))
+            { _tradeMessage = InventorySpaceMessage; _menuUpdatePending = true; return; }
             _navigation.Set(MenuDialog.DepositReview, false);
             _navigation.Set(MenuDialog.Contributions, false);
             if (RemoteClient)
@@ -294,6 +298,7 @@ namespace ValeriusYAMM
                 }
             }
 
+            if (!MailMode && !CanFitRewards(BountyOffer.AllRewards(_contract))) return new BountyCheck(BountyStatus.InventoryFull);
             return new BountyCheck(CanPayPostage ? BountyStatus.Ready : BountyStatus.Postage);
         }
 

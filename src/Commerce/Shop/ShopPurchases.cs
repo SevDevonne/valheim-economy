@@ -102,6 +102,7 @@ namespace ValeriusYAMM
                 StartMailCheckout();
                 return;
             }
+            if (!CanFitCart(_cartOrders)) { BuyFeedback(InventorySpaceMessage); _menuUpdatePending = true; return; }
             _cartIndex = 0;
             _cartActive = true;
             _cartAwaiting = false;
@@ -368,6 +369,13 @@ namespace ValeriusYAMM
             return PurchaseStatus.Ready;
         }
 
+        private bool CanFitCart(System.Collections.Generic.IEnumerable<CartOrder> orders) => MailMode || CanFitInventoryChanges(
+            System.Linq.Enumerable.SelectMany(orders, order => new[]
+            {
+                new System.Collections.Generic.KeyValuePair<string, long>(Prefabs.Coins, RestrictionsRemoved ? 0 : -(long)order.UnitPrice * order.Quantity),
+                new System.Collections.Generic.KeyValuePair<string, long>(order.Listing.Prefab, order.Quantity)
+            }));
+
         private bool ExecutePurchase(BuyListing listing, int count, int expectedUnit)
         {
 
@@ -383,6 +391,8 @@ namespace ValeriusYAMM
                 BuyFeedback("Prices changed. Review your cart.");
                 return false;
             }
+            if (!CanFitCart(new[] { new CartOrder { Listing = listing, Quantity = count, UnitPrice = unit } }))
+            { BuyFeedback(InventorySpaceMessage); return false; }
             if (RemoteClient)
             {
                 if (!NetworkReady)

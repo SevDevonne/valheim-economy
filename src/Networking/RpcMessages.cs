@@ -510,6 +510,12 @@ namespace ValeriusYAMM
                                     if (token == _shopkeeperToken) FinishShopkeeperRequest("Merchant quote changed.");
                                     return;
                                 }
+                                if ((_paymentJournal == null || _paymentJournal.Token != token) && !CanReceivePendingShopkeeperOutput())
+                                {
+                                    SendCommit(Request.Abort, token);
+                                    FinishShopkeeperRequest(InventorySpaceMessage);
+                                    return;
+                                }
                                 if (!PreparePayment(token, items, amounts, true))
                                 {
                                     if (_paymentBlocked) FinishShopkeeperRequest("Payment recovery requires attention.");
@@ -544,6 +550,17 @@ namespace ValeriusYAMM
                                     _nextNetworkSync = 0f;
                                     return;
                                 }
+                            }
+                            if ((_paymentJournal == null || _paymentJournal.Token != token) &&
+                                ((kind == Request.Buy && _cartIndex < _cartOrders.Count && !CanFitCart(new[] { _cartOrders[_cartIndex] })) ||
+                                 (kind == Request.Trade && _submittedBounty != null && !CanFitRewards(BountyOffer.AllRewards(_submittedBounty)))))
+                            {
+                                SendCommit(Request.Abort, token);
+                                BuyFeedback(InventorySpaceMessage);
+                                CartPurchaseError(token);
+                                FinishSettlement(token, false);
+                                _menuUpdatePending = true;
+                                return;
                             }
                             if (!PreparePayment(token, items, amounts))
                             {
