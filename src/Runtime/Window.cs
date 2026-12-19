@@ -223,6 +223,7 @@ namespace ValeriusYAMM
                 _nextNetworkSync = 0f; // fetch freshly eligible contracts on open
             }
 
+            _mailShopkeeperId = null;
             _mailDiscard = null;
             _mailSelected.Clear();
             _merchant = merchant;
@@ -254,8 +255,7 @@ namespace ValeriusYAMM
 
         private void CheckInteractionDistance()
         {
-            if (IsShopkeeperPage && (_shopkeeper == null || !_shopkeeper.Valid || Player.m_localPlayer == null || Player.m_localPlayer.IsDead() ||
-                (_navigation.Page != MenuPage.PlayerTrade) != _shopkeeper.IsOwner(Player.m_localPlayer)))
+            if (IsShopkeeperPage && !ShopkeeperSessionValid)
             {
                 CloseMerchantWindow();
                 return;
@@ -283,6 +283,7 @@ namespace ValeriusYAMM
             _navigation.Open(MenuPage.Closed);
             _interactionAnchor = null;
             _shopkeeper = null;
+            _mailShopkeeperId = null;
             CancelCart();
             _shopAmounts.Clear();
             if (trader != null)

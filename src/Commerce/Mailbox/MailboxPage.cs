@@ -109,6 +109,7 @@ namespace ValeriusYAMM
             Rect rowBounds = new Rect(25, merchantY, width - 50, 37);
             var merchants = EconomyState.Types.ToDictionary(merchant => merchant,
                 merchant => NativeUI.CreateButton(modal, () => SelectMailMerchant(merchant), merchant, rowBounds));
+            Button ownShopkeeper = NativeUI.CreateButton(modal, OpenMailShopkeeper, "Shopkeeper", rowBounds);
             Text empty = NativeUI.CreateText(modal, "", rowBounds, 14, null, NativeSecondaryText, TextAnchor.MiddleCenter);
             Text message = NativeUI.CreateText(modal, "", new Rect(12, merchantY, width - 24, 34), 14, null,
                 NativeSecondaryText, TextAnchor.MiddleCenter);
@@ -126,6 +127,14 @@ namespace ValeriusYAMM
                         continue;
                     NativeUI.SetRect(button.gameObject, new Rect(25, merchantY + row++ * pitch, width - 50, 37));
                     SetButtonEnabled(button, available);
+                }
+                var shopkeeper = MailShopkeeperEntry;
+                ownShopkeeper.gameObject.SetActive(shopkeeper != null);
+                if (shopkeeper != null)
+                {
+                    SetButtonText(ownShopkeeper, shopkeeper.Name);
+                    NativeUI.SetRect(ownShopkeeper.gameObject, new Rect(25, merchantY + row++ * pitch, width - 50, 37));
+                    SetButtonEnabled(ownShopkeeper, available);
                 }
                 empty.gameObject.SetActive(row == 0);
                 empty.text = State == null ? "Loading merchants..." : "No merchants have unlocked Mail Orders.";

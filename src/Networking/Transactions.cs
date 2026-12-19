@@ -271,7 +271,8 @@ namespace ValeriusYAMM
         }
 
         private TransactionReceipt RecordReceipt(PendingMerchantTransaction tx, string prefab = "", int count = 0,
-            int coins = 0, string[] items = null, int[] amounts = null)
+            int coins = 0, string[] items = null, int[] amounts = null, ShopkeeperSale[] shopkeeperSales = null,
+            long previouslyCollected = 0, int remainingCoins = 0)
         {
             var receipt = new TransactionReceipt
             {
@@ -283,7 +284,10 @@ namespace ValeriusYAMM
                 Count = count,
                 Coins = coins,
                 Items = items ?? Array.Empty<string>(),
-                Amounts = amounts ?? Array.Empty<int>()
+                Amounts = amounts ?? Array.Empty<int>(),
+                ShopkeeperSales = shopkeeperSales,
+                ShopkeeperPreviouslyCollected = shopkeeperSales == null ? 0 : previouslyCollected,
+                ShopkeeperRemainingCoins = remainingCoins
             };
             State.RemoveReservation(tx.Player, tx.Token);
             State.AddReceipt(receipt);
@@ -298,15 +302,21 @@ namespace ValeriusYAMM
             }
             else
             {
-                Respond(peer, Reply.Completed, receipt.Token, p =>
-            {
+                var p = Packet.Create(Reply.Completed, receipt.Token);
                 p.Write((int)Protocol.ReadRequest(receipt.Kind));
                 p.Write(receipt.Merchant);
                 p.Write(receipt.Prefab);
                 p.Write(receipt.Count);
                 p.Write(receipt.Coins);
                 Packet.WriteAmounts(p, receipt.Items, receipt.Amounts);
-            });
+                if (receipt.ShopkeeperSales != null)
+                {
+                    p.Write(receipt.ShopkeeperPreviouslyCollected);
+                    p.Write(receipt.ShopkeeperRemainingCoins);
+                    WriteShopkeeperSales(p, receipt.ShopkeeperSales);
+                    _snapshotRpc.SendPackage(peer, p);
+                }
+                else ZRoutedRpc.instance.InvokeRoutedRPC(peer, ReplyRpc, p);
             }
         }
 
@@ -490,6 +500,10 @@ namespace ValeriusYAMM
         {
             get; set;
         }
+
+        public ShopkeeperSale[] ShopkeeperSales { get; set; }
+        public long ShopkeeperPreviouslyCollected { get; set; }
+        public int ShopkeeperRemainingCoins { get; set; }
 
         internal TransactionReceipt Copy()
         {

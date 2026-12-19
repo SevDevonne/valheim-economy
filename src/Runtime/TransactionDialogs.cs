@@ -56,6 +56,9 @@ namespace ValeriusYAMM
                 case MenuDialog.StaleOffer:
                     BuildNativeStaleOffer(root);
                     break;
+                case MenuDialog.ShopkeeperSales:
+                    BuildShopkeeperSalesDialog(root);
+                    break;
                 case MenuDialog.PlayerPurchase:
                     BuildPlayerPurchaseConfirmation(root);
                     break;
@@ -110,6 +113,9 @@ namespace ValeriusYAMM
                         _navigation.Set(MenuDialog.Contributions, false);
                     }
 
+                    break;
+                case MenuDialog.ShopkeeperSales:
+                    DismissShopkeeperSalesDialog();
                     break;
                 case MenuDialog.Settlement:
                     CancelTradeConfirmation();

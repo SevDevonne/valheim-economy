@@ -60,6 +60,8 @@ namespace ValeriusYAMM
             internal string ShopkeeperKey, ShopkeeperLedger;
             internal string[] ShopkeeperOutput;
             internal int[] ShopkeeperOutputAmounts;
+            internal ShopkeeperSaleLine[] ShopkeeperSaleLines;
+            internal int ShopkeeperCollectedCoins, ShopkeeperRemainingCoins;
             internal long ShopkeeperCreator;
             internal ZDOID ShopkeeperId;
         }

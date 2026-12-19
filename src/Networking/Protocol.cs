@@ -55,6 +55,7 @@ namespace ValeriusYAMM
         // 20 reserved (obsolete claim reply).
         ShopkeeperPlacement = 21,
         ShopkeeperName = 22,
+        ShopkeeperHistory = 23,
     }
 
     internal enum ErrorCode
@@ -80,7 +81,7 @@ namespace ValeriusYAMM
         internal static Request ReadRequest(int value) => value > 0 && value <= (int)Request.ShopkeeperName
             ? (Request)value : Request.Unknown;
 
-        internal static Reply ReadReply(int value) => value > 0 && value <= (int)Reply.ShopkeeperName
+        internal static Reply ReadReply(int value) => value > 0 && value <= (int)Reply.ShopkeeperHistory
             ? (Reply)value : Reply.Unknown;
 
     }

@@ -344,6 +344,9 @@ namespace ValeriusYAMM
                     case Reply.ShopkeeperPlacement:
                         ReceiveShopkeeperPlacement(token, pkg);
                         return;
+                    case Reply.ShopkeeperHistory:
+                        ReceiveShopkeeperHistory(token, pkg);
+                        return;
                     case Reply.ShopkeeperLedger:
                         ReceiveShopkeeperLedger(token, pkg);
                         return;
@@ -599,10 +602,19 @@ namespace ValeriusYAMM
                     case Reply.Completed:
                         {
                             Request kind = Protocol.ReadRequest(pkg.ReadInt());
-                            pkg.ReadString(); // Merchant identifier retained in the wire format.
+                            string merchant = pkg.ReadString();
                             string prefab = pkg.ReadString();
                             int count = pkg.ReadInt(), coins = pkg.ReadInt();
                             Packet.ReadAmounts(pkg, out var items, out var amounts);
+                            ShopkeeperSale[] sales = null;
+                            long previouslyCollected = 0;
+                            int remainingCoins = 0;
+                            if (kind == Request.Shopkeeper && pkg.GetPos() < pkg.Size())
+                            {
+                                previouslyCollected = pkg.ReadLong();
+                                remainingCoins = pkg.ReadInt();
+                                sales = ReadShopkeeperSales(pkg);
+                            }
                             if (kind == Request.Shopkeeper && _paymentJournal != null &&
                                 _paymentJournal.Token == token && _paymentJournal.Status == PaymentStage.Paid &&
                                 !CanReceiveShopkeeper(items, amounts))
@@ -622,6 +634,8 @@ namespace ValeriusYAMM
                                 CompletePaymentOutcome(token, payoutSucceeded, items.Length > 0);
                                 if (token == _shopkeeperToken)
                                     FinishShopkeeperRequest(payoutSucceeded && !_paymentBlocked ? "" : "Delivery recovery requires attention.");
+                                if (sales != null && payoutSucceeded && !_paymentBlocked)
+                                    ShowShopkeeperCollectionReceipt(merchant, sales, coins, previouslyCollected, remainingCoins);
                                 _nextNetworkSync = 0f;
                                 return;
                             }
