@@ -9,7 +9,7 @@ namespace ValeriusYAMM
     public partial class Plugin
     {
         private ShopkeeperInteraction _shopkeeper;
-        private string _playerListing, _playerSearch, _playerStatus;
+        private string _playerSearch, _playerStatus;
         private int _playerMenuAvailability;
         private string _playerLedgerSnapshot;
         private bool IsShopkeeperPage => _navigation.Page == MenuPage.PlayerStock ||
@@ -36,11 +36,9 @@ namespace ValeriusYAMM
             _shopkeeper = merchant;
             _interactionAnchor = merchant.transform;
             _merchant = ShopkeeperRegistration.PrefabName;
-            _playerListing = _playerSearch = _playerStatus = "";
+            _playerSearch = _playerStatus = "";
             ResetPlayerStockEditor();
-            _playerPurchaseQuantity = 0;
-            _playerConfirmedPrefab = null;
-            _playerConfirmedQuantity = _playerPurchaseQuote = 0;
+            ResetPlayerCart();
             _playerMenuAvailability = 0;
             _playerLedgerSnapshot = null;
             _shopkeeperServerId = _shopkeeperServerLedger = null;
@@ -88,25 +86,6 @@ namespace ValeriusYAMM
         private const float ShopkeeperRowWidth = 790f;
         private const float ShopkeeperRowPitch = 44f;
 
-        private static void ShopkeeperColumnHeader(Transform root, float y)
-        {
-            NativeUI.CreateText(root, "Item", new Rect(65, y, 390, 30), 16, null, NativeSecondaryText);
-            NativeUI.CreateText(root, "Stock", new Rect(465, y, 100, 30), 16, null, NativeSecondaryText, TextAnchor.MiddleCenter);
-            NativeUI.CreateText(root, "Price", new Rect(569, y, 108, 30), 16, null, NativeSecondaryText, TextAnchor.MiddleCenter);
-        }
-
-        private static ItemRow PlayerShopListingRow(Transform rows, Transform panel, ShopkeeperListing listing, int i)
-        {
-            ItemRow row = CreateItemRowContent(rows, listing.Prefab, ItemLabel(listing.Prefab),
-                new Rect(4, 4 + i * ShopkeeperRowPitch, ShopkeeperRowWidth, 40),
-                new Rect(7, 4, NativeItemIconSize, NativeItemIconSize),
-                new Rect(47, 0, 390, 40), 17, panel);
-            NativeUI.CreateText(row.Content, listing.Stock.ToString("N0"), new Rect(445, 0, 100, 40), 16,
-                null, Color.white, TextAnchor.MiddleCenter);
-            CreateAmount(row.Content, listing.SellPrice, new Rect(552, 0, 118, 40), Prefabs.Coins);
-            return row;
-        }
-
         private static int ShopkeeperReceiveCapacity(string prefab)
         {
             var inventory = Player.m_localPlayer?.GetInventory();
@@ -129,11 +108,8 @@ namespace ValeriusYAMM
                 hash = hash * 31 + ShopkeeperState.Count(inventory, Prefabs.Coins);
                 hash = hash * 31 + ShopkeeperReceiveCapacity(Prefabs.Coins);
                 hash = hash * 31 + inventory.GetEmptySlots();
-                if (!string.IsNullOrEmpty(_playerListing))
-                {
-                    hash = hash * 31 + ShopkeeperState.Count(inventory, _playerListing);
-                    hash = hash * 31 + ShopkeeperReceiveCapacity(_playerListing);
-                }
+                if (_navigation.Page == MenuPage.PlayerTrade)
+                    hash = hash * 31 + EquipmentInventoryFingerprint(inventory);
                 if (_navigation.Page == MenuPage.PlayerStock)
                     foreach (var pair in ShopkeeperStockSources.Counts(Player.m_localPlayer))
                         hash ^= (pair.Key.GetHashCode() * 397) ^ pair.Value;

@@ -10,12 +10,34 @@ namespace ValeriusYAMM
 {
     public partial class Plugin
     {
-        private int _playerPurchaseQuantity, _playerPurchaseQuote, _playerConfirmedQuantity;
-        private string _playerConfirmedPrefab;
+        private sealed class ShopkeeperOrder
+        {
+            internal string Prefab;
+            internal int Quantity, Price;
+        }
+
+        private readonly Dictionary<string, int> _playerCart = new Dictionary<string, int>(StringComparer.Ordinal);
+        private ShopkeeperOrder[] _playerConfirmedCart = Array.Empty<ShopkeeperOrder>();
+
+        private void ResetPlayerCart()
+        {
+            _playerCart.Clear();
+            _playerConfirmedCart = Array.Empty<ShopkeeperOrder>();
+        }
+
+        private ShopkeeperOrder[] ShopkeeperOrders(ShopkeeperState state) => state.Listings
+            .Where(row => _playerCart.TryGetValue(row.Prefab, out int quantity) && quantity > 0)
+            .Select(row => new ShopkeeperOrder { Prefab = row.Prefab, Quantity = _playerCart[row.Prefab], Price = row.SellPrice })
+            .ToArray();
+
+        private static long ShopkeeperCartTotal(IEnumerable<ShopkeeperOrder> orders) =>
+            orders.Sum(order => (long)order.Quantity * order.Price);
 
         private void MountPlayerTradePage(Transform root)
         {
             if (!ShopkeeperHeader(root)) return;
+            _windowTitle = NativeUI.CreateText(root, _shopkeeper.MerchantName + "'s shop",
+                new Rect(18, 8, 758, 36), 30, NativeUI.NativeHeadingFont(), NativeHeadingColor);
             _playerLedgerSnapshot = _shopkeeperServerLedger;
             _playerMenuAvailability = ShopkeeperMenuAvailability();
             if (!ReadShopkeeperForMenu(out var state))
@@ -25,81 +47,96 @@ namespace ValeriusYAMM
             }
 
             int balance = ShopkeeperState.Count(Player.m_localPlayer.GetInventory(), Prefabs.Coins);
-            var wallet = CreateIconAmount(root, balance, Prefabs.Coins, new Rect(630, 52, 200, 34));
-            var options = state.Listings.Where(row => row.SellPrice > 0 && ShopkeeperState.Supported(row.Prefab))
+            var options = state.Listings.Where(row => row.SellPrice > 0 && row.Prefab != Prefabs.Coins && row.Prefab.Length <= 100 && ShopkeeperState.Supported(row.Prefab))
                 .OrderBy(row => row.Stock <= 0).ThenBy(row => ItemLabel(row.Prefab)).ToArray();
-            if (!options.Any(row => row.Prefab == _playerListing))
+            foreach (var key in _playerCart.Keys.ToArray())
             {
-                _playerListing = options.FirstOrDefault(row => row.Stock > 0)?.Prefab ?? "";
-                _playerPurchaseQuantity = 0;
-                _playerMenuAvailability = ShopkeeperMenuAvailability();
+                var listing = options.FirstOrDefault(row => row.Prefab == key);
+                if (listing == null || listing.Stock <= 0) _playerCart.Remove(key);
+                else _playerCart[key] = Mathf.Clamp(_playerCart[key], 0, ShopkeeperPurchaseLimit(state, listing));
             }
-            ShopkeeperColumnHeader(root, 93);
-            var scroll = CreateScrollView(root, new Rect(18, 126, 812, 220),
-                Mathf.Max(220, options.Length * ShopkeeperRowPitch), true,
+
+            var wallet = CreateIconAmount(root, balance, Prefabs.Coins, new Rect(630, 52, 200, 34));
+            var reset = CreateResetButton(root, () => { _playerCart.Clear(); RedrawShopkeeper(""); },
+                new Rect(584, 52, 34, 34), false);
+            var scroll = CreateScrollView(root, new Rect(18, 94, 812, 292),
+                Mathf.Max(292, options.Length * ShopkeeperRowPitch), true,
                 wheelStep: ShopkeeperRowPitch, snapToChildRows: true);
+            var total = CreatePrefixedAmount(root, 0, "Total:", new Rect(18, 418, 345, 36));
+            var feedback = NativeUI.CreateText(root, "", new Rect(18, 389, 812, 17), 14, null, NativeSecondaryText);
+            var buy = NativeUI.CreateButton(root, () =>
+            {
+                var orders = ShopkeeperOrders(state);
+                if (!ValidateShopkeeperCart(state, orders, out string error)) { feedback.text = error; return; }
+                _playerConfirmedCart = orders;
+                _navigation.Set(MenuDialog.PlayerPurchase, true);
+                _menuUpdatePending = true;
+            }, "Buy", new Rect(382, 418, 448, 36), false);
+
+            void Refresh()
+            {
+                var orders = ShopkeeperOrders(state);
+                long cost = ShopkeeperCartTotal(orders);
+                total.Set(cost);
+                wallet.Set(balance - cost);
+                SetButtonEnabled(reset, orders.Length != 0 && ShopkeeperAssetsReady);
+                bool valid = ValidateShopkeeperCart(state, orders, out string error);
+                SetButtonEnabled(buy, ShopkeeperAssetsReady && valid);
+                feedback.text = orders.Length == 0 || valid ? "" : error;
+            }
+
             if (options.Length == 0)
                 NativeUI.CreateText(scroll.content, "Nothing offered.", new Rect(8, 8, 776, 36), 17,
                     null, NativeSecondaryText, TextAnchor.MiddleCenter);
-            for (int i = 0; i < options.Length; i++)
+            for (int i = 0; i < options.Length; ++i)
             {
                 var listing = options[i];
-                ItemRow row = PlayerShopListingRow(scroll.content, root, listing, i);
-                row.SetDimmed(listing.Stock <= 0);
-                NativeUI.CreateButton(row.Content, () =>
+                ItemRow row = CreateItemRowContent(scroll.content, listing.Prefab, ItemLabel(listing.Prefab),
+                    new Rect(4, 4 + i * ShopkeeperRowPitch, ShopkeeperRowWidth, 40),
+                    new Rect(7, 4, NativeItemIconSize, NativeItemIconSize),
+                    new Rect(47, 0, 153, 40), 16, root);
+                CreateAmount(row.Content, listing.SellPrice, new Rect(205, 4, 87, 32), Prefabs.Coins);
+                if (listing.Stock <= 0)
                 {
-                    _playerListing = listing.Prefab;
-                    _playerPurchaseQuantity = 0;
-                    RedrawShopkeeper("");
-                }, listing.Stock <= 0 ? "Sold out" : "Select", new Rect(680, 4, 100, 32),
-                    listing.Stock > 0 && _playerListing != listing.Prefab);
-            }
+                    row.SetDimmed(true);
+                    var soldOut = NativeUI.CreateText(row.Content, "Sold out", new Rect(300, 0, 475, 40), 16,
+                        null, NativeSecondaryText, TextAnchor.MiddleCenter);
+                    soldOut.fontStyle = FontStyle.Italic;
+                    continue;
+                }
 
-            var selected = state.Find(_playerListing);
-            if (selected == null || selected.SellPrice <= 0 || !ShopkeeperState.Supported(selected.Prefab))
-                return;
-            int unit = selected.SellPrice;
-            int maximum = ShopkeeperPurchaseLimit(state, selected);
-            _playerPurchaseQuantity = Mathf.Clamp(_playerPurchaseQuantity, 0, maximum);
-
-            NativeUI.AddDivider(root, 18, 352, 812);
-            NativeUI.CreateText(root, ItemLabel(selected.Prefab), new Rect(18, 358, 510, 30), 20,
-                NativeUI.NativeHeadingFont());
-            var total = CreatePrefixedAmount(root, 0, "Total:",
-                new Rect(548, 358, 282, 30));
-            var buy = NativeUI.CreateButton(root, () =>
-            {
-                if (_playerPurchaseQuantity <= 0) return;
-                _playerConfirmedPrefab = selected.Prefab;
-                _playerPurchaseQuote = unit;
-                _playerConfirmedQuantity = _playerPurchaseQuantity;
-                _navigation.Set(MenuDialog.PlayerPurchase, true);
-                _menuUpdatePending = true;
-            }, "Buy", new Rect(630, 405, 200, 36), ShopkeeperAssetsReady && _playerPurchaseQuantity > 0);
-            var selector = CreateSliderQuantitySelector(root,
-                new Rect(18, 411, 436, 24), new Rect(474, 405, 144, 36),
-                _playerPurchaseQuantity, 0, Math.Max(1, maximum), maximum, false,
-                value => value.ToString("N0") + "/" + maximum.ToString("N0"),
-                root, buy.targetGraphic as Image, value =>
+                int maximum = ShopkeeperPurchaseLimit(state, listing);
+                _playerCart.TryGetValue(listing.Prefab, out int quantity);
+                quantity = Mathf.Clamp(quantity, 0, maximum);
+                SliderControl slider = null;
+                QuantitySelector selector = null;
+                void Select(int value)
                 {
-                    _playerPurchaseQuantity = value;
-                    long cost = (long)value * unit;
-                    total.Set(cost);
-                    wallet.Set(balance - cost);
-                    SetButtonEnabled(buy, ShopkeeperAssetsReady && value > 0 && value <= maximum);
-                });
-            selector.SetSliderRange(_playerPurchaseQuantity, 0, Math.Max(1, maximum),
-                0, maximum, maximum == 0);
-            total.Set((long)_playerPurchaseQuantity * unit);
-            wallet.Set(balance - (long)_playerPurchaseQuantity * unit);
-            if (maximum == 0)
-            {
-                string reason = selected.Stock <= 0 ? "Sold out." :
-                    balance < unit ? "Not enough coins." :
-                    ShopkeeperState.MaxAmount - state.Coins < unit ? "Merchant earnings are full." :
-                    "Not enough inventory space.";
-                NativeUI.CreateText(root, reason, new Rect(18, 440, 812, 24), 15, null, NativeSecondaryText);
+                    if (!ShopkeeperAssetsReady) return;
+                    _playerCart.TryGetValue(listing.Prefab, out int previous);
+                    value = Mathf.Clamp(value, 0, maximum);
+                    _playerCart[listing.Prefab] = value;
+                    var orders = ShopkeeperOrders(state);
+                    if (value > previous && !ValidateShopkeeperCart(state, orders, out string error))
+                    {
+                        _playerCart[listing.Prefab] = value = previous;
+                        Refresh();
+                        feedback.text = error;
+                    }
+                    else Refresh();
+                    slider?.Set(value);
+                    if (selector != null && selector.Value != value) selector.Set(value);
+                }
+
+                slider = CreateSignedSlider(row.Content, Select, quantity, 0, Math.Max(1, maximum),
+                    new Rect(303, 8, 244, 24), selectableMaximum: maximum, complete: maximum == 0,
+                    formatCaption: v => v.ToString("N0") + "/" + maximum.ToString("N0"),
+                    tooltipParent: root, artwork: buy.targetGraphic as Image);
+                selector = CreateQuantitySelector(row.Content, Select, quantity, 0, maximum,
+                    new Rect(556, 6, 223, 28), showMaximum: true, enabled: ShopkeeperAssetsReady && maximum > 0);
+                slider.SetEnabled(ShopkeeperAssetsReady && maximum > 0);
             }
+            Refresh();
         }
 
         private static int ShopkeeperPurchaseLimit(ShopkeeperState state, ShopkeeperListing row)
@@ -111,33 +148,47 @@ namespace ValeriusYAMM
                 Math.Min(earningsSpace / row.SellPrice, ShopkeeperReceiveCapacity(row.Prefab))));
         }
 
-        private bool ShopkeeperPurchaseStillValid()
+        private static bool ValidateShopkeeperCart(ShopkeeperState state, ShopkeeperOrder[] orders, out string error)
         {
-            return ShopkeeperAssetsReady && ReadShopkeeperForMenu(out var state) &&
-                state.Find(_playerConfirmedPrefab) is ShopkeeperListing row &&
-                row.SellPrice == _playerPurchaseQuote && _playerConfirmedQuantity > 0 &&
-                _playerConfirmedQuantity <= ShopkeeperPurchaseLimit(state, row);
+            error = "";
+            if (orders.Length == 0) return false;
+            if (orders.Length > TransferLimits.MaximumItemTypes)
+            { error = "Too many different items in one purchase."; return false; }
+            foreach (var order in orders)
+            {
+                var row = state.Find(order.Prefab);
+                if (row == null || row.SellPrice <= 0 || row.SellPrice != order.Price ||
+                    order.Prefab == Prefabs.Coins || order.Prefab.Length > 100 ||
+                    order.Quantity <= 0 || order.Quantity > row.Stock || !ShopkeeperState.Supported(order.Prefab))
+                { error = "Stock or price changed."; return false; }
+            }
+            long cost = ShopkeeperCartTotal(orders);
+            var inventory = Player.m_localPlayer?.GetInventory();
+            if (inventory == null || cost > ShopkeeperState.Count(inventory, Prefabs.Coins))
+            { error = "Not enough coins."; return false; }
+            if (cost > ShopkeeperState.MaxAmount - state.Coins)
+            { error = "Merchant earnings are full."; return false; }
+            if (!CanReceiveShopkeeper(orders.Select(o => o.Prefab).ToArray(), orders.Select(o => o.Quantity).ToArray()))
+            { error = InventorySpaceMessage; return false; }
+            return true;
         }
+
+        private bool ShopkeeperPurchaseStillValid() => ShopkeeperAssetsReady && ReadShopkeeperForMenu(out var state) &&
+            ValidateShopkeeperCart(state, _playerConfirmedCart, out _);
 
         private void BuildPlayerPurchaseConfirmation(Transform root)
         {
-            string prefab = _playerConfirmedPrefab;
-            int quantity = _playerConfirmedQuantity, quote = _playerPurchaseQuote;
-            NativeAccountingConfirmation(root, "Purchase", new[]
-            {
-                new KeyValuePair<string, long>(prefab, quantity),
-                new KeyValuePair<string, long>(Prefabs.Coins, -(long)quantity * quote)
-            }, () => _navigation.Set(MenuDialog.PlayerPurchase, false), () =>
-            {
-                _navigation.Set(MenuDialog.PlayerPurchase, false);
-                if (!ShopkeeperPurchaseStillValid())
+            var orders = _playerConfirmedCart;
+            var changes = orders.Select(order => new KeyValuePair<string, long>(order.Prefab, order.Quantity)).ToList();
+            changes.Add(new KeyValuePair<string, long>(Prefabs.Coins, -ShopkeeperCartTotal(orders)));
+            NativeAccountingConfirmation(root, "Purchase", changes,
+                () => _navigation.Set(MenuDialog.PlayerPurchase, false), () =>
                 {
-                    RedrawShopkeeper("Stock, price, or inventory changed.");
-                    return;
-                }
-                _playerPurchaseQuantity = 0;
-                RequestShopkeeper(ShopkeeperOperation.Buy, prefab, quantity, quote);
-            }, ShopkeeperPurchaseStillValid());
+                    _navigation.Set(MenuDialog.PlayerPurchase, false);
+                    if (!ShopkeeperPurchaseStillValid()) { RedrawShopkeeper("Stock, price, or inventory changed."); return; }
+                    ResetPlayerCart();
+                    RequestShopkeeperCart(orders);
+                }, ShopkeeperPurchaseStillValid());
         }
     }
 }
