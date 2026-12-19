@@ -27,6 +27,7 @@ namespace ValeriusYAMM
             ShopkeeperEquipment.Draft draft, Text feedback, Action preview, Action<float> resize)
         {
             var panel = NativeUI.CreatePanel(root, new Rect(EquipmentPanelX, 57, EquipmentPanelWidth, EquipmentPanelHeight), false);
+            var tooltip = new ShopkeeperEquipmentTooltip((RectTransform)root);
             ScrollView scroll = null;
             int inventoryFingerprint = 0;
             float nextRefresh = 0f;
@@ -34,6 +35,7 @@ namespace ValeriusYAMM
             Action rebuild = null;
             rebuild = () =>
             {
+                tooltip.Hide();
                 float position = scroll == null ? 1f : scroll.verticalNormalizedPosition;
                 for (int i = panel.transform.childCount - 1; i >= 0; --i)
                 {
@@ -75,7 +77,7 @@ namespace ValeriusYAMM
                 {
                     var selected = items[i];
                     CreateShopkeeperSlot(scroll.content, template, selected, draft.Selected(selected),
-                        new Rect(i % columns * pitch, i / columns * pitch, pitch - 4f, pitch - 4f), hammerButton,
+                        new Rect(i % columns * pitch, i / columns * pitch, pitch - 4f, pitch - 4f), hammerButton, tooltip,
                         () =>
                         {
                             if (_shopkeeper != merchant || !merchant.InRange(Player.m_localPlayer)) return;
@@ -191,7 +193,7 @@ namespace ValeriusYAMM
         }
 
         private static void CreateShopkeeperSlot(Transform parent, GameObject template,
-            ItemDrop.ItemData item, bool equipped, Rect bounds, Button hammerButton, Action click)
+            ItemDrop.ItemData item, bool equipped, Rect bounds, Button hammerButton, ShopkeeperEquipmentTooltip tooltip, Action click)
         {
             var go = UnityEngine.Object.Instantiate(template, parent, false);
             var element = go.GetComponent<InventoryElement>();
@@ -232,11 +234,14 @@ namespace ValeriusYAMM
                     element.m_durability.SetValue(item.GetDurabilityPercentage());
                     element.m_durability.ResetColor();
                 }
-                element.m_tooltip.enabled = true;
-                element.m_tooltip.Set(item.m_shared.m_name, item.GetTooltip(), rect);
+                var hover = go.AddComponent<ShopkeeperEquipmentHover>();
+                hover.Enter = () => tooltip.Show(item, rect);
+                hover.Exit = () => tooltip.Hide(rect);
                 if (equipped) ApplyHammerSelection(element, hammerButton);
             }
-            else element.m_tooltip.enabled = false;
+            // Native tooltips are rendered on the game's own GUI. Use the
+            // page-level tooltip instead so it cannot be hidden by our window.
+            if (element.m_tooltip != null) element.m_tooltip.enabled = false;
 
             // Vanilla InventoryGrid wires this handler to its own item actions.
             // Our clone has only a Shopkeeper click callback and never drag/drop.
@@ -249,15 +254,8 @@ namespace ValeriusYAMM
                 input.m_onLeftDown = null;
                 input.m_onLeftUp = null;
                 input.m_onRightDown = null;
-                // The cloned slot has no live InventoryGrid to manage its hover state.
-                // Route hover to the native tooltip, without the inventory's item actions.
                 input.m_onPointerEnter = null;
-                if (item != null) input.m_onPointerEnter = _ =>
-                {
-                    element.m_tooltip.Set(item.m_shared.m_name, item.GetTooltip(), rect);
-                    element.m_tooltip.OnHoverStart(input.gameObject);
-                };
-                input.m_onPointerExit = _ => UITooltip.HideTooltip();
+                input.m_onPointerExit = null;
             }
             else if (click != null) element.m_button.onClick.AddListener(() => click());
 
