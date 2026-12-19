@@ -55,9 +55,9 @@ namespace ValeriusYAMM
             }
 
             bool ready = ShopkeeperAssetsReady && !StockBatchBusy;
-            var search = MerchantField(root, _playerSearch ?? "", new Rect(18, 52, 350, 34), placeholder: "Filter");
+            var search = MerchantField(root, _playerSearch ?? "", new Rect(18, 52, 306, 34), placeholder: "Filter");
             // Earnings, collection, and the stock filter share one toolbar.
-            var earnings = CreateItemRowContent(root, Prefabs.Coins, "Earnings", new Rect(378, 52, 320, 34),
+            var earnings = CreateItemRowContent(root, Prefabs.Coins, "Earnings", new Rect(334, 52, 320, 34),
                 new Rect(174, 7, 20, 20), new Rect(12, 0, 130, 34), 18, root);
             NativeUI.CreateText(earnings.Content, state.Coins.ToString("N0"), new Rect(200, 0, 112, 34), 18, null, Color.white, TextAnchor.MiddleLeft);
             if (state.Coins > 0)
@@ -66,9 +66,11 @@ namespace ValeriusYAMM
                 {
                     int amount = Math.Min(state.Coins, ShopkeeperReceiveCapacity(Prefabs.Coins));
                     if (amount > 0) RequestShopkeeper(ShopkeeperOperation.WithdrawCoins, "", amount);
-                }, "Collect", new Rect(706, 52, 124, 34),
+                }, "Collect", new Rect(662, 52, 124, 34),
                     ready && Math.Min(state.Coins, ShopkeeperReceiveCapacity(Prefabs.Coins)) > 0);
             }
+
+            CreateShopkeeperHistoryButton(root, ready);
 
             Transform content = CreateScrollView(root, new Rect(18, 94, 812, 314), 314, true,
                 wheelStep: ShopkeeperRowPitch, snapToChildRows: true).content;

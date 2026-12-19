@@ -30,7 +30,8 @@ namespace ValeriusYAMM
         DepositReview = 8,
         Cart = 16,
         StaleOffer = 32,
-        PlayerPurchase = 64
+        PlayerPurchase = 64,
+        ShopkeeperSales = 128
     }
 
     internal sealed class MenuNavigation
@@ -46,6 +47,7 @@ namespace ValeriusYAMM
 
         // Server warnings can cover other dialogs; dismiss the top one first.
         internal MenuDialog ActiveDialog => Has(MenuDialog.StaleOffer) ? MenuDialog.StaleOffer :
+            Has(MenuDialog.ShopkeeperSales) ? MenuDialog.ShopkeeperSales :
             Has(MenuDialog.PlayerPurchase) ? MenuDialog.PlayerPurchase :
             Has(MenuDialog.Cart) ? MenuDialog.Cart : Has(MenuDialog.Contributions) ? MenuDialog.Contributions :
             Has(MenuDialog.Upgrade) ? MenuDialog.Upgrade : Has(MenuDialog.Settlement) ? MenuDialog.Settlement : MenuDialog.None;
@@ -274,6 +276,7 @@ namespace ValeriusYAMM
         private void CloseMerchantWindow()
         {
             ResetShopkeeperNameRequest();
+            ClearShopkeeperSalesDialog();
             ClearPlayerAppearancePreview();
             ResetPlayerStockEditor();
             Transform trader = _navigation.Page == MenuPage.Commerce ? _interactionAnchor : null;

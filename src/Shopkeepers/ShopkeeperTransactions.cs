@@ -15,10 +15,14 @@ namespace ValeriusYAMM
         public bool Packed { get; set; }
         public string PackedName { get; set; }
         public string PackedAppearance { get; set; }
+        public ShopkeeperSale[] Sales { get; set; } = Array.Empty<ShopkeeperSale>();
+        public int SaleReceiptStart { get; set; }
+        public long SalesPreviouslyCollected { get; set; }
 
         internal ShopkeeperLedgerRecord Copy() => new ShopkeeperLedgerRecord
         { Key = Key, Ledger = Ledger, Owner = Owner, LegacyKey = LegacyKey,
-            Packed = Packed, PackedName = PackedName, PackedAppearance = PackedAppearance };
+            Packed = Packed, PackedName = PackedName, PackedAppearance = PackedAppearance,
+            Sales = Sales, SaleReceiptStart = SaleReceiptStart, SalesPreviouslyCollected = SalesPreviouslyCollected };
     }
 
     public partial class EconomyState
@@ -39,18 +43,33 @@ namespace ValeriusYAMM
             !string.IsNullOrEmpty(key) && _shopkeeperLedgers.TryGetValue(key, out var record) ? record : null;
 
         // Replace records rather than editing them, so economy checkpoints remain immutable.
-        internal void SetMerchantLedger(string key, string ledger)
+        internal void SetMerchantLedger(string key, string ledger, ShopkeeperSale sale = null,
+            int collected = 0, int remaining = 0)
         {
-            var previous = _shopkeeperLedgers[key];
-            var updated = previous.Copy();
+            var updated = _shopkeeperLedgers[key].Copy();
             updated.Ledger = ledger;
+            if (sale != null)
+                updated.Sales = (updated.Sales ?? Array.Empty<ShopkeeperSale>()).Concat(new[] { sale }).ToArray();
+            if (collected > 0)
+            {
+                if (remaining == 0)
+                {
+                    updated.SaleReceiptStart = updated.Sales?.Length ?? 0;
+                    updated.SalesPreviouslyCollected = 0;
+                }
+                else updated.SalesPreviouslyCollected += collected;
+            }
             _shopkeeperLedgers[key] = updated;
         }
 
         internal void CreateMerchantLedger(string id, long owner, string ledger, string legacy)
         {
-            _shopkeeperLedgers.Add(id, new ShopkeeperLedgerRecord
-            { Key = id, Owner = owner, Ledger = ledger, LegacyKey = legacy });
+            var record = MerchantRecord(legacy)?.Copy() ?? new ShopkeeperLedgerRecord();
+            record.Key = id;
+            record.Owner = owner;
+            record.Ledger = ledger;
+            record.LegacyKey = legacy;
+            _shopkeeperLedgers.Add(id, record);
             if (!string.IsNullOrEmpty(legacy)) _shopkeeperLedgers.Remove(legacy);
         }
 
@@ -77,7 +96,7 @@ namespace ValeriusYAMM
 
     internal enum ShopkeeperOperation
     {
-        Read, Prices, Remove, DepositStock, WithdrawStock, LegacyDepositCoins, WithdrawCoins, Buy, LegacySell, BuyCart, StockBatch
+        Read, Prices, Remove, DepositStock, WithdrawStock, LegacyDepositCoins, WithdrawCoins, Buy, LegacySell, BuyCart, StockBatch, History
     }
 
     public partial class Plugin
@@ -250,7 +269,7 @@ namespace ValeriusYAMM
         {
             bool cart = operation == (int)ShopkeeperOperation.BuyCart;
             bool stockBatch = operation == (int)ShopkeeperOperation.StockBatch;
-            if (operation < 0 || operation > (int)ShopkeeperOperation.StockBatch ||
+            if (operation < 0 || operation > (int)ShopkeeperOperation.History ||
                 (cart || stockBatch ? args.Length != 0 || prefab.Length > 8192 :
                     args.Length != 2 || prefab.Length > 128 || !ShopkeeperState.Bounded(args[0]) || !ShopkeeperState.Bounded(args[1])))
             { RejectShopkeeper(peerId, token, "Invalid merchant request."); return; }
@@ -274,6 +293,12 @@ namespace ValeriusYAMM
             if (op == ShopkeeperOperation.Read)
             {
                 SendShopkeeperLedger(peerId, token, zdo, ledger.Encode());
+                return;
+            }
+
+            if (op == ShopkeeperOperation.History)
+            {
+                SendShopkeeperHistory(peerId, token, id, State.MerchantRecord(key));
                 return;
             }
 
@@ -366,6 +391,10 @@ namespace ValeriusYAMM
                 ShopkeeperCreator = zdo.GetLong(ZDOVars.s_creator, 0L),
                 Items = take > 0 ? new[] { input } : Array.Empty<string>(),
                 Amounts = take > 0 ? new[] { take } : Array.Empty<int>(),
+                ShopkeeperSaleLines = op == ShopkeeperOperation.Buy
+                    ? new[] { new ShopkeeperSaleLine { Prefab = prefab, Quantity = n, UnitPrice = quote } } : null,
+                ShopkeeperCollectedCoins = coins ? n : 0,
+                ShopkeeperRemainingCoins = coins ? ledger.Coins : 0,
                 ShopkeeperOutput = give > 0 ? new[] { output } : Array.Empty<string>(),
                 ShopkeeperOutputAmounts = give > 0 ? new[] { give } : Array.Empty<int>(),
                 Expires = DateTime.UtcNow.AddSeconds(30).Ticks
@@ -522,6 +551,8 @@ namespace ValeriusYAMM
                 ShopkeeperKey = key, ShopkeeperLedger = ledger.Encode(), ShopkeeperId = zdo.m_uid,
                 ShopkeeperCreator = zdo.GetLong(ZDOVars.s_creator, 0L),
                 Items = new[] { Prefabs.Coins }, Amounts = new[] { (int)total },
+                ShopkeeperSaleLines = orders.Select(order => new ShopkeeperSaleLine
+                { Prefab = order.Prefab, Quantity = order.Quantity, UnitPrice = order.Price }).ToArray(),
                 ShopkeeperOutput = orders.Select(order => order.Prefab).ToArray(),
                 ShopkeeperOutputAmounts = orders.Select(order => order.Quantity).ToArray(),
                 Expires = DateTime.UtcNow.AddSeconds(30).Ticks
@@ -534,8 +565,16 @@ namespace ValeriusYAMM
             TransactionReceipt result = null;
             bool saved = TryPersist(() =>
             {
-                State.SetMerchantLedger(tx.ShopkeeperKey, tx.ShopkeeperLedger);
-                result = RecordReceipt(tx, items: tx.ShopkeeperOutput, amounts: tx.ShopkeeperOutputAmounts);
+                var previous = State.MerchantRecord(tx.ShopkeeperKey);
+                var sale = tx.ShopkeeperSaleLines == null ? null : new ShopkeeperSale
+                { UtcTicks = DateTime.UtcNow.Ticks, Lines = tx.ShopkeeperSaleLines };
+                var sales = tx.ShopkeeperCollectedCoins > 0
+                    ? (previous.Sales ?? Array.Empty<ShopkeeperSale>()).Skip(previous.SaleReceiptStart).ToArray() : null;
+                State.SetMerchantLedger(tx.ShopkeeperKey, tx.ShopkeeperLedger, sale,
+                    tx.ShopkeeperCollectedCoins, tx.ShopkeeperRemainingCoins);
+                result = RecordReceipt(tx, coins: tx.ShopkeeperCollectedCoins,
+                    items: tx.ShopkeeperOutput, amounts: tx.ShopkeeperOutputAmounts, shopkeeperSales: sales,
+                    previouslyCollected: previous.SalesPreviouslyCollected, remainingCoins: tx.ShopkeeperRemainingCoins);
             });
             receipt = result;
             if (saved) ProjectShopkeeperLedger(zdo, tx.ShopkeeperLedger);
@@ -653,6 +692,9 @@ namespace ValeriusYAMM
             _hostPurchase.Status = PaymentStage.Applied;
             if (!SavePayment(HostPurchasePath, _hostPurchase, ref _hostPurchaseBlocked)) return HostPurchaseStatus.Blocked;
             AcknowledgeHostPurchase();
+            if (receipt?.ShopkeeperSales != null)
+                ShowShopkeeperCollectionReceipt(receipt.Merchant, receipt.ShopkeeperSales, receipt.Coins,
+                    receipt.ShopkeeperPreviouslyCollected, receipt.ShopkeeperRemainingCoins);
             return receipt == null ? HostPurchaseStatus.Refunded : HostPurchaseStatus.Delivered;
         }
 
@@ -875,6 +917,7 @@ namespace ValeriusYAMM
         private void ResetShopkeeperNetwork()
         {
             ResetShopkeeperNameRequest();
+            ClearShopkeeperSalesDialog();
             _mailShopkeeperId = null;
             ResetPlayerStockEditor();
             ResetPlayerCart();

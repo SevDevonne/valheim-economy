@@ -58,7 +58,9 @@ namespace ValeriusYAMM
                 var icon = NativeUI.CreateImage(button.transform, sprite, new Rect(7, 6, 22, 22));
                 icon.raycastTarget = false;
             }
-            NativeUI.NativeHoverLabel(button, bounds, "View history");
+            var tooltip = CreateRoundedTooltip(button.gameObject, root, "View sales history",
+                new Rect(bounds.xMax - 160f, bounds.y - 28f, 160f, 24f));
+            tooltip.Label.raycastTarget = false;
         }
 
         private void ClearShopkeeperSalesDialog()
@@ -79,7 +81,7 @@ namespace ValeriusYAMM
             if (_shopkeeperSales == null || _salesDialogRoot == root) return;
             _salesDialogRoot = root;
 
-            const float width = 560f, height = 460f, listWidth = 520f, rowWidth = 498f;
+            const float width = 560f, height = 476f, listWidth = 520f, rowWidth = 498f;
             Transform modal = CreateWindowDialog(root, _salesHistory ? "Sales history" : "Sales receipt",
                 new Rect((((RectTransform)root).sizeDelta.x - width) / 2f, 0, width, height), true);
             int pageCount = Math.Max(1, (_shopkeeperSales.Length + SalesPageSize - 1) / SalesPageSize);
@@ -180,7 +182,7 @@ namespace ValeriusYAMM
                 Amount("Collected now", _salesCollected, footerY + 29, 15);
                 Amount("Remaining", _salesRemaining, footerY + 53, 15);
             }
-            CreatePrimaryButton(modal, DismissShopkeeperSalesDialog, "Okay", new Rect(20, 426, width - 40, 30));
+            CreatePrimaryButton(modal, DismissShopkeeperSalesDialog, "Okay", new Rect(20, height - 50f, width - 40, 30));
             RenderPage();
         }
     }
