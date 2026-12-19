@@ -88,6 +88,7 @@ namespace ValeriusYAMM
             }
         }
         internal static int GrandTier { get; } = 4;
+        internal static int ShopkeeperTier { get; } = 5;
         internal static int ThrivingEconomyTier { get; } = 6;
         internal static int MailTier { get; } = 7;
         internal static IReadOnlyList<GateDefinition> Gates { get; } = Array.AsReadOnly(new GateDefinition[]
@@ -117,6 +118,7 @@ namespace ValeriusYAMM
         }
 
         internal static bool HasGrandBounties(int tier) => tier >= GrandTier;
+        internal static bool HasShopkeepers(int tier) => tier >= ShopkeeperTier;
         internal static bool HasThrivingEconomy(int tier) => tier >= ThrivingEconomyTier;
         internal static bool HasRemoteTrading(int tier) => tier >= MailTier;
         internal sealed class GateDefinition

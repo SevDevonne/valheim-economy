@@ -146,6 +146,16 @@ namespace ValeriusYAMM
         private const string TraderSprite = "mapicon_trader";
         private static readonly Dictionary<string, string> Names = MerchantIdentity.Names()
             .ToDictionary(Prefabs.Location, name => name, StringComparer.Ordinal);
+        internal static Sprite FindTraderIcon(Minimap minimap)
+        {
+            if (minimap == null) return null;
+            foreach (var location in minimap.m_locationIcons)
+                if (location.m_icon != null &&
+                    (location.m_name == TraderLocation || location.m_icon.name == TraderSprite))
+                    return location.m_icon;
+            return null;
+        }
+
         private static bool _missingIcon;
         private static bool _refreshing;
         private static Dictionary<Vector3, string> _locations;
@@ -190,19 +200,9 @@ namespace ValeriusYAMM
                     return;
                 }
 
-                foreach (Minimap.LocationSpriteData location in __instance.m_locationIcons)
-                {
-                    if (location.m_icon == null)
-                    {
-                        continue;
-                    }
+                __result = FindTraderIcon(__instance);
+                if (__result != null) return;
 
-                    if (location.m_name == TraderLocation || location.m_icon.name == TraderSprite)
-                    {
-                        __result = location.m_icon;
-                        return;
-                    }
-                }
                 if (_missingIcon)
                 {
                     return;

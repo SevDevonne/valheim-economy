@@ -102,7 +102,7 @@ namespace ValeriusYAMM
         }
         internal sealed class AppearanceDefinition
         {
-            internal MerchantId Id { get; }
+            internal MerchantId? Id { get; }
             internal string Chest { get; }
             internal string Legs { get; }
             internal string Helmet { get; }
@@ -118,7 +118,7 @@ namespace ValeriusYAMM
             internal float Facing { get; }
             internal float HeightOffset { get; }
 
-            internal AppearanceDefinition(MerchantId id, string chest, string legs, string helmet, string cape, string rightHand, string leftHand,
+            internal AppearanceDefinition(MerchantId? id, string chest, string legs, string helmet, string cape, string rightHand, string leftHand,
                 bool idle, bool femaleOnly, int model, bool randomize, string hair, string beard, float facing,
                 float heightOffset)
             {

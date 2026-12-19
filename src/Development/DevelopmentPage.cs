@@ -280,16 +280,17 @@ namespace ValeriusYAMM
             if (tier == Progression.MaximumTier)
             {
 
-                return 262f;
+                return 298f;
             }
 
             bool building = merchant.ConstructionEndsUtcTicks > 0;
             int target = tier + 1;
             float unlockY = DevelopmentUnlockY(tier, building);
-            return unlockY + (building ? 0f : DevelopmentRowsY) + (DevelopmentTuning.HasGrandBounties(target) || DevelopmentTuning.PurchaseDiscount(target) > 0 ? 68f : 32f) + DevelopmentSectionPadding + (DevelopmentTuning.HasThrivingEconomy(target) ? 36f : 0f);
+            return unlockY + (building ? 0f : DevelopmentRowsY) + (DevelopmentTuning.HasGrandBounties(target) || DevelopmentTuning.PurchaseDiscount(target) > 0 ? 68f : 32f) + DevelopmentSectionPadding + (DevelopmentTuning.HasShopkeepers(target) ? 36f : 0f) + (DevelopmentTuning.HasRemoteTrading(target) ? 36f : 0f);
         }
 
         private static bool UnlocksGrandBounties(int tier, int target) => !DevelopmentTuning.HasGrandBounties(tier) && DevelopmentTuning.HasGrandBounties(target);
+        private static bool UnlocksShopkeeper(int tier, int target) => !DevelopmentTuning.HasShopkeepers(tier) && DevelopmentTuning.HasShopkeepers(target);
         private static bool UnlocksThrivingEconomy(int tier, int target) => !DevelopmentTuning.HasThrivingEconomy(tier) && DevelopmentTuning.HasThrivingEconomy(target);
         private static bool UnlocksMailOrders(int tier, int target) => !DevelopmentTuning.HasRemoteTrading(tier) && DevelopmentTuning.HasRemoteTrading(target);
 
@@ -297,6 +298,7 @@ namespace ValeriusYAMM
         private string ThrivingEconomyDescription => State?.MarketTuning?.Enabled == false
             ? "Dynamic economy disabled by server configuration."
             : "Prices and quantities adapt to player supply and demand.";
+        private const string ShopkeeperDescription = "Build a Shopkeeper to sell your own items to other players.";
         private const string MailOrdersDescription = "Buy goods and complete bounties remotely through a mailbox.";
 
         private void BuildDevelopment(Transform root, MerchantState merchant)
@@ -384,8 +386,9 @@ namespace ValeriusYAMM
                 Row("Unique Commodities", currentCount.ToString("N0"), 15, 74, 420);
                 Row("Purchase Discount", discount + "%", 15, 110, 420);
                 Row("Grand Bounties", "", 15, 146, 420, GrandBountiesDescription);
-                Row("Thriving Economy", "", 15, 182, 420, ThrivingEconomyDescription);
-                Row(MailOrderLabel, "", 15, 218, 420, MailOrdersDescription);
+                Row("Shopkeeper", "", 15, 182, 420, ShopkeeperDescription);
+                Row("Thriving Economy", "", 15, 218, 420, ThrivingEconomyDescription);
+                Row(MailOrderLabel, "", 15, 254, 420, MailOrdersDescription);
             }
             else
             {
@@ -397,13 +400,16 @@ namespace ValeriusYAMM
                     Row("Purchase Discount", DevelopmentTuning.PurchaseDiscount(tier) + "%  →  " + discount + "%", 15, y, 327);
                 if (DevelopmentTuning.HasGrandBounties(target))
                     Row("Grand Bounties", UnlocksGrandBounties(tier, target) ? "Unlocked" : "", 350, y, 329, GrandBountiesDescription);
-                if (DevelopmentTuning.HasThrivingEconomy(target))
+                if (DevelopmentTuning.HasShopkeepers(target))
                 {
                     y += 36f;
-                    bool mail = DevelopmentTuning.HasRemoteTrading(target);
-                    Row("Thriving Economy", UnlocksThrivingEconomy(tier, target) ? "Unlocked" : "", mail ? 15f : (width - 329f) / 2f, y, mail ? 327f : 329f, ThrivingEconomyDescription);
-                    if (mail)
-                        Row(MailOrderLabel, UnlocksMailOrders(tier, target) ? "Unlocked" : "", 350, y, 329, MailOrdersDescription);
+                    bool thriving = DevelopmentTuning.HasThrivingEconomy(target);
+                    Row("Shopkeeper", UnlocksShopkeeper(tier, target) ? "Unlocked" : "",
+                        thriving ? 15f : (width - 329f) / 2f, y, thriving ? 327f : 329f, ShopkeeperDescription);
+                    if (thriving)
+                        Row("Thriving Economy", UnlocksThrivingEconomy(tier, target) ? "Unlocked" : "", 350, y, 329, ThrivingEconomyDescription);
+                    if (DevelopmentTuning.HasRemoteTrading(target))
+                        Row(MailOrderLabel, UnlocksMailOrders(tier, target) ? "Unlocked" : "", (width - 329f) / 2f, y + 36f, 329, MailOrdersDescription);
                 }
             }
             foreach (var pair in _developmentBenefits)
@@ -438,6 +444,11 @@ namespace ValeriusYAMM
             if (DevelopmentTuning.HasGrandBounties(target))
             {
                 AddMeta("Grand Bounties", UnlocksGrandBounties(tier, target) ? "Unlocked" : "", null, GrandBountiesDescription);
+            }
+
+            if (DevelopmentTuning.HasShopkeepers(target))
+            {
+                AddMeta("Shopkeeper", UnlocksShopkeeper(tier, target) ? "Unlocked" : "", null, ShopkeeperDescription);
             }
 
             if (DevelopmentTuning.HasThrivingEconomy(target))

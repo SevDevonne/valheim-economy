@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Jotunn.Managers;
 using UnityEngine;
 using UnityEngine.UI;
+using HarmonyLib;
 using ValeriusUI;
 using static ValeriusUI.UI;
 
@@ -16,7 +17,7 @@ namespace ValeriusYAMM
 
     internal enum MenuPage
     {
-        Closed, Commerce, Development, Leaderboard, Mailbox, PostalTrade
+        Closed, Commerce, Development, Leaderboard, Mailbox, PostalTrade, PlayerStock, PlayerAppearance, PlayerTrade
     }
 
     [Flags]
@@ -28,7 +29,8 @@ namespace ValeriusYAMM
         Contributions = 4,
         DepositReview = 8,
         Cart = 16,
-        StaleOffer = 32
+        StaleOffer = 32,
+        PlayerPurchase = 64
     }
 
     internal sealed class MenuNavigation
@@ -44,6 +46,7 @@ namespace ValeriusYAMM
 
         // Server warnings can cover other dialogs; dismiss the top one first.
         internal MenuDialog ActiveDialog => Has(MenuDialog.StaleOffer) ? MenuDialog.StaleOffer :
+            Has(MenuDialog.PlayerPurchase) ? MenuDialog.PlayerPurchase :
             Has(MenuDialog.Cart) ? MenuDialog.Cart : Has(MenuDialog.Contributions) ? MenuDialog.Contributions :
             Has(MenuDialog.Upgrade) ? MenuDialog.Upgrade : Has(MenuDialog.Settlement) ? MenuDialog.Settlement : MenuDialog.None;
 
@@ -251,6 +254,12 @@ namespace ValeriusYAMM
 
         private void CheckInteractionDistance()
         {
+            if (IsShopkeeperPage && (_shopkeeper == null || !_shopkeeper.Valid || Player.m_localPlayer == null || Player.m_localPlayer.IsDead() ||
+                (_navigation.Page != MenuPage.PlayerTrade) != _shopkeeper.IsOwner(Player.m_localPlayer)))
+            {
+                CloseMerchantWindow();
+                return;
+            }
             if (!IsMenuOpen || _interactionAnchor == null || Player.m_localPlayer == null)
             {
                 return;
@@ -264,12 +273,16 @@ namespace ValeriusYAMM
 
         private void CloseMerchantWindow()
         {
+            ResetShopkeeperNameRequest();
+            ClearPlayerAppearancePreview();
+            ResetPlayerStockEditor();
             Transform trader = _navigation.Page == MenuPage.Commerce ? _interactionAnchor : null;
             string merchant = _merchant;
             _cameraReleaseAt = Time.unscaledTime + .15f;
             _mailQuoteToken = 0;
             _navigation.Open(MenuPage.Closed);
             _interactionAnchor = null;
+            _shopkeeper = null;
             CancelCart();
             _shopAmounts.Clear();
             if (trader != null)
@@ -300,6 +313,7 @@ namespace ValeriusYAMM
 
         private void ResetNativeMenu()
         {
+            ClearPlayerAppearancePreview();
             _window.Reset();
             if (_nativeNotice != null && _nativeNotice.Root != null)
                 Destroy(_nativeNotice.Root);
@@ -350,7 +364,7 @@ namespace ValeriusYAMM
 
         private void RefreshWindowContent()
         {
-            bool ready = State != null;
+            bool ready = IsShopkeeperPage || State != null;
             int page = (int)_navigation.Page;
             int variant = IsMailbox ? (int)CurrentMailboxView : ready ? 1 : 0;
             bool pageChanged = _window.NeedsPage(page, _merchant, variant);

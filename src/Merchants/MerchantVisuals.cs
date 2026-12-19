@@ -39,6 +39,7 @@ namespace ValeriusYAMM
 
         public string MerchantId;
         public bool Upgrade;
+        public bool IsShopkeeper;
         private const string AppearanceKey = "YAMM_Appearance";
         private const string ProfessionOutfitKey = "YAMM_ProfessionOutfit";
         private const string HairColorKey = "YAMM_HairColor";
@@ -250,6 +251,87 @@ namespace ValeriusYAMM
             return found != null ? found.GetComponent<T>() : null;
         }
 
+        // Reuse the same stripped vanilla character visual as world merchants. This rig
+        // has no Player, persistent ZDO, colliders, or gameplay components.
+        internal static GameObject CreateAppearancePreview(out VisEquipment gear)
+        {
+            gear = null;
+            GameObject source = ZNetScene.instance?.GetPrefab("Player");
+            Transform sourceVisual = source != null ? source.transform.Find("Visual") : null;
+            VisEquipment original = source != null ? source.GetComponent<VisEquipment>() : null;
+            if (sourceVisual == null || original == null || original.m_models == null || original.m_models.Length == 0)
+                return null;
+
+            var anchor = new GameObject("ShopkeeperAppearancePreview");
+            anchor.SetActive(false);
+            anchor.transform.position = new Vector3(0f, -10000f, 0f);
+            try
+            {
+                GameObject model = UnityEngine.Object.Instantiate(sourceVisual.gameObject, anchor.transform, false);
+                model.name = "Visual";
+                model.transform.localPosition = sourceVisual.localPosition;
+                model.transform.localRotation = sourceVisual.localRotation;
+                StripVisualLogic(model);
+                model.SetActive(true);
+                var body = Remap(sourceVisual, model.transform, original.m_bodyModel);
+                if (body == null)
+                    throw new InvalidOperationException("Shopkeeper preview model is unavailable.");
+
+                // Vanilla character selection also suppresses ZNetView initialization.
+                // VisEquipment uses its local fields when GetZDO() returns null.
+                var view = anchor.AddComponent<ZNetView>();
+                gear = anchor.AddComponent<VisEquipment>();
+                gear.enabled = false;
+                gear.m_nViewOverride = view;
+                gear.m_bodyModel = body;
+                gear.m_models = original.m_models;
+                gear.m_isPlayer = false;
+                gear.m_randomModelIndex = false;
+                gear.m_isArmorStand = false;
+                gear.m_leftHand = Remap(sourceVisual, model.transform, original.m_leftHand);
+                gear.m_rightHand = Remap(sourceVisual, model.transform, original.m_rightHand);
+                gear.m_helmet = Remap(sourceVisual, model.transform, original.m_helmet);
+                gear.m_backShield = Remap(sourceVisual, model.transform, original.m_backShield);
+                gear.m_backMelee = Remap(sourceVisual, model.transform, original.m_backMelee);
+                gear.m_backTwohandedMelee = Remap(sourceVisual, model.transform, original.m_backTwohandedMelee);
+                gear.m_backBow = Remap(sourceVisual, model.transform, original.m_backBow);
+                gear.m_backTool = Remap(sourceVisual, model.transform, original.m_backTool);
+                gear.m_backAtgeir = Remap(sourceVisual, model.transform, original.m_backAtgeir);
+                gear.m_overrideHairMaterial = original.m_overrideHairMaterial;
+                gear.m_disableHairShadows = original.m_disableHairShadows;
+                bool oldForce = ZNetView.m_forceDisableInit;
+                try
+                {
+                    ZNetView.m_forceDisableInit = true;
+                    anchor.SetActive(true);
+                }
+                finally { ZNetView.m_forceDisableInit = oldForce; }
+                gear.m_isPlayer = true;
+                // The preview is driven explicitly rather than joining the world updater.
+                foreach (Animator animator in model.GetComponentsInChildren<Animator>(true))
+                {
+                    animator.enabled = true;
+                    animator.updateMode = AnimatorUpdateMode.Normal;
+                    animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                }
+                foreach (LODGroup lod in model.GetComponentsInChildren<LODGroup>(true))
+                    lod.ForceLOD(0);
+                body.updateWhenOffscreen = true;
+                CapsuleCollider capsule = source.GetComponent<CapsuleCollider>();
+                float foot = capsule != null && capsule.direction == 1
+                    ? capsule.center.y - Mathf.Max(capsule.height * .5f, capsule.radius) : 0f;
+                model.transform.localPosition += Vector3.up * -foot;
+                return anchor;
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Object.Destroy(anchor);
+                gear = null;
+                Plugin.Log.LogWarning("Could not create Shopkeeper preview: " + ex.Message);
+                return null;
+            }
+        }
+
         private void CreateNpc()
         {
             GameObject source = ZNetScene.instance.GetPrefab("Player");
@@ -260,8 +342,9 @@ namespace ValeriusYAMM
             }
             Transform sourceVisual = source.transform.Find("Visual");
             VisEquipment original = source.GetComponent<VisEquipment>();
-            MerchantTuning.AppearanceDefinition config = MerchantId != null && Appearances.TryGetValue(MerchantId, out var appearance)
-                ? appearance : null;
+            MerchantTuning.AppearanceDefinition config = IsShopkeeper
+                ? ShopkeeperRegistration.DefaultAppearance
+                : MerchantId != null && Appearances.TryGetValue(MerchantId, out var appearance) ? appearance : null;
             if (sourceVisual == null || original == null || config == null)
             {
                 Plugin.Log.LogError(string.Format("Merchant {0}: missing Player.Visual, VisEquipment or appearance settings", MerchantId));
@@ -338,13 +421,23 @@ namespace ValeriusYAMM
                 UnityEngine.Object.Destroy(anchor);
                 return;
             }
+            if (IsShopkeeper && Player.IsPlacementGhost(gameObject))
+            {
+                gear.SetModel(config.Model);
+                ApplyProfessionOutfit(gear, config);
+                SetItem(config.Hair, gear.SetHairItem);
+                SetItem(config.Beard, gear.SetBeardItem);
+                foreach (Transform child in anchor.GetComponentsInChildren<Transform>(true))
+                    child.gameObject.layer = gameObject.layer;
+                return;
+            }
             StartCoroutine(InitializeAppearance(rootView, gear, config));
             if (rootView.IsValid())
             {
                 MerchantName label = gameObject.AddComponent<MerchantName>();
                 float height = capsule != null && capsule.direction == 1
                     ? Mathf.Max(capsule.height, capsule.radius * 2f) : 2f;
-                label.Initialize(MerchantId + " Trader", height + config.HeightOffset);
+                label.Initialize(IsShopkeeper ? (GetComponent<ShopkeeperInteraction>()?.MerchantName ?? ShopkeeperRegistration.DisplayName) : MerchantId + " Trader", height + config.HeightOffset);
             }
         }
     }
@@ -359,7 +452,7 @@ namespace ValeriusYAMM
     public sealed partial class MerchantVisualController
     {
         private static readonly Dictionary<string, MerchantTuning.AppearanceDefinition> Appearances = MerchantTuning.Appearance.Merchants
-            .ToDictionary(row => MerchantIdentity.Name(row.Id), StringComparer.Ordinal);
+            .ToDictionary(row => MerchantIdentity.Name(row.Id.Value), StringComparer.Ordinal);
         private static readonly Vector3[] HairColors = MerchantTuning.Appearance.HairColors
             .Select(row => new Vector3(row.Red, row.Green, row.Blue)).ToArray();
 
@@ -404,6 +497,14 @@ namespace ValeriusYAMM
             }
             if (zdo.GetInt(AppearanceKey) == 1)
             {
+                if (!appearance.Id.HasValue)
+                {
+                    if (zdo.GetInt(ZDOVars.s_chestItem) == 0)
+                        zdo.Set(ZDOVars.s_chestItem, appearance.Chest.GetStableHashCode());
+                    if (zdo.GetInt(ZDOVars.s_legItem) == 0)
+                        zdo.Set(ZDOVars.s_legItem, appearance.Legs.GetStableHashCode());
+                    return;
+                }
                 if (appearance.FemaleOnly)
                 {
                     if (gear.m_models.Length > 1)
@@ -561,11 +662,20 @@ namespace ValeriusYAMM
         private string _speech;
         private float _speechEnds;
         private Vector3 _offset;
+        private ShopkeeperInteraction _shopkeeper;
 
         internal void Initialize(string title, float height)
         {
             _title = title;
+            _shopkeeper = GetComponent<ShopkeeperInteraction>();
             _offset = Vector3.up * (height + HeadPadding);
+        }
+
+        internal void Rename(string title)
+        {
+            if (_title == title) return;
+            _title = title;
+            RefreshText();
         }
 
         internal void Speak(string line)
@@ -612,6 +722,8 @@ namespace ValeriusYAMM
 
         private void Refresh(Chat chat, List<Chat.NpcText> labels, Vector3 camera)
         {
+            if (_shopkeeper != null && _shopkeeper.Valid)
+                Rename(_shopkeeper.MerchantName);
             if (string.IsNullOrEmpty(_title))
             {
                 return;

@@ -19,6 +19,9 @@ namespace ValeriusYAMM
         internal bool MailboxAvailable => State != null && (State.MailboxUnlocked || RestrictionsRemoved) && WorldUid != 0L &&
             (RemoteClient ? _clientWorld : World.HostUid) == WorldUid;
 
+        internal bool ShopkeeperAvailable => State != null && (State.ShopkeeperUnlocked || RestrictionsRemoved) && WorldUid != 0L &&
+            (RemoteClient ? _clientWorld : World.HostUid) == WorldUid;
+
         private void UpdateWorld()
         {
             if (ZNet.instance == null)
@@ -103,6 +106,7 @@ namespace ValeriusYAMM
                 State.Normalize();
                 bool normalizedStock = State.NormalizeStockLimits(marketModeChanged);
                 bool unlockedMailbox = State.UnlockMailbox();
+                bool unlockedShopkeeper = State.UnlockShopkeeper();
                 bool restoredReservations = RestoreAbandonedReservations();
                 // Initialize premium offers without refilling standard stock.
                 bool initializedPremiumOffers = State.EnsurePremiumOffers();
@@ -111,7 +115,7 @@ namespace ValeriusYAMM
                 _worldNotices.Clear();
                 _pending.Clear();
                 bool resetCooldowns = State.ResetCooldownsForConfig(ContractCooldownMinutes.Value);
-                if (marketModeChanged || resetCooldowns || initializedPremiumOffers || restoredReservations || unlockedMailbox || normalizedStock)
+                if (marketModeChanged || resetCooldowns || initializedPremiumOffers || restoredReservations || unlockedMailbox || unlockedShopkeeper || normalizedStock)
                 {
                     Save();
                 }

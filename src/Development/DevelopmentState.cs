@@ -102,10 +102,22 @@ namespace ValeriusYAMM
             get; set;
         }
 
+        public bool ShopkeeperUnlocked { get; set; }
+
+        // Like mail, this is a permanent world unlock, not a character recipe flag.
+        internal bool UnlockShopkeeper()
+        {
+            if (ShopkeeperUnlocked || !_merchants.Values.Any(m => DevelopmentTuning.HasShopkeepers(m.Level)))
+                return false;
+            ShopkeeperUnlocked = true;
+            return true;
+        }
+
         // Resets development without revoking unlocked mail or discarding deposited bounties.
         internal void ResetMerchantUpgrades()
         {
             UnlockMailbox();
+            UnlockShopkeeper();
             foreach (MerchantState merchant in _merchants.Values)
             {
                 merchant.Level = 1;
@@ -155,7 +167,10 @@ namespace ValeriusYAMM
                     changed = true;
                 }
             }
-            return UnlockMailbox() || changed;
+            // Evaluate both unlocks, even if the first one changes state.
+            bool mailUnlocked = UnlockMailbox();
+            bool shopkeeperUnlocked = UnlockShopkeeper();
+            return mailUnlocked || shopkeeperUnlocked || changed;
         }
 
         internal void StartUpgrade(MerchantState merchant, int target,

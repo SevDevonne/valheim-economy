@@ -26,6 +26,7 @@ namespace ValeriusYAMM
                 RegisterStallPiece(__instance, source, merchant);
             }
 
+            ShopkeeperRegistration.Register(__instance, source);
             Signs.Register(__instance, source);
         }
 

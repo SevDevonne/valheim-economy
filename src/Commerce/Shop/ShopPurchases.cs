@@ -465,6 +465,8 @@ namespace ValeriusYAMM
                 }
 
                 _hostPurchase = XmlFiles.Read<PaymentJournal>(HostPurchasePath, PaymentXml);
+                if (_hostPurchase.Shopkeeper &&
+                    (_hostPurchase.Status == PaymentStage.Paid || _hostPurchase.Status == PaymentStage.Applied)) return true;
                 // Valheim saves inventory and drops separately from the economy.
                 // Old journals cannot prove which changes were saved.
                 BlockHostPurchase();
@@ -605,6 +607,8 @@ namespace ValeriusYAMM
 
                 return HostPurchaseStatus.Blocked;
             }
+
+            if (_hostPurchase.Shopkeeper) return FinishHostShopkeeper(State.Receipt(_mailPlayer, _hostPurchase.Token));
 
             int paidCoins = _hostPurchase.Amounts.Length == 0 ? 0 : _hostPurchase.Amounts[0];
             TransactionReceipt receipt = State.Receipt(_mailPlayer, _hostPurchase.Token);

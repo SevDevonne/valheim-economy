@@ -100,7 +100,8 @@ namespace ValeriusYAMM
 
         internal static void WriteSnapshot(ZPackage packet)
         {
-            var listings = All.ToArray();
+            // Include disabled optional rows so clients also replace their local settings.
+            var listings = Items.Where(x => !x.Optional || Compatibility.Registered(x.Prefab)).ToArray();
             packet.Write(listings.Length);
             foreach (BuyListing listing in listings)
             {
@@ -186,7 +187,8 @@ namespace ValeriusYAMM
 
         private static bool OfferedByServer(BuyListing listing) => !listing.Optional ||
             ZNet.instance == null || ZNet.instance.IsServer() || RemoteListings.Contains(listing.Key);
-        internal static IEnumerable<BuyListing> All => Items.Where(x => !x.Optional || Compatibility.Registered(x.Prefab));
+        internal static IEnumerable<BuyListing> All => Items.Where(x => !x.Optional ||
+            (x.BaseStock > 0 && Compatibility.Registered(x.Prefab)));
 
         internal static BuyListing Listing(string merchant, string prefab, int tier, int price, int stock, bool premium = false, bool optional = false) =>
             new BuyListing(merchant, prefab, tier, price, stock, premium, optional);
@@ -197,6 +199,8 @@ namespace ValeriusYAMM
         internal static void Initialize()
         {
             RemoteListings.Clear();
+            Monstrum.ResetSnapshot();
+            VanillaBounties.ResetSnapshot();
             Items.Clear();
             Items.AddRange(ShopTuning.Items.Select(x => Listing(MerchantIdentity.Name(x.Merchant), x.Prefab,
                 x.UnlockTier, x.BaseUnitPrice, x.BaseStock, x.Premium))
@@ -268,7 +272,7 @@ namespace ValeriusYAMM
             !listing.Premium || (state != null && state.IsPremiumOffered(listing.Merchant, listing.Prefab));
 
         internal static bool IsUnlocked(BuyListing listing, int merchantTier, EconomyState state) =>
-            merchantTier >= listing.UnlockTier && IsOffered(listing, state);
+            merchantTier >= listing.UnlockTier && listing.BaseStock > 0 && OfferedByServer(listing) && IsOffered(listing, state);
 
         internal static IEnumerable<BuyListing> Eligible(string merchant, int level, EconomyState state,
             Func<BuyListing, bool> include = null) =>
