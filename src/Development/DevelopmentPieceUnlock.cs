@@ -144,6 +144,11 @@ namespace ValeriusYAMM
         {
             Plugin.Instance?.UpdateShopkeeperPlacement();
             Unlock.Update();
+            RefreshPlacementUI();
+        }
+
+        internal static void RefreshPlacementUI()
+        {
             var piece = ZNetScene.instance?.GetPrefab(ShopkeeperRegistration.PrefabName)?.GetComponent<Piece>();
             if (piece != null)
             {
@@ -164,15 +169,41 @@ namespace ValeriusYAMM
                 if (ShopkeeperRegistration.IsShopkeeper(button.Piece)) button.UpdateRequirements();
         }
 
+        // The HUD reads the hovered or selected piece each frame. Use the
+        // current ownership state even if another build tool supplies the piece.
+        [HarmonyPatch(typeof(Hud), "SetupPieceInfo", typeof(Piece))]
+        private static class PlacementDescription
+        {
+            private static void Prefix(Piece piece)
+            {
+                if (Unlocked && ShopkeeperRegistration.IsShopkeeper(piece))
+                    piece.m_description = Plugin.Instance.ShopkeeperPlacementDescription;
+            }
+        }
+
+        private static bool HideLockedPreview(Player player, GameObject ghost, GameObject marker)
+        {
+            if (player != Player.m_localPlayer || Available ||
+                !ShopkeeperRegistration.IsShopkeeper(player.GetSelectedPiece())) return false;
+            if (ghost != null) ghost.SetActive(false);
+            if (marker != null) marker.SetActive(false);
+            return true;
+        }
+
+        [HarmonyPatch(typeof(Player), "SetupPlacementGhost")]
+        private static class NewLockedGhost
+        {
+            private static void Postfix(Player __instance, GameObject ___m_placementGhost, GameObject ___m_placementMarkerInstance)
+                => HideLockedPreview(__instance, ___m_placementGhost, ___m_placementMarkerInstance);
+        }
+
         [HarmonyPatch(typeof(Player), "UpdatePlacementGhost", typeof(bool))]
         private static class LockedGhost
         {
-            private static void Postfix(Player __instance, GameObject ___m_placementGhost)
-            {
-                if (__instance != Player.m_localPlayer || Available || ___m_placementGhost == null ||
-                    !ShopkeeperRegistration.IsShopkeeper(__instance.GetSelectedPiece())) return;
-                ___m_placementGhost.GetComponent<Piece>()?.SetInvalidPlacementHeightlight(true);
-            }
+            // Keep the ghost inactive rather than destroying it, so the native
+            // preview can return automatically if placement becomes available again.
+            private static bool Prefix(Player __instance, GameObject ___m_placementGhost, GameObject ___m_placementMarkerInstance)
+                => !HideLockedPreview(__instance, ___m_placementGhost, ___m_placementMarkerInstance);
         }
 
         // No-cost mode can bypass Piece.m_enabled. Hide only before the

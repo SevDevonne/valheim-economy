@@ -168,7 +168,7 @@ namespace ValeriusYAMM
                 !EnsureIndex() || data.GetPrefab() != PrefabHash) return;
             ShopkeeperIdentity.AssignNew(data);
             Track(data);
-            Plugin.Instance?.InvalidateShopkeeperPlacement();
+            Plugin.Instance?.NotifyShopkeeperPlaced(data);
         }
 
         private static void Track(ZDO data)
@@ -260,6 +260,21 @@ namespace ValeriusYAMM
 
         internal void InvalidateShopkeeperPlacement() => _nextPlacementQuery = 0f;
 
+        internal void NotifyShopkeeperPlaced(ZDO data)
+        {
+            InvalidateShopkeeperPlacement();
+            long player = Player.m_localPlayer?.GetPlayerID() ?? 0L;
+            if (player <= 0 || _placementWorld != WorldUid || _placementPlayer != player ||
+                data.GetLong(ZDOVars.s_creator, 0L) != player) return;
+
+            // Host/single-player placement is already authoritative here.
+            // Do not wait for the periodic ownership query to update the hammer.
+            _placementAvailable = _placementPending = false;
+            var pins = ShopkeeperOwnership.OwnedMapPins(player);
+            if (pins != null) _ownedShopkeepers = pins;
+            ShopkeeperUnlock.RefreshPlacementUI();
+        }
+
         private void RejectShopkeeperPlacement(string message)
         {
             _placementPending = _placementAvailable = false;
@@ -343,6 +358,7 @@ namespace ValeriusYAMM
             _placementPending = true;
             _placementAvailable = false;
             _placementDeadline = Time.unscaledTime + 10f;
+            ShopkeeperUnlock.RefreshPlacementUI();
             SendRequestPacket(Request.ShopkeeperPlacement, _placementToken, package.GetBase64(), "", 1, null);
             return false;
         }
@@ -456,6 +472,7 @@ namespace ValeriusYAMM
             if (pins != null) _ownedShopkeepers = pins;
             ShopkeeperMapPins.Apply(pins);
             _nextPlacementQuery = Time.unscaledTime + 3f;
+            ShopkeeperUnlock.RefreshPlacementUI();
             if (!string.IsNullOrEmpty(message))
                 Player.m_localPlayer?.Message(MessageHud.MessageType.Center, message);
         }
