@@ -117,7 +117,8 @@ namespace ValeriusYAMM
                 SendCommit(Request.Abort, token);
                 return false;
             }
-            PaymentResult payment = shopkeeper ? TakeShopkeeperPayment(items, amounts) : TakePayment(items, amounts);
+            bool inventoryChanged = false;
+            PaymentResult payment = shopkeeper ? TakeShopkeeperPayment(items, amounts, out inventoryChanged) : TakePayment(items, amounts);
             if (payment == PaymentResult.Interrupted)
             {
                 _paymentBlocked = true;
@@ -133,7 +134,7 @@ namespace ValeriusYAMM
                 BuyFeedback(PaymentChanged);
                 return false;
             }
-            if (shopkeeper && !SaveShopkeeperProfile())
+            if (shopkeeper && inventoryChanged && !SaveShopkeeperProfile())
             {
                 _paymentBlocked = true;
                 Log.LogError("Shopkeeper payment requires reconciliation: " + PaymentPath);
@@ -175,14 +176,14 @@ namespace ValeriusYAMM
             return SavePayment(PaymentPath, _paymentJournal, ref _paymentBlocked);
         }
 
-        private void CompletePaymentOutcome(long token, bool succeeded)
+        private void CompletePaymentOutcome(long token, bool succeeded, bool inventoryChanged = true)
         {
             if (_paymentJournal == null || _paymentJournal.Token != token)
             {
                 return;
             }
 
-            if (succeeded && _paymentJournal.Shopkeeper) succeeded = SaveShopkeeperProfile();
+            if (succeeded && _paymentJournal.Shopkeeper && inventoryChanged) succeeded = SaveShopkeeperProfile();
             if (!succeeded)
             {
                 _paymentBlocked = true;
@@ -214,7 +215,7 @@ namespace ValeriusYAMM
             bool refunded = _paymentJournal.Shopkeeper
                 ? DeliverShopkeeperItems(_paymentJournal.Prefabs, _paymentJournal.Amounts)
                 : ReturnNetworkItems(_paymentJournal.Prefabs, _paymentJournal.Amounts);
-            CompletePaymentOutcome(token, refunded);
+            CompletePaymentOutcome(token, refunded, _paymentJournal.Prefabs.Length > 0);
             return refunded;
         }
 

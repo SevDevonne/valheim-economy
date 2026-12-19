@@ -75,7 +75,9 @@ namespace ValeriusYAMM
                 if (_registeredRpc != null)
                 {
                     _registeredRpc = null;
+                    FlushMarketViews();
                     World.Clear();
+                    _marketViewSaveAt = 0f;
                     MerchantBuyCatalog.Initialize();
                     ResetClientSync();
                     _clientWorld = 0L;

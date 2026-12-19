@@ -56,18 +56,18 @@ namespace ValeriusYAMM
 
     internal enum ShopkeeperOperation
     {
-        Read, Prices, Remove, DepositStock, WithdrawStock, LegacyDepositCoins, WithdrawCoins, Buy, LegacySell
+        Read, Prices, Remove, DepositStock, WithdrawStock, LegacyDepositCoins, WithdrawCoins, Buy, LegacySell, BuyCart, StockBatch
     }
 
     public partial class Plugin
     {
         private long _shopkeeperToken;
         private float _shopkeeperDeadline, _nextPlayerLedgerRead;
-        private string _shopkeeperPayment;
         private bool _shopkeeperDeposit;
-        private int _shopkeeperPaymentAmount;
-        private string _shopkeeperPendingOutput;
-        private int _shopkeeperPendingOutputAmount;
+        private string[] _shopkeeperPaymentItems = Array.Empty<string>();
+        private int[] _shopkeeperPaymentAmounts = Array.Empty<int>();
+        private string[] _shopkeeperPendingOutputs = Array.Empty<string>();
+        private int[] _shopkeeperPendingOutputAmounts = Array.Empty<int>();
         private string _shopkeeperServerLedger, _shopkeeperServerId;
         private static string ShopkeeperKey(ZDO zdo) => ShopkeeperIdentity.Read(zdo);
 
@@ -96,7 +96,7 @@ namespace ValeriusYAMM
         {
             if (zdo == null || player <= 0 || !((position - zdo.GetPosition()).sqrMagnitude <= MerchantAccess.InteractionRangeSquared)) return false;
             bool owner = player == zdo.GetLong(ZDOVars.s_creator, 0L);
-            return op == ShopkeeperOperation.Read || owner == (op != ShopkeeperOperation.Buy);
+            return op == ShopkeeperOperation.Read || owner == (op != ShopkeeperOperation.Buy && op != ShopkeeperOperation.BuyCart);
         }
 
         private bool LoadShopkeeperLedger(ZDO zdo, out string key, out ShopkeeperState ledger)
@@ -216,8 +216,11 @@ namespace ValeriusYAMM
         private void HandleShopkeeperRequest(long peerId, long player, long token, ZNetPeer peer,
             string id, string prefab, int operation, int[] args)
         {
-            if (operation < 0 || operation > (int)ShopkeeperOperation.LegacySell || args.Length != 2 ||
-                prefab.Length > 128 || !ShopkeeperState.Bounded(args[0]) || !ShopkeeperState.Bounded(args[1]))
+            bool cart = operation == (int)ShopkeeperOperation.BuyCart;
+            bool stockBatch = operation == (int)ShopkeeperOperation.StockBatch;
+            if (operation < 0 || operation > (int)ShopkeeperOperation.StockBatch ||
+                (cart || stockBatch ? args.Length != 0 || prefab.Length > 8192 :
+                    args.Length != 2 || prefab.Length > 128 || !ShopkeeperState.Bounded(args[0]) || !ShopkeeperState.Bounded(args[1])))
             { RejectShopkeeper(peerId, token, "Invalid merchant request."); return; }
             var op = (ShopkeeperOperation)operation;
             // Preserve wire IDs, but never accept old two-way trade requests.
@@ -248,6 +251,16 @@ namespace ValeriusYAMM
             }
             if (token <= 0 || _pending.ContainsKey(peerId) || _pending.Values.Any(p => p.Player == player || p.ShopkeeperKey == key))
             { RejectShopkeeper(peerId, token, "Merchant busy. Try again."); return; }
+            if (cart)
+            {
+                PrepareShopkeeperCart(peerId, player, token, peer, id, zdo, key, ledger, prefab);
+                return;
+            }
+            if (stockBatch)
+            {
+                PrepareShopkeeperStockBatch(peerId, player, token, peer, id, zdo, key, ledger, prefab);
+                return;
+            }
             int n = args[0], quote = args[1];
             bool coins = op == ShopkeeperOperation.WithdrawCoins;
             if (!coins && (prefab == Prefabs.Coins || !ShopkeeperState.Supported(prefab)))
@@ -270,7 +283,7 @@ namespace ValeriusYAMM
                 else if (row.Stock == 0) ledger.Listings.Remove(row);
                 else { RejectShopkeeper(peerId, token, "Withdraw stock first."); return; }
                 string updated = ledger.Encode();
-                if (!TryPersist(() => State.SetMerchantLedger(key, updated)))
+                if (updated != State.MerchantRecord(key).Ledger && !TryPersist(() => State.SetMerchantLedger(key, updated)))
                 { RejectShopkeeper(peerId, token, SaveRejected); return; }
                 SendShopkeeperLedger(peerId, token, zdo, updated);
                 return;
@@ -322,14 +335,162 @@ namespace ValeriusYAMM
                 ShopkeeperOutputAmounts = give > 0 ? new[] { give } : Array.Empty<int>(),
                 Expires = DateTime.UtcNow.AddSeconds(30).Ticks
             };
+            PrepareShopkeeperTransaction(tx, peer, zdo);
+        }
+
+        private void PrepareShopkeeperTransaction(PendingMerchantTransaction tx, ZNetPeer peer, ZDO zdo)
+        {
             if (peer == null) { ExecuteHostShopkeeper(tx, zdo); return; }
             // Reserve the entire ledger while settlement is pending; no stock mutation before commit.
-            _pending[peerId] = tx;
-            Respond(peerId, Reply.Prepared, token, p =>
+            _pending[tx.Peer] = tx;
+            Respond(tx.Peer, Reply.Prepared, tx.Token, p =>
             {
                 p.Write((int)Request.Shopkeeper);
                 Packet.WriteAmounts(p, tx.Items, tx.Amounts);
             });
+        }
+
+        private static int StockEditPhase(StockEdit edit) =>
+            edit.Operation == ShopkeeperOperation.DepositStock ? 0 :
+            edit.Operation == ShopkeeperOperation.WithdrawStock ? 1 : 2;
+
+        // Batches are homogeneous for transfers; metadata-only edits can mix price changes
+        // and empty listing removals. This keeps existing payment/receipt recovery intact.
+        private void PrepareShopkeeperStockBatch(long peerId, long player, long token, ZNetPeer peer,
+            string id, ZDO zdo, string key, ShopkeeperState ledger, string encoded)
+        {
+            var edits = new List<StockEdit>();
+            try
+            {
+                var packet = new ZPackage(encoded);
+                int count = packet.ReadInt();
+                if (count <= 0 || count > TransferLimits.MaximumItemTypes) throw new InvalidOperationException();
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                for (int i = 0; i < count; ++i)
+                {
+                    var edit = new StockEdit
+                    {
+                        Prefab = packet.ReadString(), Operation = (ShopkeeperOperation)packet.ReadInt(),
+                        Quantity = packet.ReadInt(), Price = packet.ReadInt()
+                    };
+                    if (string.IsNullOrEmpty(edit.Prefab) || edit.Prefab.Length > 100 ||
+                        edit.Prefab == Prefabs.Coins || !seen.Add(edit.Prefab) || !ShopkeeperState.Supported(edit.Prefab) ||
+                        !ShopkeeperState.Bounded(edit.Quantity) || !ShopkeeperState.Bounded(edit.Price) ||
+                        (edit.Operation != ShopkeeperOperation.DepositStock && edit.Operation != ShopkeeperOperation.WithdrawStock &&
+                         edit.Operation != ShopkeeperOperation.Prices && edit.Operation != ShopkeeperOperation.Remove))
+                        throw new InvalidOperationException();
+                    if (edits.Count > 0 && StockEditPhase(edit) != StockEditPhase(edits[0])) throw new InvalidOperationException();
+                    if (StockEditPhase(edit) < 2 && edit.Quantity == 0) throw new InvalidOperationException();
+                    edits.Add(edit);
+                }
+                if (packet.GetPos() != packet.Size()) throw new InvalidOperationException();
+            }
+            catch (Exception) { RejectShopkeeper(peerId, token, "Invalid stock adjustment."); return; }
+
+            int phase = StockEditPhase(edits[0]);
+            foreach (var edit in edits)
+            {
+                var row = ledger.Find(edit.Prefab);
+                if (row == null && (edit.Operation == ShopkeeperOperation.DepositStock || edit.Operation == ShopkeeperOperation.Prices)
+                    && ledger.Listings.Count < ShopkeeperState.MaxListings)
+                {
+                    row = new ShopkeeperListing { Prefab = edit.Prefab };
+                    ledger.Listings.Add(row);
+                }
+                if (row == null) { RejectShopkeeper(peerId, token, "Listing unavailable or merchant limit reached."); return; }
+                switch (edit.Operation)
+                {
+                    case ShopkeeperOperation.DepositStock:
+                        if (edit.Quantity > ShopkeeperState.DepositCapacity(edit.Prefab, row.Stock))
+                        { RejectShopkeeper(peerId, token, "Merchant stock limit reached."); return; }
+                        row.Stock += edit.Quantity;
+                        break;
+                    case ShopkeeperOperation.WithdrawStock:
+                        if (edit.Quantity > row.Stock)
+                        { RejectShopkeeper(peerId, token, "Not enough merchant stock."); return; }
+                        row.Stock -= edit.Quantity;
+                        break;
+                    case ShopkeeperOperation.Prices:
+                        row.SellPrice = edit.Price;
+                        break;
+                    case ShopkeeperOperation.Remove:
+                        if (row.Stock != 0)
+                        { RejectShopkeeper(peerId, token, "Withdraw stock first."); return; }
+                        ledger.Listings.Remove(row);
+                        break;
+                }
+            }
+
+            string updated = ledger.Encode();
+            if (phase == 2)
+            {
+                if (updated != State.MerchantRecord(key).Ledger && !TryPersist(() => State.SetMerchantLedger(key, updated)))
+                { RejectShopkeeper(peerId, token, SaveRejected); return; }
+                SendShopkeeperLedger(peerId, token, zdo, updated);
+                return;
+            }
+
+            var names = edits.Select(edit => edit.Prefab).ToArray();
+            var amounts = edits.Select(edit => edit.Quantity).ToArray();
+            var tx = new PendingMerchantTransaction
+            {
+                Kind = Request.Shopkeeper, Peer = peerId, Player = player, Token = token, Merchant = id,
+                ShopkeeperKey = key, ShopkeeperLedger = updated, ShopkeeperId = zdo.m_uid,
+                ShopkeeperCreator = zdo.GetLong(ZDOVars.s_creator, 0L),
+                Items = phase == 0 ? names : Array.Empty<string>(),
+                Amounts = phase == 0 ? amounts : Array.Empty<int>(),
+                ShopkeeperOutput = phase == 1 ? names : Array.Empty<string>(),
+                ShopkeeperOutputAmounts = phase == 1 ? amounts : Array.Empty<int>(),
+                Expires = DateTime.UtcNow.AddSeconds(30).Ticks
+            };
+            PrepareShopkeeperTransaction(tx, peer, zdo);
+        }
+
+        private void PrepareShopkeeperCart(long peerId, long player, long token, ZNetPeer peer,
+            string id, ZDO zdo, string key, ShopkeeperState ledger, string encoded)
+        {
+            var orders = new List<ShopkeeperOrder>();
+            try
+            {
+                var packet = new ZPackage(encoded);
+                int count = packet.ReadInt();
+                if (count <= 0 || count > TransferLimits.MaximumItemTypes) throw new InvalidOperationException();
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                for (int i = 0; i < count; i++)
+                {
+                    var order = new ShopkeeperOrder { Prefab = packet.ReadString(), Quantity = packet.ReadInt(), Price = packet.ReadInt() };
+                    if (string.IsNullOrEmpty(order.Prefab) || order.Prefab.Length > 100 || order.Prefab == Prefabs.Coins ||
+                        !seen.Add(order.Prefab) || !ShopkeeperState.Bounded(order.Quantity) || order.Quantity == 0 ||
+                        !ShopkeeperState.Bounded(order.Price) || order.Price == 0) throw new InvalidOperationException();
+                    orders.Add(order);
+                }
+                if (packet.GetPos() != packet.Size()) throw new InvalidOperationException();
+            }
+            catch (Exception) { RejectShopkeeper(peerId, token, "Invalid purchase cart."); return; }
+
+            long total = ShopkeeperCartTotal(orders);
+            if (total <= 0 || total > ShopkeeperState.MaxAmount - ledger.Coins)
+            { RejectShopkeeper(peerId, token, "Merchant earnings are full or total too large."); return; }
+            foreach (var order in orders)
+            {
+                var row = ledger.Find(order.Prefab);
+                if (row == null || !ShopkeeperState.Supported(order.Prefab) ||
+                    row.SellPrice != order.Price || row.Stock < order.Quantity)
+                { RejectShopkeeper(peerId, token, "Stock or price changed. Review the cart."); return; }
+                row.Stock -= order.Quantity;
+            }
+            ledger.Coins += (int)total;
+            var tx = new PendingMerchantTransaction
+            {
+                Kind = Request.Shopkeeper, Peer = peerId, Player = player, Token = token, Merchant = id,
+                ShopkeeperKey = key, ShopkeeperLedger = ledger.Encode(), ShopkeeperId = zdo.m_uid,
+                ShopkeeperCreator = zdo.GetLong(ZDOVars.s_creator, 0L),
+                Items = new[] { Prefabs.Coins }, Amounts = new[] { (int)total },
+                ShopkeeperOutput = orders.Select(order => order.Prefab).ToArray(),
+                ShopkeeperOutputAmounts = orders.Select(order => order.Quantity).ToArray(),
+                Expires = DateTime.UtcNow.AddSeconds(30).Ticks
+            };
+            PrepareShopkeeperTransaction(tx, peer, zdo);
         }
 
         private bool PersistShopkeeper(PendingMerchantTransaction tx, ZDO zdo, out TransactionReceipt receipt)
@@ -363,8 +524,9 @@ namespace ValeriusYAMM
         }
 
         // The quantity-only ledger accepts only the same ordinary items as the original menu.
-        private PaymentResult TakeShopkeeperPayment(string[] items, int[] amounts)
+        private PaymentResult TakeShopkeeperPayment(string[] items, int[] amounts, out bool inventoryChanged)
         {
+            inventoryChanged = false;
             var player = Player.m_localPlayer;
             if (player == null || items.Length != amounts.Length) return PaymentResult.Changed;
             var stacks = ShopkeeperStockSources.Stacks(player, _shopkeeperDeposit);
@@ -401,6 +563,7 @@ namespace ValeriusYAMM
                     if (!source.Inventory.RemoveItem(entry.Stack.Item, entry.Amount))
                         throw new InvalidOperationException("Merchant payment interrupted.");
                     source.Sync();
+                    inventoryChanged |= source.Container == null;
                 }
                 return PaymentResult.Paid;
             }
@@ -416,14 +579,14 @@ namespace ValeriusYAMM
             _hostPurchase = new PaymentJournal { Token = tx.Token, Shopkeeper = true, Status = PaymentStage.TakingPayment, Prefabs = tx.Items, Amounts = tx.Amounts };
             if (!SavePayment(HostPurchasePath, _hostPurchase, ref _hostPurchaseBlocked))
             { FinishShopkeeperRequest("Payment journal unavailable."); return; }
-            PaymentResult paid = TakeShopkeeperPayment(tx.Items, tx.Amounts);
+            PaymentResult paid = TakeShopkeeperPayment(tx.Items, tx.Amounts, out bool inventoryChanged);
             if (paid != PaymentResult.Paid)
             {
                 if (paid == PaymentResult.Changed) DeletePayment(HostPurchasePath, ref _hostPurchase, ref _hostPurchaseBlocked);
                 else BlockHostPurchase();
                 FinishShopkeeperRequest(PaymentMessage(paid)); return;
             }
-            if (!SaveShopkeeperProfile()) { BlockHostPurchase(); FinishShopkeeperRequest("Character save failed; recovery required."); return; }
+            if (inventoryChanged && !SaveShopkeeperProfile()) { BlockHostPurchase(); FinishShopkeeperRequest("Character save failed; recovery required."); return; }
             _hostPurchase.Status = PaymentStage.Paid;
             if (!SavePayment(HostPurchasePath, _hostPurchase, ref _hostPurchaseBlocked))
             { FinishShopkeeperRequest("Payment recovery required."); return; }
@@ -447,7 +610,7 @@ namespace ValeriusYAMM
             if (!SavePayment(HostPurchasePath, _hostPurchase, ref _hostPurchaseBlocked)) return HostPurchaseStatus.Blocked;
             try
             {
-                if (!DeliverShopkeeperItems(items, amounts) || !SaveShopkeeperProfile()) { BlockHostPurchase(); return HostPurchaseStatus.Blocked; }
+                if (!DeliverShopkeeperItems(items, amounts) || (items.Length > 0 && !SaveShopkeeperProfile())) { BlockHostPurchase(); return HostPurchaseStatus.Blocked; }
             }
             catch (Exception ex) { Log.LogError(ex); BlockHostPurchase(); return HostPurchaseStatus.Blocked; }
             _hostPurchase.Status = PaymentStage.Applied;
@@ -475,7 +638,8 @@ namespace ValeriusYAMM
         private static bool CanReceiveShopkeeper(string[] items, int[] amounts)
         {
             var inventory = Player.m_localPlayer?.GetInventory();
-            if (inventory == null || items == null || amounts == null || items.Length != amounts.Length || items.Length > 1) return false;
+            if (inventory == null || items == null || amounts == null || items.Length != amounts.Length || items.Length > TransferLimits.MaximumItemTypes ||
+                items.Distinct(StringComparer.Ordinal).Count() != items.Length) return false;
             for (int i = 0; i < items.Length; i++)
             {
                 var drop = ShopkeeperState.Item(items[i]);
@@ -486,7 +650,7 @@ namespace ValeriusYAMM
                 if (GetInventoryCapacity(inventory, template, template.m_shared.m_maxStackSize) < amounts[i] ||
                     !inventory.CanAddItem(template, amounts[i])) return false;
             }
-            return true;
+            return CanFitInventoryChanges(items.Select((prefab, i) => new KeyValuePair<string, long>(prefab, amounts[i])));
         }
 
         private static bool DeliverShopkeeperItems(string[] items, int[] amounts)
@@ -526,19 +690,20 @@ namespace ValeriusYAMM
                 _shopkeeperToken = token;
                 _shopkeeperDeadline = Time.unscaledTime + 35f;
                 _shopkeeperDeposit = op == ShopkeeperOperation.DepositStock;
-                _shopkeeperPayment = _shopkeeperDeposit ? prefab :
+                string paymentItem = _shopkeeperDeposit ? prefab :
                     op == ShopkeeperOperation.Buy ? Prefabs.Coins : "";
-                long payment = op == ShopkeeperOperation.Buy ? (long)n * quote : string.IsNullOrEmpty(_shopkeeperPayment) ? 0 : n;
+                long payment = op == ShopkeeperOperation.Buy ? (long)n * quote : string.IsNullOrEmpty(paymentItem) ? 0 : n;
                 if (payment > ShopkeeperState.MaxAmount) { FinishShopkeeperRequest("Total too large."); return; }
-                _shopkeeperPaymentAmount = (int)payment;
-                if (payment > 0 && (_shopkeeperDeposit ? ShopkeeperStockSources.Count(Player.m_localPlayer, _shopkeeperPayment) :
-                    ShopkeeperState.Count(Player.m_localPlayer.GetInventory(), _shopkeeperPayment)) < payment)
+                _shopkeeperPaymentItems = payment > 0 ? new[] { paymentItem } : Array.Empty<string>();
+                _shopkeeperPaymentAmounts = payment > 0 ? new[] { (int)payment } : Array.Empty<int>();
+                if (payment > 0 && (_shopkeeperDeposit ? ShopkeeperStockSources.Count(Player.m_localPlayer, paymentItem) :
+                    ShopkeeperState.Count(Player.m_localPlayer.GetInventory(), paymentItem)) < payment)
                 { FinishShopkeeperRequest("Insufficient items or coins."); return; }
                 string output = op == ShopkeeperOperation.WithdrawStock || op == ShopkeeperOperation.Buy ? prefab :
                     op == ShopkeeperOperation.WithdrawCoins ? Prefabs.Coins : "";
                 long give = string.IsNullOrEmpty(output) ? 0 : n;
-                _shopkeeperPendingOutput = output;
-                _shopkeeperPendingOutputAmount = give > ShopkeeperState.MaxAmount ? 0 : (int)give;
+                _shopkeeperPendingOutputs = give > 0 ? new[] { output } : Array.Empty<string>();
+                _shopkeeperPendingOutputAmounts = give > 0 ? new[] { (int)give } : Array.Empty<int>();
                 if (give > ShopkeeperState.MaxAmount || (give > 0 && !CanReceiveShopkeeper(new[] { output }, new[] { (int)give })))
                 { FinishShopkeeperRequest("Insufficient inventory space or total too large."); return; }
                 RedrawShopkeeper("Processing...");
@@ -548,12 +713,81 @@ namespace ValeriusYAMM
             else HandleShopkeeperRequest(0, Player.m_localPlayer.GetPlayerID(), token, null, id, prefab, (int)op, new[] { n, quote });
         }
 
-        private bool CanReceivePendingShopkeeperOutput() => _shopkeeperPendingOutputAmount == 0 ||
-            CanReceiveShopkeeper(new[] { _shopkeeperPendingOutput }, new[] { _shopkeeperPendingOutputAmount });
+        private void RequestShopkeeperStockBatch(StockEdit[] edits)
+        {
+            if (!ShopkeeperAssetsReady || State == null || !_shopkeeper.IsOwner(Player.m_localPlayer) ||
+                edits == null || edits.Length == 0 || edits.Length > TransferLimits.MaximumItemTypes)
+            { FinishShopkeeperRequest("Stock adjustment unavailable."); return; }
+
+            int phase = StockEditPhase(edits[0]);
+            var names = edits.Select(edit => edit.Prefab).ToArray();
+            var amounts = edits.Select(edit => edit.Quantity).ToArray();
+            if (phase == 0)
+            {
+                var counts = ShopkeeperStockSources.Counts(Player.m_localPlayer);
+                if (edits.Any(edit => !counts.TryGetValue(edit.Prefab, out int count) || count < edit.Quantity))
+                { FinishShopkeeperRequest("Insufficient items."); return; }
+            }
+            if (phase == 1 && !CanReceiveShopkeeper(names, amounts))
+            { FinishShopkeeperRequest(InventorySpaceMessage); return; }
+
+            var packet = new ZPackage();
+            packet.Write(edits.Length);
+            foreach (var edit in edits)
+            {
+                packet.Write(edit.Prefab);
+                packet.Write((int)edit.Operation);
+                packet.Write(edit.Quantity);
+                packet.Write(edit.Price);
+            }
+            long token = ++_requestSequence;
+            _shopkeeperToken = token;
+            _shopkeeperDeadline = Time.unscaledTime + 35f;
+            _shopkeeperDeposit = phase == 0;
+            _shopkeeperPaymentItems = phase == 0 ? names : Array.Empty<string>();
+            _shopkeeperPaymentAmounts = phase == 0 ? amounts : Array.Empty<int>();
+            _shopkeeperPendingOutputs = phase == 1 ? names : Array.Empty<string>();
+            _shopkeeperPendingOutputAmounts = phase == 1 ? amounts : Array.Empty<int>();
+            RedrawShopkeeper("Applying changes...");
+            string id = _shopkeeper.Data.m_uid.ToString(), encoded = packet.GetBase64();
+            if (RemoteClient) SendRequestPacket(Request.Shopkeeper, token, id, encoded, (int)ShopkeeperOperation.StockBatch, Array.Empty<int>());
+            else HandleShopkeeperRequest(0, Player.m_localPlayer.GetPlayerID(), token, null, id, encoded,
+                (int)ShopkeeperOperation.StockBatch, Array.Empty<int>());
+        }
+
+        private void RequestShopkeeperCart(ShopkeeperOrder[] orders)
+        {
+            if (!ShopkeeperAssetsReady || State == null || !ReadShopkeeperForMenu(out var state) ||
+                !ValidateShopkeeperCart(state, orders, out _))
+            { RedrawShopkeeper("Stock, price, or inventory changed."); return; }
+            var packet = new ZPackage();
+            packet.Write(orders.Length);
+            foreach (var order in orders)
+            {
+                packet.Write(order.Prefab);
+                packet.Write(order.Quantity);
+                packet.Write(order.Price);
+            }
+            long token = ++_requestSequence;
+            _shopkeeperToken = token;
+            _shopkeeperDeadline = Time.unscaledTime + 35f;
+            _shopkeeperDeposit = false;
+            _shopkeeperPaymentItems = new[] { Prefabs.Coins };
+            _shopkeeperPaymentAmounts = new[] { (int)ShopkeeperCartTotal(orders) };
+            _shopkeeperPendingOutputs = orders.Select(order => order.Prefab).ToArray();
+            _shopkeeperPendingOutputAmounts = orders.Select(order => order.Quantity).ToArray();
+            RedrawShopkeeper("Processing...");
+            string id = _shopkeeper.Data.m_uid.ToString(), encoded = packet.GetBase64();
+            if (RemoteClient) SendRequestPacket(Request.Shopkeeper, token, id, encoded, (int)ShopkeeperOperation.BuyCart, Array.Empty<int>());
+            else HandleShopkeeperRequest(0, Player.m_localPlayer.GetPlayerID(), token, null, id, encoded,
+                (int)ShopkeeperOperation.BuyCart, Array.Empty<int>());
+        }
+
+        private bool CanReceivePendingShopkeeperOutput() => _shopkeeperPendingOutputs.Length == 0 ||
+            CanReceiveShopkeeper(_shopkeeperPendingOutputs, _shopkeeperPendingOutputAmounts);
 
         private bool MatchesShopkeeperPayment(string[] items, int[] amounts) =>
-            _shopkeeperPaymentAmount == 0 ? items.Length == 0 :
-            items.Length == 1 && items[0] == _shopkeeperPayment && amounts[0] == _shopkeeperPaymentAmount;
+            _shopkeeperPaymentItems.SequenceEqual(items) && _shopkeeperPaymentAmounts.SequenceEqual(amounts);
 
         private void ReceiveShopkeeperLedger(long token, ZPackage pkg)
         {
@@ -584,8 +818,10 @@ namespace ValeriusYAMM
         private void FinishShopkeeperRequest(string status)
         {
             _shopkeeperToken = 0;
-            _shopkeeperPendingOutputAmount = 0;
-            _shopkeeperPendingOutput = null;
+            _shopkeeperPaymentItems = Array.Empty<string>();
+            _shopkeeperPaymentAmounts = Array.Empty<int>();
+            _shopkeeperPendingOutputs = Array.Empty<string>();
+            _shopkeeperPendingOutputAmounts = Array.Empty<int>();
             _shopkeeperDeposit = false;
             _nextPlayerLedgerRead = 0;
             status = CompletePlayerStockEdit(status);
@@ -606,10 +842,13 @@ namespace ValeriusYAMM
         {
             ResetShopkeeperNameRequest();
             ResetPlayerStockEditor();
+            ResetPlayerCart();
             ResetShopkeeperPlacement();
             _shopkeeperToken = 0;
-            _shopkeeperPendingOutputAmount = 0;
-            _shopkeeperPendingOutput = null;
+            _shopkeeperPaymentItems = Array.Empty<string>();
+            _shopkeeperPaymentAmounts = Array.Empty<int>();
+            _shopkeeperPendingOutputs = Array.Empty<string>();
+            _shopkeeperPendingOutputAmounts = Array.Empty<int>();
             _shopkeeperDeposit = false;
             _shopkeeperServerId = _shopkeeperServerLedger = null;
             _nextPlayerLedgerRead = 0;

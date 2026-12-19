@@ -14,7 +14,18 @@ namespace ValeriusYAMM
         // ZNet exists before the client receives the world during the connection handshake.
         internal static long WorldUid => ZNet.instance == null ? 0L : ZNet.World?.m_uid ?? 0L;
         private readonly WorldNotices _worldNotices = new WorldNotices();
-        private float _nextWorldUpdate;
+        private float _nextWorldUpdate, _marketViewSaveAt;
+
+        private void ScheduleMarketViewSave()
+        {
+            // Viewing an offer changes market statistics, not inventory or a balance.
+            if (_marketViewSaveAt == 0f) _marketViewSaveAt = Time.unscaledTime + 30f;
+        }
+
+        private void FlushMarketViews()
+        {
+            if (_marketViewSaveAt != 0f && World.IsHost(World.HostUid)) Save();
+        }
         private bool _stockNoticePending;
         internal bool MailboxAvailable => State != null && (State.MailboxUnlocked || RestrictionsRemoved) && WorldUid != 0L &&
             (RemoteClient ? _clientWorld : World.HostUid) == WorldUid;
@@ -26,7 +37,9 @@ namespace ValeriusYAMM
         {
             if (ZNet.instance == null)
             {
+                FlushMarketViews();
                 World.Clear();
+                _marketViewSaveAt = 0f;
                 _nextWorldUpdate = 0f;
                 return;
             }
@@ -56,7 +69,8 @@ namespace ValeriusYAMM
             long now = DateTime.UtcNow.Ticks;
             bool changed = State.AdvanceSchedule(now, BountyCatalog.RefreshMinutes.Value, out bool refreshed);
             _stockNoticePending |= refreshed;
-            if ((changed || World.SavePending) && !Save())
+            bool marketViewsDue = _marketViewSaveAt != 0f && Time.unscaledTime >= _marketViewSaveAt;
+            if ((changed || World.SavePending || marketViewsDue) && !Save())
             {
                 return;
             }
@@ -98,6 +112,7 @@ namespace ValeriusYAMM
         private void Load(long uid)
         {
             _stockNoticePending = false;
+            _marketViewSaveAt = 0f;
             try
             {
                 World.Open(uid, WorldStorage.Load(uid));
@@ -152,12 +167,15 @@ namespace ValeriusYAMM
                 return false;
             }
 
+            // Any successful write also includes outstanding market-view flags.
+            publish |= _marketViewSaveAt != 0f;
             bool notify = publish || World.SavePending;
             if (!World.TrySave(WorldStorage.Save, ex => Log.LogError(string.Format("Economy save failed: {0}", ex)), publish))
             {
                 return false;
             }
 
+            _marketViewSaveAt = 0f;
             if (!notify)
             {
                 return true;

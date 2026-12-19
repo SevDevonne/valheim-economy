@@ -128,7 +128,7 @@ namespace ValeriusYAMM
                     }
                     else if (State.MarkMarketViewed(_merchant, player, contract.Id, DateTime.UtcNow.Ticks))
                     {
-                        Save();
+                        ScheduleMarketViewSave();
                     }
                 }
             }

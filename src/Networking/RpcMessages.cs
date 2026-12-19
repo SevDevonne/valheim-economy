@@ -148,7 +148,7 @@ namespace ValeriusYAMM
 
                     if (!isAdmin && State.MarkMarketViewed(merchant, player, prefab, DateTime.UtcNow.Ticks))
                     {
-                        Save();
+                        ScheduleMarketViewSave();
                     }
 
                     return;
@@ -619,7 +619,7 @@ namespace ValeriusYAMM
                             if (kind == Request.Shopkeeper)
                             {
                                 payoutSucceeded = DeliverShopkeeperItems(items, amounts);
-                                CompletePaymentOutcome(token, payoutSucceeded);
+                                CompletePaymentOutcome(token, payoutSucceeded, items.Length > 0);
                                 if (token == _shopkeeperToken)
                                     FinishShopkeeperRequest(payoutSucceeded && !_paymentBlocked ? "" : "Delivery recovery requires attention.");
                                 _nextNetworkSync = 0f;

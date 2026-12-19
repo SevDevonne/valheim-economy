@@ -24,8 +24,8 @@ namespace ValeriusYAMM
         }
 
         private readonly Dictionary<string, StockDraft> _stockDrafts = new Dictionary<string, StockDraft>(StringComparer.Ordinal);
-        private readonly Queue<StockEdit> _stockEdits = new Queue<StockEdit>();
-        private StockEdit _stockActive;
+        private readonly Queue<StockEdit[]> _stockEdits = new Queue<StockEdit[]>();
+        private StockEdit[] _stockActive;
         private float _stockBatchDeadline, _stockNextEditAt;
         private bool StockBatchBusy => _stockActive != null || _stockEdits.Count > 0;
 
@@ -195,11 +195,14 @@ namespace ValeriusYAMM
                     edits.Add(new StockEdit { Prefab = prefab, Operation = ShopkeeperOperation.Prices, Price = desiredPrice });
             }
 
-            // Deposits first free inventory slots before withdrawals; prices are saved last.
-            // Each edit uses the existing durable, server-authoritative transaction protocol.
-            foreach (var edit in edits.OrderBy(edit => edit.Operation == ShopkeeperOperation.DepositStock ? 0 :
-                edit.Operation == ShopkeeperOperation.WithdrawStock ? 1 : 2))
-                _stockEdits.Enqueue(edit);
+            // Deposit first to free inventory slots, then withdraw, then update prices.
+            // Each phase uses bounded batches and the existing durable transaction protocol.
+            foreach (var group in edits.GroupBy(StockEditPhase).OrderBy(group => group.Key))
+            {
+                var rows = group.ToArray();
+                for (int i = 0; i < rows.Length; i += TransferLimits.MaximumItemTypes)
+                    _stockEdits.Enqueue(rows.Skip(i).Take(TransferLimits.MaximumItemTypes).ToArray());
+            }
             if (_stockEdits.Count == 0) { _stockDrafts.Clear(); RedrawShopkeeper(""); return; }
             _stockBatchDeadline = Time.unscaledTime + 45f;
             _stockNextEditAt = Time.unscaledTime;
@@ -217,21 +220,22 @@ namespace ValeriusYAMM
             { _stockEdits.Clear(); RedrawShopkeeper("Stopped: transaction recovery pending."); return; }
             if (!ShopkeeperAssetsReady || State == null || Time.unscaledTime < _stockNextEditAt) return;
             _stockActive = _stockEdits.Dequeue();
-            RequestShopkeeper(_stockActive.Operation, _stockActive.Prefab, _stockActive.Quantity, _stockActive.Price);
+            RequestShopkeeperStockBatch(_stockActive);
         }
 
         private string CompletePlayerStockEdit(string status)
         {
             if (_stockActive == null) return status;
-            var edit = _stockActive;
+            var edits = _stockActive;
             _stockActive = null;
             if (!string.IsNullOrEmpty(status))
             {
                 _stockEdits.Clear();
                 return "Stopped: " + status;
             }
-            if (_stockDrafts.TryGetValue(edit.Prefab, out var draft))
+            foreach (var edit in edits)
             {
+                if (!_stockDrafts.TryGetValue(edit.Prefab, out var draft)) continue;
                 if (edit.Operation == ShopkeeperOperation.DepositStock || edit.Operation == ShopkeeperOperation.WithdrawStock)
                     draft.Delta = 0;
                 else
