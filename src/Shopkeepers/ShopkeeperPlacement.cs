@@ -94,8 +94,7 @@ namespace ValeriusYAMM
         {
             if (merchant == null || Plugin.State == null || !EnsureIndex()) return "Unable to check name. Try again.";
             long player = merchant.GetLong(ZDOVars.s_creator, 0L);
-            if (ShopkeeperNames.IsReserved(name) || Plugin.State.DefaultShopkeeperNameTaken(name, player) ||
-                (ShopkeeperNames.IsDefaultPattern(name) && !ShopkeeperNames.Same(name, Plugin.State.DefaultShopkeeperName(player))))
+            if (ShopkeeperNames.IsReserved(name) || Plugin.State.DefaultShopkeeperNameTaken(name, player))
                 return "That trader name is reserved.";
             if (ShopkeeperNames.Placeholder(name)) return "Enter a unique Shopkeeper name.";
             ExpireNameReservations();

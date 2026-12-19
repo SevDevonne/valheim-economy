@@ -23,13 +23,6 @@ namespace ValeriusYAMM
         internal static bool Same(string first, string second) =>
             string.Equals(Clean(first), Clean(second), StringComparison.OrdinalIgnoreCase);
         internal static bool IsReserved(string name) => Reserved.Contains(Clean(name));
-        internal static bool IsDefaultPattern(string name)
-        {
-            name = Clean(name);
-            return name.EndsWith("'s Shopkeeper", StringComparison.OrdinalIgnoreCase) ||
-                name.IndexOf("'s Shopkeeper the ", StringComparison.OrdinalIgnoreCase) >= 0;
-        }
-
         private static readonly string[] Ordinals = { "", "First", "Second", "Third", "Fourth", "Fifth",
             "Sixth", "Seventh", "Eighth", "Ninth", "Tenth", "Eleventh", "Twelfth", "Thirteenth",
             "Fourteenth", "Fifteenth", "Sixteenth", "Seventeenth", "Eighteenth", "Nineteenth" };

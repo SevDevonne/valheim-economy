@@ -2,7 +2,7 @@
 <img width="100%" alt="Building Showcase" src="https://github.com/user-attachments/assets/18152a5f-da3b-45ae-8d89-5752b10617cb" />
 
 
-Adds 5 upgradable merchants with 25 unique buildings, bounties, shops, and a dynamic economy where player trading shapes prices, stock, and bounty requirements.
+Adds 5 upgradable merchants with 25 unique buildings, bounties, shops, player-owned shopkeepers and a dynamic economy where player trading shapes prices, stock, and bounty requirements.
 
 Discover the Woodland, Agricultural, Beastmaster, Mountaineer, and Industrial merchants across Valheim. Invest in their development across seven tiers as you defeat world bosses, transforming humble stalls into established settlements and unlocking new goods, better bounty rewards, purchase discounts, and trading features.
 
@@ -11,9 +11,12 @@ Discover the Woodland, Agricultural, Beastmaster, Mountaineer, and Industrial me
 | <img width="700" alt="Bounties and shops" src="https://github.com/user-attachments/assets/09350a55-f853-4b83-81d2-453678de055a" /> | **Bounties & Shops**<br>Fulfil personal bounties to earn coins and additional rewards, and spend your earnings on merchant goods. Bounties are unique to each player, while shop stock is shared and replenishes periodically. |
 | <img width="700" alt="Leaderboard" src="https://github.com/user-attachments/assets/fc355b97-d250-4e69-9eb5-f9ea595a07a0" /> | **Leaderboard**<br>See who leads in earnings, resource contributions, completed bounties, and investment in merchant development. |
 | <img width="700" alt="Grand Bounties" src="https://github.com/user-attachments/assets/4f48bc73-ccc9-4475-8327-1dccb107ffae" /> | **Grand Bounties *(Tier IV)***<br>25% chance of a more demanding bounty with larger rewards. |
+| <img width="700" alt="Player Shopkeepers" src="https://github.com/user-attachments/assets/4f48bc73-ccc9-4475-8327-1dccb107ffae" /> | **Player Shopkeepers *(Tier V)***<br>Players can create a shopkeeper, give them inventory, price the inventory. Can also rename, restyle and dress the shopkeeper |
 | <img width="700" alt="Thriving Economy" src="https://github.com/user-attachments/assets/984dd15a-f935-4d4e-b8a2-c34248d522d1" /> | **Thriving Economy *(Tier VI)***<br>Player trading activity dynamically influences shop prices, stock availability, and bounty requirements. |
 | <img width="700" alt="Munin Mailbox" src="https://github.com/user-attachments/assets/8b8c1a70-0885-4d7c-b455-f53b537adf08" /> | **Munin Mailbox *(Tier VII)***<br>Build a Munin Mailbox to complete bounties and order goods without leaving your base, subject to a postage fee and delivery time. |
 
+
+- **Player-created merchants:** Set up your own merchants, stock them with goods, and decide what to charge. Sell items to other players even while offline.
 <details>
 <summary>How do I find or place merchants?</summary>
 
@@ -46,8 +49,6 @@ Discover the Woodland, Agricultural, Beastmaster, Mountaineer, and Industrial me
 - [Monstrum](https://thunderstore.io/c/valheim/p/Therzie/Monstrum/): Creature drops in bounty requests and shops.
 
 ## Upcoming Changes
-
-- **Player-created merchants:** Set up your own merchants, stock them with goods, and decide what to charge. Sell items to other players even while offline.
 - Further economy balancing and expanded mod integration.
 
 ## Setup
@@ -67,6 +68,9 @@ For multiplayer, install the same mod version on the server and all clients.
 [GitHub repository](https://github.com/SevDevonne/valheim-economy) · [Bug reports and suggestions](https://github.com/SevDevonne/valheim-economy/issues)
 
 ## Changelog
+
+##  1.1.1
+- Added Shopkeepers that players can build.
 
 ### 1.1.0
 - Move reusable code into separate mods (surprise tool for later) that are now dependencies 
