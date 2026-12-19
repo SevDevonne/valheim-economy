@@ -13,8 +13,7 @@ namespace ValeriusYAMM
         private Action _shopkeeperEquipmentGridTick;
         private const float EquipmentPanelX = 608f;
         private const float EquipmentCellPitch = 56f;
-        private const int EquipmentColumns = 8;
-        private const int EquipmentMinimumColumns = 3;
+        private const int EquipmentColumns = 4;
         private const float EquipmentPanelWidth = EquipmentColumns * EquipmentCellPitch + 26f;
         private const int EquipmentVisibleRows = 5;
         private const float EquipmentHeaderHeight = 26f;
@@ -61,7 +60,7 @@ namespace ValeriusYAMM
                 const int columns = EquipmentColumns;
                 float pitch = EquipmentCellPitch;
                 var items = draft.Items(inventory).ToArray();
-                float panelWidth = Mathf.Clamp(items.Length, EquipmentMinimumColumns, columns) * pitch + 26f;
+                float panelWidth = EquipmentPanelWidth;
                 resize(panelWidth);
                 NativeUI.SetRect(panel, new Rect(EquipmentPanelX, 57, panelWidth, EquipmentPanelHeight));
                 NativeUI.CreateText(panel.transform, "Inventory", new Rect(0, 0, panelWidth, EquipmentHeaderHeight), 18);
