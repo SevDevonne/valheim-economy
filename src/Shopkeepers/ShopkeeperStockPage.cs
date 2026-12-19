@@ -71,7 +71,6 @@ namespace ValeriusYAMM
             }
 
             NativeUI.CreateText(root, "Stock", new Rect(600, 96, 92, 30), 16, null, NativeSecondaryText, TextAnchor.MiddleCenter);
-            NativeUI.CreateText(root, "Adjustment", new Rect(245, 96, 350, 30), 16, null, NativeSecondaryText, TextAnchor.MiddleCenter);
             NativeUI.CreateText(root, "Price", new Rect(700, 96, 114, 30), 16, null, NativeSecondaryText, TextAnchor.MiddleCenter);
             Transform content = CreateScrollView(root, new Rect(18, 129, 812, 279), 279, true,
                 wheelStep: ShopkeeperRowPitch, snapToChildRows: true).content;
