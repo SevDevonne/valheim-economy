@@ -109,6 +109,33 @@ namespace ValeriusYAMM
         private const float ShopFooterX = NativePanelPadding, ShopFooterWidth = 214f, ShopFooterY = 498f, ShopFooterHeight = NativeActionHeight;
         private const float ShopMinusX = 304f, ShopStepperWidth = 128f;
 
+        private static Amount CreateCoinPrice(Transform parent, long value, Rect rect)
+        {
+            Amount price = CreateAmount(parent, value, rect, Prefabs.Coins);
+            if (price.Icon != null)
+            {
+                const float iconSize = 18f;
+                NativeUI.SetRect(price.Icon.gameObject, new Rect(4, (rect.height - iconSize) / 2f, iconSize, iconSize));
+                NativeUI.SetRect(price.Label.gameObject, new Rect(26, 0, rect.width - 30, rect.height));
+                price.Label.alignment = TextAnchor.MiddleLeft;
+            }
+            return price;
+        }
+
+        private static void SetCoinBalance(Amount wallet, long value)
+        {
+            if (wallet == null) return;
+            wallet.Set(value);
+            if (wallet.Icon == null) return;
+            // Keep the icon and the value centered together with the same vertical midpoint.
+            const float iconSize = 20f, gap = 6f;
+            Rect bounds = wallet.Bounds;
+            float textWidth = Mathf.Min(wallet.Label.preferredWidth + 4f, bounds.width - iconSize - gap - 8f);
+            float left = (bounds.width - iconSize - gap - textWidth) / 2f;
+            NativeUI.SetRect(wallet.Icon.gameObject, new Rect(left, (bounds.height - iconSize) / 2f, iconSize, iconSize));
+            NativeUI.SetRect(wallet.Label.gameObject, new Rect(left + iconSize + gap, 0, textWidth, bounds.height));
+        }
+
         private void BuildShopPanel(Transform right)
         {
             _shopPanel = right;
@@ -250,8 +277,8 @@ namespace ValeriusYAMM
                 new Rect(ShopNameX, 0, ShopNameWidth, ShopRowHeight), 16, panel, italic: listing.Premium);
             Transform row = item.Content;
             GameObject details = NativeUI.CreatePanel(row, new Rect(0, 0, ShopRowWidth, ShopRowHeight), false);
-            Amount price = CreateAmount(details.transform, 0, new Rect(ShopPriceX - 4, 0,
-                ShopCoinX + 18 - (ShopPriceX - 4), ShopRowHeight), Prefabs.Coins);
+            Amount price = CreateCoinPrice(details.transform, 0, new Rect(ShopPriceX - 4, 0,
+                ShopCoinX + 18 - (ShopPriceX - 4), ShopRowHeight));
             Text unavailable = NativeUI.CreateText(row, "(Temporarily Unavailable)", new Rect(ShopPriceX, 0, ShopRowWidth - ShopPriceX - 8, ShopRowHeight), 14, null, NativeSecondaryText, TextAnchor.MiddleRight);
             unavailable.fontStyle = FontStyle.Italic;
             unavailable.gameObject.SetActive(false);
@@ -391,7 +418,7 @@ namespace ValeriusYAMM
             bool canBuy = hasSelection && cost > 0 && canAfford && fits && cost <= int.MaxValue && canEditCart;
             SetButtonEnabled(_nativeCartButton, canBuy);
             SetButtonEnabled(_nativeCartReset, hasSelection && canEditCart);
-            _nativeWallet?.Set(RestrictionsRemoved ? balance : (long)balance - cost);
+            SetCoinBalance(_nativeWallet, RestrictionsRemoved ? balance : (long)balance - cost);
             if (_navigation.Has(MenuDialog.Cart))
             {
                 SetButtonEnabled(_nativeCartConfirm, (RestrictionsRemoved || _cartTotal + Postage <= balance) && !CheckoutBusy && CanPayPostage && CanFitCart(_cartOrders));

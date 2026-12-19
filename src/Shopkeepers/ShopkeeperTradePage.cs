@@ -78,7 +78,7 @@ namespace ValeriusYAMM
                 var orders = ShopkeeperOrders(state);
                 long cost = ShopkeeperCartTotal(orders);
                 total.Set(cost);
-                wallet.Set(balance - cost);
+                SetCoinBalance(wallet, (long)balance - cost);
                 SetButtonEnabled(reset, orders.Length != 0 && ShopkeeperAssetsReady);
                 bool valid = ValidateShopkeeperCart(state, orders, out string error);
                 SetButtonEnabled(buy, ShopkeeperAssetsReady && valid);
@@ -95,11 +95,12 @@ namespace ValeriusYAMM
                     new Rect(4, 4 + i * ShopkeeperRowPitch, ShopkeeperRowWidth, 40),
                     new Rect(7, 4, NativeItemIconSize, NativeItemIconSize),
                     new Rect(47, 0, 153, 40), 16, root);
-                CreateAmount(row.Content, listing.SellPrice, new Rect(205, 4, 87, 32), Prefabs.Coins);
+                var price = CreateCoinPrice(row.Content, listing.SellPrice, new Rect(458, 4, 87, 32));
                 if (listing.Stock <= 0)
                 {
                     row.SetDimmed(true);
-                    var soldOut = NativeUI.CreateText(row.Content, "Sold out", new Rect(300, 0, 475, 40), 16,
+                    price.SetDimmed(true);
+                    var soldOut = NativeUI.CreateText(row.Content, "Sold out", new Rect(556, 0, 223, 40), 16,
                         null, NativeSecondaryText, TextAnchor.MiddleCenter);
                     soldOut.fontStyle = FontStyle.Italic;
                     continue;
@@ -129,7 +130,7 @@ namespace ValeriusYAMM
                 }
 
                 slider = CreateSignedSlider(row.Content, Select, quantity, 0, Math.Max(1, maximum),
-                    new Rect(303, 8, 244, 24), selectableMaximum: maximum, complete: maximum == 0,
+                    new Rect(205, 8, 244, 24), selectableMaximum: maximum, complete: maximum == 0,
                     formatCaption: v => v.ToString("N0") + "/" + maximum.ToString("N0"),
                     tooltipParent: root, artwork: buy.targetGraphic as Image);
                 selector = CreateQuantitySelector(row.Content, Select, quantity, 0, maximum,

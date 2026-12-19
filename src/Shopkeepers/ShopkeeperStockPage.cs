@@ -57,9 +57,9 @@ namespace ValeriusYAMM
             bool ready = ShopkeeperAssetsReady && !StockBatchBusy;
             var search = MerchantField(root, _playerSearch ?? "", new Rect(18, 52, 350, 34), placeholder: "Filter");
             // Earnings, collection, and the stock filter share one toolbar.
-            var earnings = CreateItemRowContent(root, Prefabs.Coins, "Earnings", new Rect(378, 49, 320, 40),
-                new Rect(7, 4, NativeItemIconSize, NativeItemIconSize), new Rect(47, 0, 125, 40), 18, root);
-            NativeUI.CreateText(earnings.Content, state.Coins.ToString("N0"), new Rect(176, 3, 136, 34), 18, null, Color.white, TextAnchor.MiddleRight);
+            var earnings = CreateItemRowContent(root, Prefabs.Coins, "Earnings", new Rect(378, 52, 320, 34),
+                new Rect(174, 7, 20, 20), new Rect(12, 0, 130, 34), 18, root);
+            NativeUI.CreateText(earnings.Content, state.Coins.ToString("N0"), new Rect(200, 0, 112, 34), 18, null, Color.white, TextAnchor.MiddleLeft);
             if (state.Coins > 0)
             {
                 NativeUI.CreateButton(root, () =>
@@ -70,9 +70,7 @@ namespace ValeriusYAMM
                     ready && Math.Min(state.Coins, ShopkeeperReceiveCapacity(Prefabs.Coins)) > 0);
             }
 
-            NativeUI.CreateText(root, "Stock", new Rect(600, 96, 92, 30), 16, null, NativeSecondaryText, TextAnchor.MiddleCenter);
-            NativeUI.CreateText(root, "Price", new Rect(700, 96, 114, 30), 16, null, NativeSecondaryText, TextAnchor.MiddleCenter);
-            Transform content = CreateScrollView(root, new Rect(18, 129, 812, 279), 279, true,
+            Transform content = CreateScrollView(root, new Rect(18, 94, 812, 314), 314, true,
                 wheelStep: ShopkeeperRowPitch, snapToChildRows: true).content;
             ScrollView scroll = content.parent.GetComponent<ScrollView>();
             var empty = NativeUI.CreateText(content, "", new Rect(8, 8, 776, 36), 17, null, NativeSecondaryText, TextAnchor.MiddleCenter);
@@ -113,7 +111,7 @@ namespace ValeriusYAMM
                     new Rect(4, 4 + i * ShopkeeperRowPitch, ShopkeeperRowWidth, 40),
                     new Rect(7, 4, NativeItemIconSize, NativeItemIconSize), new Rect(47, 0, 178, 40), 17, root);
                 var stockText = NativeUI.CreateText(row.Content, ((long)stock + shownDelta).ToString("N0"),
-                    new Rect(582, 0, 91, 40), 16, null, Color.white, TextAnchor.MiddleCenter);
+                    new Rect(582, 0, 78, 40), 16, null, Color.white, TextAnchor.MiddleCenter);
                 bool adjustable = ready && supported && (min != 0 || cap != 0);
                 SliderControl slider = null;
                 Button minus = null, plus = null;
@@ -139,7 +137,8 @@ namespace ValeriusYAMM
                 plus = CreateIncrementButton(row.Content, () => Select(
                     ZInput.GetKey(KeyCode.LeftShift) || ZInput.GetKey(KeyCode.RightShift) ? cap : draft.Delta + 1),
                     new Rect(538, 5, 30, 30), adjustable && shownDelta < cap);
-                var field = MerchantField(row.Content, draft.Price ?? price.ToString(), new Rect(684, 5, 98, 30), true);
+                var field = MerchantField(row.Content, draft.Price ?? price.ToString(), new Rect(687, 5, 92, 30), true);
+                CreateItemIcon(row.Content, Prefabs.Coins, new Rect(665, 11, 18, 18));
                 field.interactable = ready && supported;
                 field.onValueChanged.AddListener(value =>
                 {
