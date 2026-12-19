@@ -39,6 +39,22 @@ namespace ValeriusYAMM
             return true;
         }
 
+        internal static void ResumePackedRemovals()
+        {
+            if (Plugin.State == null || !EnsureIndex()) return;
+            foreach (var id in Merchants.ToArray())
+            {
+                var data = _manager.GetZDO(id);
+                if (data == null || !data.IsValid()) continue;
+                var record = Plugin.State.MerchantRecord(ShopkeeperIdentity.Read(data));
+                if (record == null || !record.Packed || record.Owner != data.GetLong(ZDOVars.s_creator, 0L) ||
+                    !IsUnique(data, record.Key, record.LegacyKey) ||
+                    Plugin.Instance == null || !Plugin.Instance.PackShopkeeper(data)) continue;
+                data.SetOwner(ZDOMan.GetSessionID());
+                _manager.DestroyZDO(data);
+            }
+        }
+
         internal static bool TryHasMerchant(long player, out bool owned, bool refresh = false)
         {
             owned = false;
@@ -83,7 +99,8 @@ namespace ValeriusYAMM
             {
                 string name = ShopkeeperNames.DefaultName(playerName, ordinal);
                 if (!ShopkeeperNames.IsReserved(name) && !occupied.Contains(name) &&
-                    !Plugin.State.DefaultShopkeeperNameTaken(name, player)) return name;
+                    !Plugin.State.DefaultShopkeeperNameTaken(name, player) &&
+                    !Plugin.State.PackedNameTaken(name, player)) return name;
             }
             return null;
         }
@@ -94,7 +111,8 @@ namespace ValeriusYAMM
         {
             if (merchant == null || Plugin.State == null || !EnsureIndex()) return "Unable to check name. Try again.";
             long player = merchant.GetLong(ZDOVars.s_creator, 0L);
-            if (ShopkeeperNames.IsReserved(name) || Plugin.State.DefaultShopkeeperNameTaken(name, player))
+            if (ShopkeeperNames.IsReserved(name) || Plugin.State.DefaultShopkeeperNameTaken(name, player) ||
+                Plugin.State.PackedNameTaken(name, player))
                 return "That trader name is reserved.";
             if (ShopkeeperNames.Placeholder(name)) return "Enter a unique Shopkeeper name.";
             ExpireNameReservations();
@@ -161,13 +179,16 @@ namespace ValeriusYAMM
         }
 
         // Called immediately after vanilla assigns the creator, including server-side placement.
-        internal static void RegisterPlaced(ZDO data)
+        internal static bool RegisterPlaced(ZDO data)
         {
             if (data == null || data.GetLong(ZDOVars.s_creator, 0L) == 0L ||
-                !EnsureIndex() || data.GetPrefab() != PrefabHash) return;
+                !EnsureIndex() || data.GetPrefab() != PrefabHash || Plugin.Instance == null) return false;
+            if (string.IsNullOrEmpty(ShopkeeperIdentity.Read(data)) && string.IsNullOrEmpty(data.GetString(ShopkeeperIdentity.AuthorityKey)) &&
+                !Plugin.Instance.RestorePackedShopkeeper(data)) return false;
             ShopkeeperIdentity.AssignNew(data);
             Track(data);
-            Plugin.Instance?.NotifyShopkeeperPlaced(data);
+            Plugin.Instance.NotifyShopkeeperPlaced(data);
+            return true;
         }
 
         private static void Track(ZDO data)
@@ -205,14 +226,20 @@ namespace ValeriusYAMM
         [HarmonyPatch(typeof(ZDOMan), "HandleDestroyedZDO")]
         private static class RemovedPrefab
         {
-            private static void Prefix(ZDOMan __instance, ZDOID uid, out bool __state)
+            private static bool Prefix(ZDOMan __instance, ZDOID uid, out bool __state)
             {
-                __state = __instance.GetZDO(uid)?.GetPrefab() == PrefabHash;
+                var data = __instance.GetZDO(uid);
+                __state = data != null && data.GetPrefab() == PrefabHash;
+                if (!__state || data.GetLong(ZDOVars.s_creator, 0L) == 0L || ZNet.instance == null ||
+                    !ZNet.instance.IsServer()) return true;
+                if (Plugin.Instance != null && Plugin.Instance.PackShopkeeper(data)) return true;
+                __state = false;
+                return false;
             }
 
             private static void Postfix(ZDOMan __instance, ZDOID uid, bool __state)
             {
-                if (__instance == _manager)
+                if (__instance == _manager && __instance.GetZDO(uid) == null)
                 {
                     Merchants.Remove(uid);
                     foreach (var name in NameReservations.Where(pair => pair.Value.Merchant == uid).Select(pair => pair.Key).ToArray())
@@ -241,7 +268,8 @@ namespace ValeriusYAMM
                     return "You already have a Shopkeeper.\nLocation: X: " +
                         Mathf.RoundToInt(position.x) + ", Z: " + Mathf.RoundToInt(position.z);
                 }
-                return _placementPending ? "Placing Shopkeeper..." : "Checking Shopkeeper ownership...";
+                return _placementPending ? (_removingShopkeeper.IsNone() ? "Placing Shopkeeper..." : "Moving Shopkeeper...") :
+                    "Checking Shopkeeper ownership...";
             }
         }
 
@@ -253,6 +281,7 @@ namespace ValeriusYAMM
             ShopkeeperMapPins.Reset();
             _ownedShopkeepers = null;
             _placementWorld = _placementPlayer = _placementToken = 0L;
+            _removingShopkeeper = ZDOID.None;
             _placementAvailable = _placementPending = false;
             _nextPlacementQuery = 0f;
         }
@@ -291,6 +320,7 @@ namespace ValeriusYAMM
                 _ownedShopkeepers = null;
                 _placementWorld = WorldUid;
                 _placementPlayer = id;
+                _removingShopkeeper = ZDOID.None;
                 _placementToken = 0;
                 _placementPending = _placementAvailable = false;
                 _nextPlacementQuery = 0f;
@@ -336,6 +366,7 @@ namespace ValeriusYAMM
         {
             if (player == null || player != Player.m_localPlayer || !ShopkeeperAvailable ||
                 !ShopkeeperPlacementAvailable) return false;
+            _removingShopkeeper = ZDOID.None;
             if (!RemoteClient)
             {
                 if (!ShopkeeperOwnership.TryHasMerchant(player.GetPlayerID(), out bool owned, refresh: true) || owned)
@@ -364,11 +395,16 @@ namespace ValeriusYAMM
 
         private void HandleShopkeeperPlacement(ZNetPeer peer, long player, long token, string encoded, int operation, bool admin)
         {
-            if (token <= 0 || (operation != 0 && operation != 1)) return;
+            if (token <= 0 || (operation != 0 && operation != 1 && operation != 2)) return;
             bool available = (State.ShopkeeperUnlocked || admin) &&
                 ShopkeeperOwnership.TryHasMerchant(player, out bool owned, refresh: operation == 1) && !owned;
             string message = "";
-            if (operation == 1)
+            if (operation == 2)
+            {
+                message = RemoveRemoteShopkeeper(peer, player, encoded);
+                available = false; // The ZDO is removed by the next network update.
+            }
+            else if (operation == 1)
             {
                 if (!available) message = "Shopkeeper already placed or not unlocked.";
                 else if (!TryShopkeeperPeer(peer, player, out var origin) || encoded.Length > 64 ||
@@ -415,6 +451,9 @@ namespace ValeriusYAMM
                                     var merchant = placed.GetComponent<ShopkeeperInteraction>();
                                     if (merchant == null || !merchant.AssignBuilder(player, info.m_userInfo.m_id, info.m_name))
                                     {
+                                        if (string.IsNullOrEmpty(ShopkeeperIdentity.Read(view.GetZDO())) &&
+                                            string.IsNullOrEmpty(view.GetZDO().GetString(ShopkeeperIdentity.AuthorityKey)))
+                                            view.GetZDO().Set(ZDOVars.s_creator, 0L);
                                         view.Destroy();
                                         message = "Shopkeeper ownership could not be assigned.";
                                     }
@@ -473,7 +512,10 @@ namespace ValeriusYAMM
             _nextPlacementQuery = Time.unscaledTime + 3f;
             ShopkeeperUnlock.RefreshPlacementUI();
             if (!string.IsNullOrEmpty(message))
+            {
+                _removingShopkeeper = ZDOID.None;
                 Player.m_localPlayer?.Message(MessageHud.MessageType.Center, message);
+            }
         }
     }
 

@@ -129,6 +129,7 @@ namespace ValeriusYAMM
                 _snapshotCache.Clear();
                 _worldNotices.Clear();
                 _pending.Clear();
+                ShopkeeperOwnership.ResumePackedRemovals();
                 bool resetCooldowns = State.ResetCooldownsForConfig(ContractCooldownMinutes.Value);
                 if (marketModeChanged || resetCooldowns || initializedPremiumOffers || restoredReservations || unlockedMailbox || unlockedShopkeeper || normalizedStock)
                 {

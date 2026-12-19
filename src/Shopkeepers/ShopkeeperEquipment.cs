@@ -12,7 +12,7 @@ namespace ValeriusYAMM
     // in the persistent merchant ZDO; the VisEquipment keys are only its visual projection.
     internal static class ShopkeeperEquipment
     {
-        private static readonly VisSlot[] Slots =
+        internal static readonly VisSlot[] Slots =
         {
             VisSlot.Chest, VisSlot.Legs, VisSlot.Helmet, VisSlot.Shoulder, VisSlot.Utility,
             VisSlot.HandRight, VisSlot.HandLeft, VisSlot.BackRight, VisSlot.BackLeft
@@ -21,15 +21,7 @@ namespace ValeriusYAMM
         private static readonly MethodInfo InventoryChanged = AccessTools.Method(typeof(Inventory), "Changed",
             new[] { typeof(bool), typeof(bool) });
 
-        private static string Key(VisSlot slot) => "YAMM_ShopkeeperEquipment_" + (int)slot;
-
-        internal static bool HasItems(ZDO data)
-        {
-            if (data == null) return false;
-            foreach (var slot in Slots)
-                if (data.GetByteArray(Key(slot))?.Length > 0) return true;
-            return false;
-        }
+        internal static string Key(VisSlot slot) => "YAMM_ShopkeeperEquipment_" + (int)slot;
 
         private static bool TrySlot(ItemDrop.ItemData item, GameObject prefab, out VisSlot slot)
         {

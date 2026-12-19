@@ -137,7 +137,8 @@ namespace ValeriusYAMM
             if (token <= 0) return;
             string error;
             if (name.Length > 128 || !TryShopkeeperPeer(peer, player, out var position) ||
-                !ResolveShopkeeper(id, out var data) || data.GetLong(ZDOVars.s_creator, 0L) != player ||
+                !ResolveShopkeeper(id, out var data) || ShopkeeperIsBeingRemoved(data) ||
+                data.GetLong(ZDOVars.s_creator, 0L) != player ||
                 !((position - data.GetPosition()).sqrMagnitude <= MerchantAccess.InteractionRangeSquared))
                 error = "Unable to check name. Try again.";
             else if (!EnsureShopkeeperDefaultName(player, peer.m_playerName))

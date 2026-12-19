@@ -35,7 +35,8 @@ namespace ValeriusYAMM
         internal bool InRange(Player player) => Valid && player != null && !player.IsDead() &&
             (player.transform.position - transform.position).sqrMagnitude <= MerchantAccess.InteractionRangeSquared;
 
-        internal bool CanEdit => InRange(Player.m_localPlayer) && IsOwner(Player.m_localPlayer) && View.IsOwner();
+        private bool BeingRemoved => Plugin.Instance?.ShopkeeperIsBeingRemoved(Data) == true;
+        internal bool CanEdit => InRange(Player.m_localPlayer) && IsOwner(Player.m_localPlayer) && View.IsOwner() && !BeingRemoved;
 
         // Vanilla calls IPlaced.OnPlaced on the actual newly placed instance.
         // Shopkeeper ownership is mandatory even if a build tool disables ordinary piece attribution.
@@ -60,8 +61,7 @@ namespace ValeriusYAMM
             }
             if (string.IsNullOrEmpty(Data.GetString(NameKey)))
                 Data.Set(NameKey, Plugin.State.DefaultShopkeeperName(builder));
-            ShopkeeperOwnership.RegisterPlaced(Data);
-            return Creator == builder;
+            return ShopkeeperOwnership.RegisterPlaced(Data) && Creator == builder;
         }
 
         public void OnPlaced()
@@ -69,7 +69,15 @@ namespace ValeriusYAMM
             var player = Player.m_localPlayer;
             if (player == null || !Valid || !View.IsOwner() || ZNet.instance == null || !ZNet.instance.IsServer()) return;
             if (!AssignBuilder(player.GetPlayerID(), PlatformManager.DistributionPlatform.LocalUser.PlatformUserID, player.GetPlayerName()))
+            {
                 Plugin.Log.LogError("Could not give the newly placed shopkeeper to its builder.");
+                if (Valid && string.IsNullOrEmpty(ShopkeeperIdentity.Read(Data)) &&
+                    string.IsNullOrEmpty(Data.GetString(ShopkeeperIdentity.AuthorityKey)))
+                {
+                    Data.Set(ZDOVars.s_creator, 0L);
+                    View.Destroy();
+                }
+            }
         }
 
         public string GetHoverName() => MerchantName;
@@ -87,7 +95,7 @@ namespace ValeriusYAMM
         public bool Interact(Humanoid human, bool hold, bool alt)
         {
             if (hold || !(human is Player player) || player != Player.m_localPlayer) return false;
-            if (!InRange(player) || Plugin.Instance == null) return false;
+            if (!InRange(player) || Plugin.Instance == null || BeingRemoved) return false;
 
             if (Creator == 0L)
             {
@@ -170,8 +178,7 @@ namespace ValeriusYAMM
                 __result &= merchant.IsOwner(Player.m_localPlayer) &&
                     ShopkeeperState.TryRead(merchant, out var state) && state.Coins == 0 &&
                     state.Listings.TrueForAll(row => row.Stock == 0) &&
-                    !ShopkeeperEquipment.HasItems(merchant.Data) &&
-                    (Plugin.Instance == null || Plugin.Instance.ShopkeeperRemovalAllowed(merchant));
+                    Plugin.Instance != null && Plugin.Instance.ShopkeeperRemovalAllowed(merchant);
             }
         }
     }

@@ -12,9 +12,13 @@ namespace ValeriusYAMM
         public long Owner { get; set; }
         // Retained only to recover an interrupted legacy migration.
         public string LegacyKey { get; set; }
+        public bool Packed { get; set; }
+        public string PackedName { get; set; }
+        public string PackedAppearance { get; set; }
 
         internal ShopkeeperLedgerRecord Copy() => new ShopkeeperLedgerRecord
-        { Key = Key, Ledger = Ledger, Owner = Owner, LegacyKey = LegacyKey };
+        { Key = Key, Ledger = Ledger, Owner = Owner, LegacyKey = LegacyKey,
+            Packed = Packed, PackedName = PackedName, PackedAppearance = PackedAppearance };
     }
 
     public partial class EconomyState
@@ -38,8 +42,9 @@ namespace ValeriusYAMM
         internal void SetMerchantLedger(string key, string ledger)
         {
             var previous = _shopkeeperLedgers[key];
-            _shopkeeperLedgers[key] = new ShopkeeperLedgerRecord
-            { Key = key, Owner = previous.Owner, LegacyKey = previous.LegacyKey, Ledger = ledger };
+            var updated = previous.Copy();
+            updated.Ledger = ledger;
+            _shopkeeperLedgers[key] = updated;
         }
 
         internal void CreateMerchantLedger(string id, long owner, string ledger, string legacy)
@@ -47,6 +52,22 @@ namespace ValeriusYAMM
             _shopkeeperLedgers.Add(id, new ShopkeeperLedgerRecord
             { Key = id, Owner = owner, Ledger = ledger, LegacyKey = legacy });
             if (!string.IsNullOrEmpty(legacy)) _shopkeeperLedgers.Remove(legacy);
+        }
+
+        internal ShopkeeperLedgerRecord[] PackedMerchants(long owner) =>
+            _shopkeeperLedgers.Values.Where(record => record.Owner == owner && record.Packed).Take(2).ToArray();
+
+        internal bool PackedNameTaken(string name, long owner) =>
+            _shopkeeperLedgers.Values.Any(record => record.Packed && record.Owner != owner &&
+                ShopkeeperNames.Same(record.PackedName, name));
+
+        internal void SetPackedMerchant(string key, bool packed, string name, string appearance)
+        {
+            var updated = _shopkeeperLedgers[key].Copy();
+            updated.Packed = packed;
+            updated.PackedName = name;
+            updated.PackedAppearance = appearance;
+            _shopkeeperLedgers[key] = updated;
         }
 
         internal ShopkeeperLedgerRecord[] MigratedMerchants(string legacy) =>
@@ -113,7 +134,7 @@ namespace ValeriusYAMM
             var record = State.MerchantRecord(key);
             if (record != null)
             {
-                if (record.Owner != owner ||
+                if (record.Packed || record.Owner != owner ||
                     (!string.IsNullOrEmpty(authority) && authority != key && authority != record.LegacyKey) ||
                     !ShopkeeperOwnership.IsUnique(zdo, key, record.LegacyKey) ||
                     !ShopkeeperState.TryDecode(record.Ledger, out ledger)) return false;
@@ -130,7 +151,7 @@ namespace ValeriusYAMM
                 var migrated = State.MigratedMerchants(legacy);
                 if (migrated.Length > 0)
                 {
-                    if (migrated.Length != 1 || State.MerchantRecord(legacy) != null || migrated[0].Owner != owner ||
+                    if (migrated.Length != 1 || State.MerchantRecord(legacy) != null || migrated[0].Packed || migrated[0].Owner != owner ||
                         !ShopkeeperOwnership.IsUnique(zdo, migrated[0].Key, legacy) ||
                         !ShopkeeperState.TryDecode(migrated[0].Ledger, out ledger)) return false;
                     key = migrated[0].Key;
@@ -149,7 +170,7 @@ namespace ValeriusYAMM
             var oldRecord = State.MerchantRecord(legacy);
             if (oldRecord != null)
             {
-                if (!ShopkeeperState.TryDecode(oldRecord.Ledger, out ledger)) return false;
+                if (oldRecord.Packed || !ShopkeeperState.TryDecode(oldRecord.Ledger, out ledger)) return false;
             }
             else
             {
@@ -831,11 +852,9 @@ namespace ValeriusYAMM
         internal bool ShopkeeperRemovalAllowed(ShopkeeperInteraction merchant)
         {
             if (merchant == null || !merchant.Valid) return false;
-            if (_shopkeeperToken != 0 && _shopkeeper == merchant) return false;
+            if ((_shopkeeperToken != 0 || _shopkeeperNameToken != 0) && _shopkeeper == merchant) return false;
             if (RemoteClient || !World.IsHost(WorldUid)) return true;
-            if (!LoadShopkeeperLedger(merchant.Data, out string key, out var ledger) ||
-                _pending.Values.Any(tx => tx.ShopkeeperKey == key)) return false;
-            return ledger.Coins == 0 && ledger.Listings.All(row => row.Stock == 0);
+            return CanPackShopkeeper(merchant.Data, out _, out _);
         }
 
         private void ResetShopkeeperNetwork()
