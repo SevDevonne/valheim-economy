@@ -136,31 +136,14 @@ namespace ValeriusYAMM
             NativeUI.SetRect(wallet.Label.gameObject, new Rect(left + iconSize + gap, 0, textWidth, bounds.height));
         }
 
-        private static string ShopCartError<T>(IEnumerable<T> orders, Func<T, string> validateOrder,
-            params Func<string>[] validateCart)
-        {
-            foreach (T order in orders)
-            {
-                string error = validateOrder(order);
-                if (error != null) return error;
-            }
-            foreach (var validate in validateCart)
-            {
-                string error = validate();
-                if (error != null) return error;
-            }
-            return null;
-        }
-
-        private static bool RefreshShopCartControls(Amount total, Amount wallet, Button reset, Button buy,
-            long cost, int balance, bool hasSelection, bool canEdit, bool affordable,
+        private bool RefreshShopCartControls(long cost, int balance, bool hasSelection, bool canEdit, bool affordable,
             Func<bool> fitsInventory, bool validTotal, bool free = false)
         {
-            bool fits = !hasSelection || !affordable || fitsInventory();
-            total?.Set(free ? 0 : cost);
-            SetCoinBalance(wallet, free ? balance : (long)balance - cost);
-            SetButtonEnabled(reset, hasSelection && canEdit);
-            SetButtonEnabled(buy, hasSelection && canEdit && affordable && fits && validTotal);
+            bool fits = !hasSelection || !affordable || fitsInventory == null || fitsInventory();
+            _nativeCartSummary?.Set(free ? 0 : cost);
+            SetCoinBalance(_nativeWallet, free ? balance : (long)balance - cost);
+            SetButtonEnabled(_nativeCartReset, hasSelection && canEdit);
+            SetButtonEnabled(_nativeCartButton, hasSelection && canEdit && affordable && fits && validTotal);
             return fits;
         }
 
@@ -508,8 +491,7 @@ namespace ValeriusYAMM
             bool canEditCart = !CheckoutBusy && !_navigation.Has(MenuDialog.Cart);
             bool hasSelection = amount > 0;
             bool canAfford = RestrictionsRemoved || cost <= balance;
-            _cartInventoryBlocked = !RefreshShopCartControls(_nativeCartSummary, _nativeWallet,
-                _nativeCartReset, _nativeCartButton, cost, balance, hasSelection, canEditCart,
+            _cartInventoryBlocked = !RefreshShopCartControls(cost, balance, hasSelection, canEditCart,
                 canAfford, () => CanFitCart(SelectedCart(out _)), cost > 0 && cost <= int.MaxValue,
                 RestrictionsRemoved);
             if (_navigation.Has(MenuDialog.Cart))
@@ -542,34 +524,33 @@ namespace ValeriusYAMM
                 RefreshCartFooter();
                 return;
             }
-            bool paymentChanged = false;
-            string error = ShopCartError(selected, order =>
+            foreach (CartOrder order in selected)
             {
                 PurchaseStatus status = CheckPurchase(order.Listing, order.Quantity, out _);
-                return status == PurchaseStatus.Ready ? null : PurchaseMessage(status);
-            }, () =>
+                if (status == PurchaseStatus.Ready) continue;
+                BuyFeedback(PurchaseMessage(status));
+                return;
+            }
+            if (!RestrictionsRemoved)
             {
                 GameObject coin = ObjectDB.instance == null ? null : ObjectDB.instance.GetItemPrefab(Prefabs.Coins);
                 ItemDrop drop = coin == null ? null : coin.GetComponent<ItemDrop>();
-                paymentChanged = !RestrictionsRemoved && (drop == null || drop.m_itemData == null || Player.m_localPlayer == null ||
-                    CountLocal(Player.m_localPlayer.GetInventory(), drop.m_itemData.m_shared.m_name) < total);
-                return paymentChanged ? "Not enough coins." : null;
-            }, () => CanFitCart(selected) ? null : InventorySpaceMessage);
-            if (error != null)
+                if (drop == null || drop.m_itemData == null || Player.m_localPlayer == null ||
+                    CountLocal(Player.m_localPlayer.GetInventory(), drop.m_itemData.m_shared.m_name) < total)
+                {
+                    RefreshCartFooter();
+                    return;
+                }
+            }
+            if (!CanFitCart(selected))
             {
-                if (paymentChanged) RefreshCartFooter();
-                else BuyFeedback(error);
+                BuyFeedback(InventorySpaceMessage);
                 return;
             }
-            SetCartConfirmation(selected, total);
-        }
-
-        private void SetCartConfirmation(List<CartOrder> selected, long total)
-        {
             _cartOrders.Clear();
             _cartOrders.AddRange(selected);
             _cartTotal = total;
-            _navigation.Set(MenuDialog.Cart, selected.Count > 0);
+            _navigation.Set(MenuDialog.Cart, true);
         }
 
         private void BuildNativeCartConfirmation(Transform root)

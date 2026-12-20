@@ -124,8 +124,7 @@ namespace ValeriusYAMM
             long cost = ShopkeeperCartTotal(orders);
             int balance = Plugin.CountQuantityLedgerItems(Player.m_localPlayer.GetInventory(), Prefabs.Coins);
             bool valid = ValidateShopkeeperCart(_shopkeeperTradeState, orders, out string error);
-            RefreshShopCartControls(_nativeCartSummary, _nativeWallet, _nativeCartReset, _nativeCartButton,
-                cost, balance, orders.Length != 0, ShopkeeperAssetsReady, true, () => valid, true);
+            RefreshShopCartControls(cost, balance, orders.Length != 0, ShopkeeperAssetsReady, valid, null, true);
             _shopkeeperTradeFeedback.text = orders.Length == 0 || valid ? "" : error;
         }
 
@@ -156,23 +155,21 @@ namespace ValeriusYAMM
             if (orders.Length > TransferLimits.MaximumItemTypes)
             { error = "Too many different items in one purchase."; return false; }
             long cost = ShopkeeperCartTotal(orders);
-            error = ShopCartError(orders, order =>
+            foreach (var order in orders)
             {
                 var row = state.Find(order.Prefab);
-                return row == null || row.SellPrice <= 0 || row.SellPrice != order.Price ||
+                if (row == null || row.SellPrice <= 0 || row.SellPrice != order.Price ||
                     order.Prefab == Prefabs.Coins || order.Prefab.Length > 100 ||
-                    order.Quantity <= 0 || order.Quantity > row.Stock || !Plugin.SupportsQuantityLedger(order.Prefab)
-                    ? "Stock or price changed." : null;
-            }, () =>
-            {
-                var inventory = Player.m_localPlayer?.GetInventory();
-                return inventory == null || cost > Plugin.CountQuantityLedgerItems(inventory, Prefabs.Coins)
-                    ? "Not enough coins." : null;
-            }, () => cost > ShopkeeperState.MaxAmount - state.Coins ? "Merchant earnings are full." : null,
-                () => CanReceiveShopkeeper(orders.Select(o => o.Prefab).ToArray(), orders.Select(o => o.Quantity).ToArray())
-                    ? null : InventorySpaceMessage);
-            if (error != null) return false;
-            error = "";
+                    order.Quantity <= 0 || order.Quantity > row.Stock || !Plugin.SupportsQuantityLedger(order.Prefab))
+                { error = "Stock or price changed."; return false; }
+            }
+            var inventory = Player.m_localPlayer?.GetInventory();
+            if (inventory == null || cost > Plugin.CountQuantityLedgerItems(inventory, Prefabs.Coins))
+            { error = "Not enough coins."; return false; }
+            if (cost > ShopkeeperState.MaxAmount - state.Coins)
+            { error = "Merchant earnings are full."; return false; }
+            if (!CanReceiveShopkeeper(orders.Select(o => o.Prefab).ToArray(), orders.Select(o => o.Quantity).ToArray()))
+            { error = InventorySpaceMessage; return false; }
             return true;
         }
 
