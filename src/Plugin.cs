@@ -42,6 +42,9 @@ namespace ValeriusYAMM
             RegisterSnapshotRpc();
             MerchantGeneration.Initialize();
             RegisterEconomyAdminCommands();
+#if DEBUG
+            RegisterPurchaseTests();
+#endif
             RegisterCommercePages();
             RegisterDevelopmentPage();
             RegisterLeaderboardPage();

@@ -1,0 +1,64 @@
+- all merchants supply a count and a location when the find command is run for them.
+- a merchant can be renamed, have their gender changed, have their beard changed, their skin tone changed, hair tone changed, hair brightness changed. 
+- items that are equippable must show up. unequippable items include items the player currently has equipped
+- clicking another item when one is equipped replaced it with that item and returns it to the player inventory. 
+- equipping an item removes it from the player inventory
+- removing an item replaces it with the merchants default clothing and shopkeepers default clothing. 
+- after saving, logging out and then logging back in, the changes to the merchant are persistent. 
+- changes to the merchant show up in multiplayer. 
+- a 3d model of the merchant appears
+- a 3d model of the merchant is updated real time with changes
+- the reset button resets unsaved changes
+- the reset to default button resets the merchant back to default (merchant only)
+- escape closes menus and selects accept if given the a choice
+- clicking the x button closes menus if available
+- merchant names are always protected, other names are protected on a first come, first serve basis, duplicate default names follow the 'the second' the 'third' approach. 
+- tooltips appear when inventory items are hovered over
+- typing in the name text field doesnt cause in-game interactions to occur (such as m openeing the map, numbers openeing stuff, etc)
+- contributions on bounties acan be adjusted
+- bounties can be completed
+- adjusting contributions correctly reads required amounts and player inventory amounts
+- adjusting contributions correctly changes the amount of items in the contribution menu and in the player inventory
+- partial contributions are persistent when the game is saved, logged out and then logged back in
+- the refresh button resets materials in the cart
+- adding materials to the cart correctly updates the total and coin balance at the top
+- the coin balance at the top shows a negative value when the cart value exceeds available coins and the buy button becomes disabled.
+- there is feedback as to why the buy button is disabled
+- buying materials correctly removes coins from the players inventory and adds relevant items
+- buy transactions occur atomically
+- the bounty and shop menu can be opened
+- the merchant editor menu can eb opened
+- the development table menu can be opened
+- the defeat x updates when worldkey is set
+- a player can only remove their own contributions to development
+- the construction prefab is shown when upgrade is pressed
+- the next blueprint is shown after the construction timer runs out
+- the merchant's bounty and shop menu updates as per the new tier
+- item frames and plants such as turnips cant be interacted with
+- beds cant be interacted with
+- items are spawned with -1/-1 health
+- the leaderboard can be opened
+- the leaderboard updates based on player activity
+- the player merchant cannot be accessed from the menu until unlocked
+- the player merchant can be accesssed from the hammer menu once unlocked
+- the player merchant's limit's are respected when placing
+- the player merchant's name and appearance and invewntory and so on can be edited like the merchant
+- the player merchant trade menu can be opened by the owner
+- items can be added and removed
+- items can have their price set
+- added items and prices are persistent between save, log out and log in
+- non-player merchants can only have their appearance edited in debug mode
+- players can't edit shopkeepers they cant own
+- players can buy goods from other shopkeepers and it correctly removes coins and adds items
+- transactions are correctly stored in the ledger
+- coins are correctly allocated when collected
+- sold out items are shown as out of stock
+- the munin mailbox is only placable when unlocked
+- the munin mailbox can be opened
+- only merchants that are also tier 7 are shown and owned player merchants
+- mail can be sent and it includes postage
+- the correct items are removed when sending mail
+- munin leaves the mailbox when mail is sent and returns when mail comes back, remaining until mail is empty and teleporting to the nearest mailbox
+- collecting mail correctly adds items
+- there is feedback if the player's inventory is full in the mail menu
+- there is feedback if the player's inventory is full in the bountry contributions menu, development contributions menu and the shop menu when transactions will result in capacities being exceeded and the buy / contribute button becomes greyed out. 
