@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace ValeriusYAMM
 {
@@ -80,7 +79,7 @@ namespace ValeriusYAMM
         internal static bool Bounded(int n) => n >= 0 && n <= MaxAmount;
 
         internal static ItemDrop Item(string prefab) =>
-            ObjectDB.instance == null ? null : ObjectDB.instance.GetItemPrefab(prefab)?.GetComponent<ItemDrop>();
+            Plugin.ResolveInventoryItem(prefab);
 
         // The ledger stores quantities, not physical inventory stacks.
         // Keep the existing serialized and transaction amount bound.
@@ -106,7 +105,7 @@ namespace ValeriusYAMM
             item.m_worldLevel == Game.m_worldLevel;
 
         internal static int Count(Inventory inv, string prefab) =>
-            inv.GetAllItems().Where(item => Eligible(item, prefab)).Sum(item => item.m_stack);
+            Plugin.CountMatchingInventoryItems(inv, item => Eligible(item, prefab));
     }
 
 }

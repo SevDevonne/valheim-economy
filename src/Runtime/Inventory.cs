@@ -166,11 +166,22 @@ namespace ValeriusYAMM
             return capacity;
         }
 
+        internal static ItemDrop ResolveInventoryItem(string prefab) =>
+            ObjectDB.instance == null ? null : ObjectDB.instance.GetItemPrefab(prefab)?.GetComponent<ItemDrop>();
+
+        internal static int CountMatchingInventoryItems(Inventory inventory, Func<ItemDrop.ItemData, bool> matches)
+        {
+            if (inventory == null) return 0;
+            int amount = 0;
+            foreach (var item in inventory.GetAllItems())
+                if (item != null && matches(item)) amount += item.m_stack;
+            return amount;
+        }
+
         private static int InventoryAmount(string prefab)
         {
             Player player = Player.m_localPlayer;
-            GameObject itemPrefab = ObjectDB.instance == null ? null : ObjectDB.instance.GetItemPrefab(prefab);
-            ItemDrop item = itemPrefab == null ? null : itemPrefab.GetComponent<ItemDrop>();
+            ItemDrop item = ResolveInventoryItem(prefab);
             if (player == null || item == null)
             {
                 return 0;
@@ -180,24 +191,9 @@ namespace ValeriusYAMM
         }
 
         // Exclude nearby containers from payment checks.
-        private static int CountLocal(Inventory inventory, string sharedName)
-        {
-            if (inventory == null)
-            {
-                return 0;
-            }
-
-            int amount = 0;
-            foreach (ItemDrop.ItemData item in inventory.GetAllItems())
-            {
-                if (item != null && item.m_shared.m_name == sharedName && item.m_worldLevel >= Game.m_worldLevel)
-                {
-                    amount += item.m_stack;
-                }
-            }
-
-            return amount;
-        }
+        private static int CountLocal(Inventory inventory, string sharedName) =>
+            CountMatchingInventoryItems(inventory, item =>
+                item.m_shared.m_name == sharedName && item.m_worldLevel >= Game.m_worldLevel);
 
         // Bypass modded removal methods that can take items from nearby containers.
         private static bool ConsumeLocal(Inventory inventory, string sharedName, int amount)
