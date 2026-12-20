@@ -97,7 +97,7 @@ namespace ValeriusYAMM
             var cfg = new PieceConfig
             {
                 Name = MerchantIdentity.DisplayName(merchant),
-                Description = "Complete merchant settlement at its current tier",
+                Description = "Build the " + merchant.ToLowerInvariant() + " merchant settlement at its current tier.",
                 PieceTable = Prefabs.Hammer,
                 Category = "Misc",
                 Icon = piece.m_icon
@@ -291,7 +291,7 @@ namespace ValeriusYAMM
                     var config = new LocationOptions
                     {
                         Biome = MerchantDefinitions.Biome(merchant),
-                        Quantity = MerchantTuning.Generation.Quantity,
+                        Quantity = Plugin.GenerateMerchantLocations ? MerchantTuning.Generation.Quantity : 0,
                         MinDistance = MerchantTuning.Generation.MinimumDistance,
                         MaxDistance = MerchantTuning.Generation.MaximumDistance,
                         MinDistanceFromSimilar = MerchantTuning.Generation.MinimumSpacing,
@@ -451,7 +451,17 @@ namespace ValeriusYAMM
             prefab.SetActive(true);
             if (!mailbox)
             {
-                PrefabManager.Instance.AddPrefab(prefab);
+                RegisterMerchantPrefabs.SetFallbackIcon(scene, piece);
+                var leaderboardConfig = new PieceConfig
+                {
+                    Name = label,
+                    Description = "View server-wide merchant trading and contributions.",
+                    PieceTable = Prefabs.Hammer,
+                    Category = "Misc",
+                    Icon = piece.m_icon
+                };
+                if (!PieceManager.Instance.AddPiece(new CustomPiece(prefab, false, leaderboardConfig)))
+                    Plugin.Log.LogError("Could not add the leaderboard to the hammer menu.");
                 return;
             }
             if (!GUIManager.IsHeadless())

@@ -55,22 +55,23 @@ namespace ValeriusYAMM
             }
         }
 
-        internal static bool TryHasMerchant(long player, out bool owned, bool refresh = false)
+        internal static bool TryCountMerchants(long player, out int count, bool refresh = false, ZDOID ignore = default)
         {
-            owned = false;
+            count = 0;
             if (player <= 0 || !EnsureIndex(refresh)) return false;
             foreach (var id in Merchants)
             {
+                if (id == ignore) continue;
                 var data = _manager.GetZDO(id);
                 if (data != null && data.IsValid() && data.GetPrefab() == PrefabHash &&
-                    data.GetLong(ZDOVars.s_creator, 0L) == player)
-                {
-                    owned = true;
-                    break;
-                }
+                    data.GetLong(ZDOVars.s_creator, 0L) == player) count++;
             }
             return true;
         }
+
+        internal static bool CanPlace(long player, bool refresh = false, ZDOID ignore = default) =>
+            TryCountMerchants(player, out int count, refresh, ignore) &&
+            Plugin.WithinShopkeeperLimit(count, Plugin.MaximumShopkeepers);
 
         private static void ExpireNameReservations()
         {
@@ -92,16 +93,19 @@ namespace ValeriusYAMM
             {
                 var data = _manager.GetZDO(id);
                 if (data != null && data.IsValid() && data.GetPrefab() == PrefabHash &&
-                    data.GetLong(ZDOVars.s_creator, 0L) != player)
+                    data.GetLong(ZDOVars.s_creator, 0L) != 0)
                     occupied.Add(ShopkeeperNames.Read(data));
             }
             foreach (var name in NpcNames()) occupied.Add(name);
-            for (int ordinal = 1; ordinal <= 10000; ordinal++)
+            bool Available(string name) => !string.IsNullOrEmpty(name) && !ShopkeeperNames.IsReserved(name) &&
+                !occupied.Contains(name) && !Plugin.State.DefaultShopkeeperNameTaken(name, player) &&
+                !Plugin.State.PackedNameTaken(name);
+            string preferred = Plugin.State.DefaultShopkeeperName(player);
+            if (Available(preferred)) return preferred;
+            for (int ordinal = 1; ordinal < int.MaxValue; ordinal++)
             {
                 string name = ShopkeeperNames.DefaultName(playerName, ordinal);
-                if (!ShopkeeperNames.IsReserved(name) && !occupied.Contains(name) &&
-                    !Plugin.State.DefaultShopkeeperNameTaken(name, player) &&
-                    !Plugin.State.PackedNameTaken(name, player)) return name;
+                if (Available(name)) return name;
             }
             return null;
         }
@@ -113,7 +117,7 @@ namespace ValeriusYAMM
             if (merchant == null || Plugin.State == null || !EnsureIndex()) return "Unable to check name. Try again.";
             long player = merchant.GetLong(ZDOVars.s_creator, 0L);
             if (ShopkeeperNames.IsReserved(name) || Plugin.State.DefaultShopkeeperNameTaken(name, player) ||
-                Plugin.State.PackedNameTaken(name, player))
+                Plugin.State.PackedNameTaken(name))
                 return "That trader name is reserved.";
             if (ShopkeeperNames.Placeholder(name)) return "Enter a unique Shopkeeper name.";
             ExpireNameReservations();
@@ -148,7 +152,7 @@ namespace ValeriusYAMM
             // The original role name is always available to its own merchant.
             if (ShopkeeperNames.Same(name, MerchantIdentity.DisplayName(role))) return "";
             if (ShopkeeperNames.IsReserved(name) || ShopkeeperNames.Placeholder(name) ||
-                Plugin.State.DefaultShopkeeperNameTaken(name, 0) || Plugin.State.PackedNameTaken(name, 0))
+                Plugin.State.DefaultShopkeeperNameTaken(name, 0) || Plugin.State.PackedNameTaken(name))
                 return "That trader name is reserved.";
             ExpireNameReservations();
             foreach (var id in Merchants)
@@ -188,7 +192,6 @@ namespace ValeriusYAMM
                 if (string.IsNullOrWhiteSpace(name)) name = ShopkeeperRegistration.DisplayName;
                 if (name.Length > 40) name = name.Substring(0, 40);
                 result.Add(new ShopkeeperMapPins.Entry { Id = identity, Name = name, Position = data.GetPosition() });
-                if (result.Count >= ShopkeeperMapPins.MaxPins) break;
             }
             return result.ToArray();
         }
@@ -218,8 +221,11 @@ namespace ValeriusYAMM
         {
             if (data == null || data.GetLong(ZDOVars.s_creator, 0L) == 0L ||
                 !EnsureIndex() || data.GetPrefab() != PrefabHash || Plugin.Instance == null) return false;
-            if (string.IsNullOrEmpty(ShopkeeperIdentity.Read(data)) && string.IsNullOrEmpty(data.GetString(ShopkeeperIdentity.AuthorityKey)) &&
-                !Plugin.Instance.RestorePackedShopkeeper(data)) return false;
+            if (string.IsNullOrEmpty(ShopkeeperIdentity.Read(data)) && string.IsNullOrEmpty(data.GetString(ShopkeeperIdentity.AuthorityKey)))
+            {
+                if (!CanPlace(data.GetLong(ZDOVars.s_creator), refresh: true, ignore: data.m_uid) ||
+                    !Plugin.Instance.RestorePackedShopkeeper(data)) return false;
+            }
             ShopkeeperIdentity.AssignNew(data);
             Track(data);
             Plugin.Instance.NotifyShopkeeperPlaced(data);
@@ -290,31 +296,42 @@ namespace ValeriusYAMM
         private long _placementWorld, _placementPlayer, _placementToken;
         private float _nextPlacementQuery, _placementDeadline;
         private bool _placementAvailable, _placementPending;
+        private int _placementCount = -1, _placementLimit = 1;
+        private int PlacementLimit => RemoteClient ? _placementLimit : MaximumShopkeepers;
         private ShopkeeperMapPins.Entry[] _ownedShopkeepers;
 
         internal string ShopkeeperPlacementDescription
         {
             get
             {
-                if (ShopkeeperPlacementAvailable) return ShopkeeperRegistration.Description;
-                if (_ownedShopkeepers != null && _ownedShopkeepers.Length > 0)
+                if (PlacementLimit == 0) return "Shopkeeper placement is disabled.";
+                if (_placementPending)
+                    return _removingShopkeeper.IsNone() ? "Placing Shopkeeper..." : "Moving Shopkeeper...";
+                if (_placementCount < 0) return "Checking Shopkeeper ownership...";
+                string usage = "Shopkeepers: " + _placementCount + " / " +
+                    (PlacementLimit < 0 ? "Unlimited" : PlacementLimit.ToString());
+                if (ShopkeeperPlacementAvailable) return ShopkeeperRegistration.Description + "\n" + usage;
+                if (WithinShopkeeperLimit(_placementCount, PlacementLimit)) return usage;
+                if (_ownedShopkeepers != null && _ownedShopkeepers.Length == 1)
                 {
                     Vector3 position = _ownedShopkeepers[0].Position;
-                    return "You already have a Shopkeeper.\nLocation: X: " +
+                    return "Shopkeeper limit reached. " + usage + "\nLocation: X: " +
                         Mathf.RoundToInt(position.x) + ", Z: " + Mathf.RoundToInt(position.z);
                 }
-                return _placementPending ? (_removingShopkeeper.IsNone() ? "Placing Shopkeeper..." : "Moving Shopkeeper...") :
-                    "Checking Shopkeeper ownership...";
+                return "Shopkeeper limit reached. " + usage;
             }
         }
 
         internal bool ShopkeeperPlacementAvailable => _placementAvailable && !_placementPending &&
-            _placementWorld == WorldUid && _placementPlayer == (Player.m_localPlayer?.GetPlayerID() ?? 0L);
+            WithinShopkeeperLimit(_placementCount, PlacementLimit) && _placementWorld == WorldUid && _placementPlayer == (Player.m_localPlayer?.GetPlayerID() ?? 0L);
 
         private void ResetShopkeeperPlacement()
         {
             ShopkeeperMapPins.Reset();
             _ownedShopkeepers = null;
+            _placementCount = -1;
+            _placementLimit = 1;
+            _remoteMerchantPlacementEnabled = false;
             _placementWorld = _placementPlayer = _placementToken = 0L;
             _removingShopkeeper = ZDOID.None;
             _placementAvailable = _placementPending = false;
@@ -332,7 +349,9 @@ namespace ValeriusYAMM
 
             // Host/single-player placement is already authoritative here.
             // Do not wait for the periodic ownership query to update the hammer.
-            _placementAvailable = _placementPending = false;
+            _placementPending = false;
+            _placementCount = ShopkeeperOwnership.TryCountMerchants(player, out int count) ? count : -1;
+            _placementAvailable = ShopkeeperAvailable && WithinShopkeeperLimit(_placementCount, MaximumShopkeepers);
             var pins = ShopkeeperOwnership.OwnedMapPins(player);
             if (pins != null) _ownedShopkeepers = pins;
             ShopkeeperUnlock.RefreshPlacementUI();
@@ -353,6 +372,9 @@ namespace ValeriusYAMM
             {
                 ShopkeeperMapPins.Reset();
                 _ownedShopkeepers = null;
+                _placementCount = -1;
+                _placementLimit = 1;
+                _remoteMerchantPlacementEnabled = false;
                 _placementWorld = WorldUid;
                 _placementPlayer = id;
                 _removingShopkeeper = ZDOID.None;
@@ -364,6 +386,8 @@ namespace ValeriusYAMM
             {
                 ShopkeeperMapPins.Reset();
                 _ownedShopkeepers = null;
+                _placementCount = -1;
+                _remoteMerchantPlacementEnabled = false;
                 _placementAvailable = false;
                 return;
             }
@@ -388,7 +412,8 @@ namespace ValeriusYAMM
             else
             {
                 var pins = ShopkeeperOwnership.OwnedMapPins(id);
-                _placementAvailable = ShopkeeperAvailable && pins != null && pins.Length == 0;
+                _placementCount = ShopkeeperOwnership.TryCountMerchants(id, out int count) ? count : -1;
+                _placementAvailable = ShopkeeperAvailable && pins != null && WithinShopkeeperLimit(_placementCount, MaximumShopkeepers);
                 if (pins != null) _ownedShopkeepers = pins;
                 ShopkeeperMapPins.Apply(pins);
                 if (IsMailbox) _refreshMailboxHome?.Invoke();
@@ -405,7 +430,7 @@ namespace ValeriusYAMM
             _removingShopkeeper = ZDOID.None;
             if (!RemoteClient)
             {
-                if (!ShopkeeperOwnership.TryHasMerchant(player.GetPlayerID(), out bool owned, refresh: true) || owned)
+                if (!ShopkeeperOwnership.CanPlace(player.GetPlayerID(), refresh: true))
                     return false;
                 if (!EnsureShopkeeperDefaultName(player.GetPlayerID(), player.GetPlayerName()))
                 {
@@ -433,7 +458,7 @@ namespace ValeriusYAMM
         {
             if (token <= 0 || (operation != 0 && operation != 1 && operation != 2)) return;
             bool available = (State.ShopkeeperUnlocked || admin) &&
-                ShopkeeperOwnership.TryHasMerchant(player, out bool owned, refresh: operation == 1) && !owned;
+                ShopkeeperOwnership.CanPlace(player, refresh: operation == 1);
             string message = "";
             if (operation == 2)
             {
@@ -442,7 +467,8 @@ namespace ValeriusYAMM
             }
             else if (operation == 1)
             {
-                if (!available) message = "Shopkeeper already placed or not unlocked.";
+                if (!available) message = MaximumShopkeepers == 0 ? "Shopkeeper placement is disabled." :
+                    "Shopkeeper limit reached or not unlocked.";
                 else if (!TryShopkeeperPeer(peer, player, out var origin) || encoded.Length > 64 ||
                     ZDOMan.instance.GetZDO(peer.m_characterID).GetBool(ZDOVars.s_dead))
                     message = "Character unavailable.";
@@ -521,15 +547,19 @@ namespace ValeriusYAMM
                 }
                 // Recheck after placement, including a partial failure.
                 available = (State.ShopkeeperUnlocked || admin) &&
-                    ShopkeeperOwnership.TryHasMerchant(player, out bool exists, refresh: true) && !exists;
+                    ShopkeeperOwnership.CanPlace(player, refresh: true);
             }
             var pins = ShopkeeperOwnership.OwnedMapPins(player);
+            int total = ShopkeeperOwnership.TryCountMerchants(player, out int count) ? count : -1;
             Respond(peer.m_uid, Reply.ShopkeeperPlacement, token, p =>
             {
                 p.Write(player);
                 p.Write(available);
                 p.Write(message);
                 ShopkeeperMapPins.Write(p, pins);
+                p.Write(total);
+                p.Write(MaximumShopkeepers);
+                p.Write(MerchantPlacementEnabled);
             });
         }
 
@@ -541,8 +571,12 @@ namespace ValeriusYAMM
             if (token != _placementToken || player != _placementPlayer || _placementWorld != WorldUid ||
                 player != (Player.m_localPlayer?.GetPlayerID() ?? 0L)) return;
             var pins = ShopkeeperMapPins.Read(package);
+            _placementCount = package.ReadInt();
+            _placementLimit = package.ReadInt();
+            _remoteMerchantPlacementEnabled = package.ReadBool();
             _placementPending = false;
-            _placementAvailable = available && ShopkeeperAvailable && pins != null && pins.Length == 0;
+            _placementAvailable = available && ShopkeeperAvailable && pins != null &&
+                WithinShopkeeperLimit(_placementCount, _placementLimit);
             if (pins != null) _ownedShopkeepers = pins;
             ShopkeeperMapPins.Apply(pins);
             if (IsMailbox) _refreshMailboxHome?.Invoke();

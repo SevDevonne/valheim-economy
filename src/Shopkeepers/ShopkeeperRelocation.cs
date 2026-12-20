@@ -105,8 +105,7 @@ namespace ValeriusYAMM
 
             string id = key;
             return ledger.Coins == 0 && ledger.Listings.All(row => row.Stock == 0) &&
-                !_pending.Values.Any(tx => tx.ShopkeeperKey == id) &&
-                !State.PackedMerchants(owner).Any(other => other.Key != id);
+                !_pending.Values.Any(tx => tx.ShopkeeperKey == id);
         }
 
         internal bool PackShopkeeper(ZDO data)
@@ -145,7 +144,8 @@ namespace ValeriusYAMM
             long owner = data.GetLong(ZDOVars.s_creator, 0L);
             var records = State.PackedMerchants(owner);
             if (records.Length == 0) return true;
-            if (records.Length != 1) return false;
+            // Restore the oldest removed shopkeeper first, including its own prices,
+            // equipment and sales history. Other packed shops remain available.
             var record = records[0];
             if (!ShopkeeperIdentity.ValidId(record.Key) ||
                 !ShopkeeperOwnership.IsUnique(data, record.Key, record.LegacyKey) ||

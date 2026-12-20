@@ -13,7 +13,6 @@ namespace ValeriusYAMM
     // ordinary saved pins (which vanilla would export to cartography tables).
     internal static class ShopkeeperMapPins
     {
-        internal const int MaxPins = 256;
         internal sealed class Entry
         {
             internal string Id, Name;
@@ -43,7 +42,10 @@ namespace ValeriusYAMM
         {
             if (!packet.ReadBool()) return null;
             int count = packet.ReadInt();
-            if (count < 0 || count > MaxPins) throw new InvalidDataException("Invalid Shopkeeper map pin count.");
+            // Each entry consumes at least two string-length bytes and three floats.
+            // Bound allocation by the packet itself, not an arbitrary shop count.
+            if (count < 0 || count > (packet.Size() - packet.GetPos()) / 14)
+                throw new InvalidDataException("Invalid Shopkeeper map pin count.");
             var entries = new Entry[count];
             var seen = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < count; i++)
@@ -71,6 +73,13 @@ namespace ValeriusYAMM
 
         internal static void Apply(Entry[] snapshot)
         {
+            // Keep the ownership snapshot in Plugin for placement and mailbox
+            // checks. Only remove the temporary map markers.
+            if (!Plugin.ShopkeeperPinsVisible)
+            {
+                Reset();
+                return;
+            }
             if (snapshot == null) return;
             var map = Minimap.instance;
             if (_map != map)

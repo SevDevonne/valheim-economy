@@ -15,13 +15,14 @@ namespace ValeriusYAMM
         public bool Packed { get; set; }
         public string PackedName { get; set; }
         public string PackedAppearance { get; set; }
+        public long PackedAt { get; set; }
         public ShopkeeperSale[] Sales { get; set; } = Array.Empty<ShopkeeperSale>();
         public int SaleReceiptStart { get; set; }
         public long SalesPreviouslyCollected { get; set; }
 
         internal ShopkeeperLedgerRecord Copy() => new ShopkeeperLedgerRecord
         { Key = Key, Ledger = Ledger, Owner = Owner, LegacyKey = LegacyKey,
-            Packed = Packed, PackedName = PackedName, PackedAppearance = PackedAppearance,
+            Packed = Packed, PackedName = PackedName, PackedAppearance = PackedAppearance, PackedAt = PackedAt,
             Sales = Sales, SaleReceiptStart = SaleReceiptStart, SalesPreviouslyCollected = SalesPreviouslyCollected };
     }
 
@@ -74,16 +75,18 @@ namespace ValeriusYAMM
         }
 
         internal ShopkeeperLedgerRecord[] PackedMerchants(long owner) =>
-            _shopkeeperLedgers.Values.Where(record => record.Owner == owner && record.Packed).Take(2).ToArray();
+            _shopkeeperLedgers.Values.Where(record => record.Owner == owner && record.Packed)
+                .OrderBy(record => record.PackedAt).ThenBy(record => record.Key, StringComparer.Ordinal).ToArray();
 
-        internal bool PackedNameTaken(string name, long owner) =>
-            _shopkeeperLedgers.Values.Any(record => record.Packed && record.Owner != owner &&
+        internal bool PackedNameTaken(string name) =>
+            _shopkeeperLedgers.Values.Any(record => record.Packed &&
                 ShopkeeperNames.Same(record.PackedName, name));
 
         internal void SetPackedMerchant(string key, bool packed, string name, string appearance)
         {
             var updated = _shopkeeperLedgers[key].Copy();
             updated.Packed = packed;
+            updated.PackedAt = packed ? DateTime.UtcNow.Ticks : 0L;
             updated.PackedName = name;
             updated.PackedAppearance = appearance;
             _shopkeeperLedgers[key] = updated;

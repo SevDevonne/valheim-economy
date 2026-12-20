@@ -106,11 +106,13 @@ namespace ValeriusYAMM
                 "Open Mail", new Rect(25, 69, width - 50, 37));
             NativeUI.CreateText(modal, "Merchants", new Rect(25, 119, width - 50, 28), 20, NativeUI.NativeHeadingFont(),
                 NativeHeadingColor, TextAnchor.MiddleCenter);
-            Rect rowBounds = new Rect(25, merchantY, width - 50, 37);
+            const float listWidth = width - 50f;
+            var list = CreateScrollView(modal, new Rect(25, merchantY, listWidth, pitch), pitch, false, wheelStep: pitch);
+            Rect rowBounds = new Rect(0, 0, listWidth - 10f, 37);
             var merchants = EconomyState.Types.ToDictionary(merchant => merchant,
-                merchant => NativeUI.CreateButton(modal, () => SelectMailMerchant(merchant), merchant, rowBounds));
-            Button ownShopkeeper = NativeUI.CreateButton(modal, OpenMailShopkeeper, "Shopkeeper", rowBounds);
-            Text empty = NativeUI.CreateText(modal, "", rowBounds, 14, null, NativeSecondaryText, TextAnchor.MiddleCenter);
+                merchant => NativeUI.CreateButton(list.content, () => SelectMailMerchant(merchant), merchant, rowBounds));
+            var ownShopkeepers = new Dictionary<string, Button>(StringComparer.Ordinal);
+            Text empty = NativeUI.CreateText(modal, "", new Rect(25, merchantY, listWidth, 37), 14, null, NativeSecondaryText, TextAnchor.MiddleCenter);
             Text message = NativeUI.CreateText(modal, "", new Rect(12, merchantY, width - 24, 34), 14, null,
                 NativeSecondaryText, TextAnchor.MiddleCenter);
             _refreshMailboxHome = () =>
@@ -125,21 +127,38 @@ namespace ValeriusYAMM
                     button.gameObject.SetActive(unlocked);
                     if (!unlocked)
                         continue;
-                    NativeUI.SetRect(button.gameObject, new Rect(25, merchantY + row++ * pitch, width - 50, 37));
+                    NativeUI.SetRect(button.gameObject, new Rect(0, row++ * pitch, listWidth - 10f, 37));
                     SetButtonEnabled(button, available);
                 }
-                var shopkeeper = MailShopkeeperEntry;
-                ownShopkeeper.gameObject.SetActive(shopkeeper != null);
-                if (shopkeeper != null)
+                var shops = MailShopkeeperEntries.Where(entry => entry.Id.StartsWith("zdo:", StringComparison.Ordinal))
+                    .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase).ThenBy(entry => entry.Id).ToArray();
+                var wanted = new HashSet<string>(shops.Select(entry => entry.Id), StringComparer.Ordinal);
+                foreach (string id in ownShopkeepers.Keys.ToArray())
                 {
-                    SetButtonText(ownShopkeeper, shopkeeper.Name);
-                    NativeUI.SetRect(ownShopkeeper.gameObject, new Rect(25, merchantY + row++ * pitch, width - 50, 37));
-                    SetButtonEnabled(ownShopkeeper, available);
+                    if (wanted.Contains(id)) continue;
+                    ownShopkeepers[id].gameObject.SetActive(false);
+                    Destroy(ownShopkeepers[id].gameObject);
+                    ownShopkeepers.Remove(id);
                 }
+                foreach (var shopkeeper in shops)
+                {
+                    if (!ownShopkeepers.TryGetValue(shopkeeper.Id, out var button))
+                    {
+                        string id = shopkeeper.Id.Substring(4);
+                        button = NativeUI.CreateButton(list.content, () => OpenMailShopkeeper(id), shopkeeper.Name, rowBounds);
+                        ownShopkeepers.Add(shopkeeper.Id, button);
+                    }
+                    SetButtonText(button, shopkeeper.Name);
+                    NativeUI.SetRect(button.gameObject, new Rect(0, row++ * pitch, listWidth - 10f, 37));
+                    SetButtonEnabled(button, available);
+                }
+                float listHeight = Math.Min(7, Math.Max(1, row)) * pitch;
+                list.gameObject.SetActive(row > 0);
+                ResizeScroll(list, new Rect(25, merchantY, listWidth, listHeight), Math.Max(listHeight, row * pitch));
                 empty.gameObject.SetActive(row == 0);
                 empty.text = State == null ? "Loading merchants..." : "No merchants have unlocked Mail Orders.";
                 bool feedback = !string.IsNullOrEmpty(_mailMessage);
-                float bottom = merchantY + Math.Max(1, row) * pitch;
+                float bottom = merchantY + listHeight;
                 message.gameObject.SetActive(feedback);
                 message.text = _mailMessage ?? "";
                 NativeUI.SetRect(message.gameObject, new Rect(12, bottom, width - 24, 34));

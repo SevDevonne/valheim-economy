@@ -17,17 +17,13 @@ namespace ValeriusYAMM
         private string ShopkeeperRequestId => MailShopkeeperActive ? MailShopkeeperPrefix + _mailShopkeeperId : ShopkeeperTargetId;
         private bool ShopkeeperOwner => MailShopkeeperActive || (_shopkeeper != null && _shopkeeper.IsOwner(Player.m_localPlayer));
 
-        private ShopkeeperMapPins.Entry MailShopkeeperEntry
-        {
-            get
-            {
-                if (!MailboxAvailable || !ShopkeeperAvailable || _placementWorld != WorldUid ||
-                    _placementPlayer != (Player.m_localPlayer?.GetPlayerID() ?? 0L) ||
-                    _ownedShopkeepers == null || _ownedShopkeepers.Length != 1) return null;
-                var entry = _ownedShopkeepers[0];
-                return entry.Id.StartsWith("zdo:", StringComparison.Ordinal) ? entry : null;
-            }
-        }
+        private ShopkeeperMapPins.Entry[] MailShopkeeperEntries =>
+            MailboxAvailable && ShopkeeperAvailable && _placementWorld == WorldUid &&
+            _placementPlayer == (Player.m_localPlayer?.GetPlayerID() ?? 0L) && _ownedShopkeepers != null
+                ? _ownedShopkeepers : Array.Empty<ShopkeeperMapPins.Entry>();
+
+        private ShopkeeperMapPins.Entry MailShopkeeperEntry(string id) =>
+            Array.Find(MailShopkeeperEntries, entry => entry.Id == "zdo:" + id);
 
         private bool ShopkeeperSessionValid
         {
@@ -37,8 +33,8 @@ namespace ValeriusYAMM
                 if (player == null || player.IsDead()) return false;
                 if (MailShopkeeperActive)
                 {
-                    var entry = MailShopkeeperEntry;
-                    return entry != null && entry.Id.Substring(4) == _mailShopkeeperId &&
+                    var entry = MailShopkeeperEntry(_mailShopkeeperId);
+                    return entry != null &&
                         _interactionAnchor != null &&
                         (player.transform.position - _interactionAnchor.position).sqrMagnitude <= MerchantAccess.InteractionRangeSquared;
                 }
@@ -78,9 +74,9 @@ namespace ValeriusYAMM
             OpenShopkeeperPage(page);
         }
 
-        private void OpenMailShopkeeper()
+        private void OpenMailShopkeeper(string id)
         {
-            var entry = MailShopkeeperEntry;
+            var entry = MailShopkeeperEntry(id);
             if (!IsMailbox || entry == null || _interactionAnchor == null || Player.m_localPlayer == null ||
                 (Player.m_localPlayer.transform.position - _interactionAnchor.position).sqrMagnitude > MerchantAccess.InteractionRangeSquared)
                 return;

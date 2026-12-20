@@ -31,7 +31,11 @@ namespace ValeriusYAMM
             {
                 var piece = ZNetScene.instance?.GetPrefab(PrefabName)?.GetComponent<Piece>();
                 var icon = MapPins.FindTraderIcon(__instance);
-                if (piece != null && icon != null) piece.m_icon = icon;
+                if (piece != null && icon != null)
+                {
+                    piece.m_icon = icon;
+                    MerchantBuildIcons.Apply(icon);
+                }
             }
         }
 

@@ -68,6 +68,7 @@ namespace ValeriusYAMM
             UpdateWorld();
             MailboxUnlock.Update();
             ShopkeeperUnlock.Update();
+            MerchantPlacement.Update();
         }
     }
 }

@@ -60,8 +60,14 @@ namespace ValeriusYAMM
                 creatorField.SetValue(piece, builder);
                 platformField.SetValue(piece, index);
             }
+            if (string.IsNullOrEmpty(ShopkeeperIdentity.Read(Data)) && string.IsNullOrEmpty(Data.GetString(ShopkeeperIdentity.AuthorityKey)) &&
+                !ShopkeeperOwnership.CanPlace(builder, refresh: true, ignore: Data.m_uid)) return false;
             if (string.IsNullOrEmpty(Data.GetString(NameKey)))
-                Data.Set(NameKey, Plugin.State.DefaultShopkeeperName(builder));
+            {
+                string name = ShopkeeperOwnership.FindDefaultName(builder, playerName);
+                if (string.IsNullOrEmpty(name)) return false;
+                Data.Set(NameKey, name);
+            }
             return ShopkeeperOwnership.RegisterPlaced(Data) && Creator == builder;
         }
 
