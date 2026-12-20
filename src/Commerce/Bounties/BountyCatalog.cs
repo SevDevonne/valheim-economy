@@ -387,31 +387,6 @@ namespace ValeriusYAMM
                 (!entry.Optional || Compatibility.Registered(entry.Prefab));
         }
 
-        public static int[] ParseCommodityValues(string value, int count)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return Enumerable.Repeat(1, count).ToArray();
-            }
-
-            string[] values = value.Split(',');
-            if (values.Length != count)
-            {
-                return Enumerable.Repeat(1, count).ToArray();
-            }
-
-            int[] result = new int[count];
-            for (int i = 0; i < count; i++)
-            {
-                if (!int.TryParse(values[i], out result[i]) || result[i] <= 0)
-                {
-                    return Enumerable.Repeat(1, count).ToArray();
-                }
-            }
-
-            return result;
-        }
-
         internal static RewardItemSpec[] MakeEnchantingRewards(int tier, bool grand,
             int rewardUnits, Random rng = null)
         {

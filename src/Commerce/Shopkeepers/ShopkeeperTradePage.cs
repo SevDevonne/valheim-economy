@@ -103,9 +103,15 @@ namespace ValeriusYAMM
         private void SelectShopkeeperQuantity(NativeStockRow row, int value)
         {
             if (!ShopkeeperAssetsReady || _shopkeeperTradeState == null) return;
-            value = SetShopQuantity(_playerCart, row.Key, value, row.Limit,
-                () => ValidateShopkeeperCart(_shopkeeperTradeState, ShopkeeperOrders(_shopkeeperTradeState), out string error)
-                    ? null : error, out string rejection);
+            _playerCart.TryGetValue(row.Key, out int previous);
+            _playerCart[row.Key] = value = Mathf.Clamp(value, 0, row.Limit);
+            // Decreasing a selection must remain possible even if the cart is invalid.
+            string rejection = null;
+            if (value > previous && !ValidateShopkeeperCart(_shopkeeperTradeState,
+                ShopkeeperOrders(_shopkeeperTradeState), out rejection))
+                _playerCart[row.Key] = value = previous;
+            else
+                rejection = null;
             RefreshShopkeeperCartFooter();
             if (rejection != null) _shopkeeperTradeFeedback.text = rejection;
 

@@ -235,19 +235,6 @@ namespace ValeriusYAMM
         private static int SelectedShopQuantity(Dictionary<string, int> cart, string key, int maximum) =>
             cart.TryGetValue(key, out int selected) ? Mathf.Clamp(selected, 0, maximum) : 0;
 
-        // Validate increases only; decreasing a selection must remain possible.
-        private static int SetShopQuantity(Dictionary<string, int> cart, string key, int value,
-            int maximum, Func<string> validateIncrease, out string error)
-        {
-            cart.TryGetValue(key, out int previous);
-            value = Mathf.Clamp(value, 0, maximum);
-            cart[key] = value;
-            error = value > previous && validateIncrease != null ? validateIncrease() : null;
-            if (error != null)
-                cart[key] = value = previous;
-            return value;
-        }
-
         private void RefreshShopStock(bool forceText = false)
         {
             if (State == null || _shopScroll == null || !_navigation.IsCommerce)
@@ -385,7 +372,7 @@ namespace ValeriusYAMM
         private void SelectMerchantQuantity(NativeStockRow row, int value)
         {
             if (CheckoutBusy) return;
-            SetShopQuantity(_shopAmounts, row.Key, value, row.Limit, null, out _);
+            _shopAmounts[row.Key] = Mathf.Clamp(value, 0, row.Limit);
             RefreshCartFooter();
         }
 

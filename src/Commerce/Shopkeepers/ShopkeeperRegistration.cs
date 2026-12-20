@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using HarmonyLib;
-using Jotunn.Configs;
 using Jotunn.Entities;
 using Jotunn.Managers;
 using UnityEngine;
