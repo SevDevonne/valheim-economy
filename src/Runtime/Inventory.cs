@@ -20,12 +20,8 @@ namespace ValeriusYAMM
                 return 0;
             }
 
-            GameObject prefab = ObjectDB.instance.GetItemPrefab(prefabName);
-            ItemDrop drop = prefab == null ? null : prefab.GetComponent<ItemDrop>();
-            if (drop == null || drop.m_itemData == null)
-            {
-                return 0;
-            }
+            var template = CreateInventoryTemplate(prefabName);
+            if (template == null) return 0;
 
             Inventory inventory = player.GetInventory();
             if (inventory == null)
@@ -34,9 +30,6 @@ namespace ValeriusYAMM
                 return 0;
             }
 
-            ItemDrop.ItemData template = drop.m_itemData.Clone();
-            template.m_dropPrefab = prefab;
-            template.m_worldLevel = (byte)Game.m_worldLevel;
             int remaining = amount;
             int maximumStackSize = Math.Max(1, template.m_shared.m_maxStackSize);
             while (remaining > 0)
@@ -90,19 +83,15 @@ namespace ValeriusYAMM
             foreach (var change in changes)
             {
                 if (change.Value == 0) continue;
-                var prefab = ObjectDB.instance.GetItemPrefab(change.Key);
-                var drop = prefab == null ? null : prefab.GetComponent<ItemDrop>();
-                if (drop == null || drop.m_itemData == null) return false;
-                var template = drop.m_itemData.Clone();
-                template.m_dropPrefab = prefab;
-                template.m_worldLevel = (byte)Game.m_worldLevel;
+                var template = CreateInventoryTemplate(change.Key);
+                if (template == null) return false;
                 if (change.Value < 0)
                 {
                     long remaining = -change.Value;
                     foreach (var stack in stacks.ToArray())
                     {
                         if (remaining == 0) break;
-                        if (shopkeeperPayment ? !ShopkeeperState.Eligible(stack, change.Key) :
+                        if (shopkeeperPayment ? !Plugin.IsQuantityLedgerItem(stack, change.Key) :
                             stack.m_shared.m_name != template.m_shared.m_name || stack.m_worldLevel < Game.m_worldLevel) continue;
                         int take = (int)Math.Min(remaining, stack.m_stack);
                         stack.m_stack -= take;
@@ -165,6 +154,38 @@ namespace ValeriusYAMM
             }
             return capacity;
         }
+
+        internal static ItemDrop.ItemData CreateInventoryTemplate(string prefabName)
+        {
+            var prefab = ObjectDB.instance == null ? null : ObjectDB.instance.GetItemPrefab(prefabName);
+            var drop = prefab == null ? null : prefab.GetComponent<ItemDrop>();
+            if (drop == null || drop.m_itemData == null) return null;
+            var template = drop.m_itemData.Clone();
+            template.m_dropPrefab = prefab;
+            template.m_worldLevel = (byte)Game.m_worldLevel;
+            return template;
+        }
+
+        // Quantity-only ledger deliberately excludes equipment, custom data, variants and unique items.
+        internal static bool SupportsQuantityLedger(string prefab)
+        {
+            var item = ResolveInventoryItem(prefab)?.m_itemData;
+            return item != null && item.m_shared != null && item.m_shared.m_maxStackSize > 1 &&
+                item.m_shared.m_maxQuality == 1 && item.m_shared.m_variants <= 1 && !item.m_shared.m_questItem;
+        }
+
+        internal static string InventoryPrefabName(ItemDrop.ItemData item) =>
+            item?.m_dropPrefab == null ? "" : Utils.GetPrefabName(item.m_dropPrefab);
+
+        internal static bool IsQuantityLedgerItem(ItemDrop.ItemData item, string prefab) =>
+            item != null && InventoryPrefabName(item) == prefab && SupportsQuantityLedger(prefab) &&
+            item.m_quality == 1 && item.m_variant == 0 && !item.m_equipped &&
+            item.m_crafterID == 0 && !item.m_cheated &&
+            (item.m_customData == null || item.m_customData.Count == 0) &&
+            item.m_worldLevel == Game.m_worldLevel;
+
+        internal static int CountQuantityLedgerItems(Inventory inv, string prefab) =>
+            CountMatchingInventoryItems(inv, item => IsQuantityLedgerItem(item, prefab));
 
         internal static ItemDrop ResolveInventoryItem(string prefab) =>
             ObjectDB.instance == null ? null : ObjectDB.instance.GetItemPrefab(prefab)?.GetComponent<ItemDrop>();

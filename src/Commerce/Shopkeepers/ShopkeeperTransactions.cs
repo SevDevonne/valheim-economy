@@ -325,7 +325,7 @@ namespace ValeriusYAMM
             }
             int n = args[0], quote = args[1];
             bool coins = op == ShopkeeperOperation.WithdrawCoins;
-            if (!coins && (prefab == Prefabs.Coins || !ShopkeeperState.Supported(prefab)))
+            if (!coins && (prefab == Prefabs.Coins || !Plugin.SupportsQuantityLedger(prefab)))
             { RejectShopkeeper(peerId, token, "Item not supported."); return; }
             var row = ledger.Find(prefab);
             if (op == ShopkeeperOperation.Prices || op == ShopkeeperOperation.DepositStock)
@@ -441,7 +441,7 @@ namespace ValeriusYAMM
                         Quantity = packet.ReadInt(), Price = packet.ReadInt()
                     };
                     if (string.IsNullOrEmpty(edit.Prefab) || edit.Prefab.Length > 100 ||
-                        edit.Prefab == Prefabs.Coins || !seen.Add(edit.Prefab) || !ShopkeeperState.Supported(edit.Prefab) ||
+                        edit.Prefab == Prefabs.Coins || !seen.Add(edit.Prefab) || !Plugin.SupportsQuantityLedger(edit.Prefab) ||
                         !ShopkeeperState.Bounded(edit.Quantity) || !ShopkeeperState.Bounded(edit.Price) ||
                         (edit.Operation != ShopkeeperOperation.DepositStock && edit.Operation != ShopkeeperOperation.WithdrawStock &&
                          edit.Operation != ShopkeeperOperation.Prices && edit.Operation != ShopkeeperOperation.Remove))
@@ -542,7 +542,7 @@ namespace ValeriusYAMM
             foreach (var order in orders)
             {
                 var row = ledger.Find(order.Prefab);
-                if (row == null || !ShopkeeperState.Supported(order.Prefab) ||
+                if (row == null || !Plugin.SupportsQuantityLedger(order.Prefab) ||
                     row.SellPrice != order.Price || row.Stock < order.Quantity)
                 { RejectShopkeeper(peerId, token, "Stock or price changed. Review the cart."); return; }
                 row.Stock -= order.Quantity;
@@ -613,7 +613,7 @@ namespace ValeriusYAMM
             for (int i = 0; i < items.Length; i++)
             {
                 int left = amounts[i];
-                foreach (var stack in stacks.Where(s => ShopkeeperState.Eligible(s.Item, items[i])))
+                foreach (var stack in stacks.Where(s => Plugin.IsQuantityLedgerItem(s.Item, items[i])))
                 {
                     int n = Math.Min(left, stack.Available);
                     if (n > 0) plan.Add((stack, n));
@@ -628,7 +628,7 @@ namespace ValeriusYAMM
                 foreach (var entry in plan)
                 {
                     var stack = entry.Stack;
-                    if (!stack.Source.Valid(player) || !stack.Source.Allows(ShopkeeperState.PrefabOf(stack.Item)) ||
+                    if (!stack.Source.Valid(player) || !stack.Source.Allows(Plugin.InventoryPrefabName(stack.Item)) ||
                         !stack.Source.Inventory.GetAllItems().Contains(stack.Item) || stack.Item.m_stack < entry.Amount)
                         return PaymentResult.Changed;
                 }
@@ -724,11 +724,9 @@ namespace ValeriusYAMM
                 items.Distinct(StringComparer.Ordinal).Count() != items.Length) return false;
             for (int i = 0; i < items.Length; i++)
             {
-                var drop = ShopkeeperState.Item(items[i]);
-                if (drop == null || !ShopkeeperState.Supported(items[i]) || amounts[i] <= 0) return false;
-                var template = drop.m_itemData.Clone();
-                template.m_dropPrefab = ObjectDB.instance.GetItemPrefab(items[i]);
-                template.m_worldLevel = (byte)Game.m_worldLevel;
+                if (!SupportsQuantityLedger(items[i]) || amounts[i] <= 0) return false;
+                var template = CreateInventoryTemplate(items[i]);
+                if (template == null) return false;
                 if (GetInventoryCapacity(inventory, template, template.m_shared.m_maxStackSize) < amounts[i] ||
                     !inventory.CanAddItem(template, amounts[i])) return false;
             }
@@ -738,21 +736,9 @@ namespace ValeriusYAMM
         private static bool DeliverShopkeeperItems(string[] items, int[] amounts)
         {
             if (!CanReceiveShopkeeper(items, amounts)) return false;
-            var inventory = Player.m_localPlayer.GetInventory();
             for (int i = 0; i < items.Length; i++)
-            {
-                var template = ShopkeeperState.Item(items[i]).m_itemData.Clone();
-                template.m_dropPrefab = ObjectDB.instance.GetItemPrefab(items[i]);
-                template.m_worldLevel = (byte)Game.m_worldLevel;
-                for (int left = amounts[i]; left > 0;)
-                {
-                    var stack = template.Clone();
-                    int n = Math.Min(left, stack.m_shared.m_maxStackSize);
-                    stack.m_stack = n;
-                    if (!inventory.AddItem(stack)) throw new InvalidOperationException("Merchant delivery interrupted.");
-                    left -= n;
-                }
-            }
+                if (DeliverItems(Player.m_localPlayer, items[i], amounts[i], dropOverflow: false) != amounts[i])
+                    throw new InvalidOperationException("Merchant delivery interrupted.");
             return true;
         }
 
@@ -778,7 +764,7 @@ namespace ValeriusYAMM
                 _shopkeeperPaymentItems = payment > 0 ? new[] { paymentItem } : Array.Empty<string>();
                 _shopkeeperPaymentAmounts = payment > 0 ? new[] { (int)payment } : Array.Empty<int>();
                 if (payment > 0 && (_shopkeeperDeposit ? ShopkeeperStockSources.Count(Player.m_localPlayer, paymentItem) :
-                    ShopkeeperState.Count(Player.m_localPlayer.GetInventory(), paymentItem)) < payment)
+                    Plugin.CountQuantityLedgerItems(Player.m_localPlayer.GetInventory(), paymentItem)) < payment)
                 { FinishShopkeeperRequest("Insufficient items or coins."); return; }
                 string output = op == ShopkeeperOperation.WithdrawStock || op == ShopkeeperOperation.Buy ? prefab :
                     op == ShopkeeperOperation.WithdrawCoins ? Prefabs.Coins : "";

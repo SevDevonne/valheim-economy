@@ -154,8 +154,8 @@ namespace ValeriusYAMM
                     var reserved = new HashSet<string>(StringComparer.Ordinal);
                     foreach (var item in source.Inventory.GetAllItems())
                     {
-                        string prefab = ShopkeeperState.PrefabOf(item);
-                        if (ShopkeeperState.Eligible(item, prefab) && source.Allows(prefab))
+                        string prefab = Plugin.InventoryPrefabName(item);
+                        if (Plugin.IsQuantityLedgerItem(item, prefab) && source.Allows(prefab))
                         {
                             int available = item.m_stack - (leaveOne && reserved.Add(prefab) ? 1 : 0);
                             if (available > 0) result.Add(new Stack { Source = source, Item = item, Available = available });
@@ -173,7 +173,7 @@ namespace ValeriusYAMM
         }
 
         internal static Dictionary<string, int> Counts(Player player) => Stacks(player, true)
-            .GroupBy(s => ShopkeeperState.PrefabOf(s.Item), StringComparer.Ordinal)
+            .GroupBy(s => Plugin.InventoryPrefabName(s.Item), StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => (int)Math.Min(ShopkeeperState.MaxAmount, g.Sum(s => (long)s.Available)), StringComparer.Ordinal);
         internal static int Count(Player player, string prefab) => Counts(player).TryGetValue(prefab, out int n) ? n : 0;
     }

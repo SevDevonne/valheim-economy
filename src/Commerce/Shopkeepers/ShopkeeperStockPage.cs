@@ -85,13 +85,13 @@ namespace ValeriusYAMM
                 .ThenBy(ItemLabel).ToArray();
 
             Button apply = NativeUI.CreateButton(root, ApplyPlayerStockEdits, "Apply", new Rect(630, 418, 200, 36), false);
-            bool emptyListings = state.Listings.Any(row => row.Stock == 0 && row.SellPrice == 0 && ShopkeeperState.Supported(row.Prefab));
+            bool emptyListings = state.Listings.Any(row => row.Stock == 0 && row.SellPrice == 0 && Plugin.SupportsQuantityLedger(row.Prefab));
             var capacityFeedback = NativeUI.CreateText(root, "", new Rect(18, 423, 600, 30), 15);
             void Changed()
             {
                 bool fits = CanFitStockDrafts();
                 bool blocked = (state.Coins > 0 && ShopkeeperReceiveCapacity(Prefabs.Coins) == 0) ||
-                    state.Listings.Any(row => row.Stock > 0 && ShopkeeperState.Supported(row.Prefab) && ShopkeeperReceiveCapacity(row.Prefab) == 0);
+                    state.Listings.Any(row => row.Stock > 0 && Plugin.SupportsQuantityLedger(row.Prefab) && ShopkeeperReceiveCapacity(row.Prefab) == 0);
                 capacityFeedback.text = !fits || blocked ? InventorySpaceMessage : "";
                 SetButtonEnabled(apply, ready && fits && (emptyListings || _stockDrafts.Values.Any(d => d.Delta != 0 || d.Price != null)));
             }
@@ -101,7 +101,7 @@ namespace ValeriusYAMM
                 var listing = state.Find(prefab);
                 int stock = listing?.Stock ?? 0, price = listing?.SellPrice ?? 0;
                 int owned = counts.TryGetValue(prefab, out int count) ? count : 0;
-                bool supported = ShopkeeperState.Supported(prefab);
+                bool supported = Plugin.SupportsQuantityLedger(prefab);
                 int min = supported ? -Math.Min(stock, ShopkeeperReceiveCapacity(prefab)) : 0;
                 int cap = supported ? Math.Min(owned, ShopkeeperState.DepositCapacity(prefab, stock)) : 0;
                 var draft = DraftFor(prefab);
@@ -180,12 +180,12 @@ namespace ValeriusYAMM
                 string prefab = pair.Key;
                 var draft = pair.Value;
                 var row = state.Find(prefab);
-                if (draft.Delta == 0 && draft.Price == null && !(row != null && row.Stock == 0 && row.SellPrice == 0 && ShopkeeperState.Supported(prefab))) continue;
+                if (draft.Delta == 0 && draft.Price == null && !(row != null && row.Stock == 0 && row.SellPrice == 0 && Plugin.SupportsQuantityLedger(prefab))) continue;
                 int stock = row?.Stock ?? 0, price = row?.SellPrice ?? 0;
                 int desiredPrice = price;
                 if (draft.Price != null && (!int.TryParse(draft.Price, out desiredPrice) || !ShopkeeperState.Bounded(desiredPrice)))
                 { RedrawShopkeeper("Invalid price: " + ItemLabel(prefab)); return; }
-                if (!ShopkeeperState.Supported(prefab) || draft.Delta < -stock ||
+                if (!Plugin.SupportsQuantityLedger(prefab) || draft.Delta < -stock ||
                     draft.Delta > Math.Min((counts.TryGetValue(prefab, out int available) ? available : 0), ShopkeeperState.DepositCapacity(prefab, stock)))
                 { RedrawShopkeeper("Stock or inventory changed: " + ItemLabel(prefab)); return; }
                 if (draft.Delta != 0)

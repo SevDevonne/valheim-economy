@@ -46,8 +46,8 @@ namespace ValeriusYAMM
                 return;
             }
 
-            int balance = ShopkeeperState.Count(Player.m_localPlayer.GetInventory(), Prefabs.Coins);
-            var options = state.Listings.Where(row => row.SellPrice > 0 && row.Prefab != Prefabs.Coins && row.Prefab.Length <= 100 && ShopkeeperState.Supported(row.Prefab))
+            int balance = Plugin.CountQuantityLedgerItems(Player.m_localPlayer.GetInventory(), Prefabs.Coins);
+            var options = state.Listings.Where(row => row.SellPrice > 0 && row.Prefab != Prefabs.Coins && row.Prefab.Length <= 100 && Plugin.SupportsQuantityLedger(row.Prefab))
                 .OrderBy(row => row.Stock <= 0).ThenBy(row => ItemLabel(row.Prefab)).ToArray();
             foreach (var key in _playerCart.Keys.ToArray())
             {
@@ -143,7 +143,7 @@ namespace ValeriusYAMM
         private static int ShopkeeperPurchaseLimit(ShopkeeperState state, ShopkeeperListing row)
         {
             if (row == null || row.SellPrice <= 0 || Player.m_localPlayer == null) return 0;
-            int coins = ShopkeeperState.Count(Player.m_localPlayer.GetInventory(), Prefabs.Coins);
+            int coins = Plugin.CountQuantityLedgerItems(Player.m_localPlayer.GetInventory(), Prefabs.Coins);
             int earningsSpace = ShopkeeperState.MaxAmount - state.Coins;
             return Math.Max(0, Math.Min(Math.Min(row.Stock, coins / row.SellPrice),
                 Math.Min(earningsSpace / row.SellPrice, ShopkeeperReceiveCapacity(row.Prefab))));
@@ -160,12 +160,12 @@ namespace ValeriusYAMM
                 var row = state.Find(order.Prefab);
                 if (row == null || row.SellPrice <= 0 || row.SellPrice != order.Price ||
                     order.Prefab == Prefabs.Coins || order.Prefab.Length > 100 ||
-                    order.Quantity <= 0 || order.Quantity > row.Stock || !ShopkeeperState.Supported(order.Prefab))
+                    order.Quantity <= 0 || order.Quantity > row.Stock || !Plugin.SupportsQuantityLedger(order.Prefab))
                 { error = "Stock or price changed."; return false; }
             }
             long cost = ShopkeeperCartTotal(orders);
             var inventory = Player.m_localPlayer?.GetInventory();
-            if (inventory == null || cost > ShopkeeperState.Count(inventory, Prefabs.Coins))
+            if (inventory == null || cost > Plugin.CountQuantityLedgerItems(inventory, Prefabs.Coins))
             { error = "Not enough coins."; return false; }
             if (cost > ShopkeeperState.MaxAmount - state.Coins)
             { error = "Merchant earnings are full."; return false; }

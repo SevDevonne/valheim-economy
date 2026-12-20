@@ -78,34 +78,12 @@ namespace ValeriusYAMM
 
         internal static bool Bounded(int n) => n >= 0 && n <= MaxAmount;
 
-        internal static ItemDrop Item(string prefab) =>
-            Plugin.ResolveInventoryItem(prefab);
-
         // The ledger stores quantities, not physical inventory stacks.
         // Keep the existing serialized and transaction amount bound.
         internal static int DepositCapacity(string prefab, int stock) =>
-            Supported(prefab) && Bounded(stock) ? MaxAmount - stock : 0;
+            Plugin.SupportsQuantityLedger(prefab) && Bounded(stock) ? MaxAmount - stock : 0;
 
-        // Quantity-only ledger deliberately excludes equipment, custom data, variants and unique items.
-        internal static bool Supported(string prefab)
-        {
-            var item = Item(prefab)?.m_itemData;
-            return item != null && item.m_shared != null && item.m_shared.m_maxStackSize > 1 &&
-                item.m_shared.m_maxQuality == 1 && item.m_shared.m_variants <= 1 && !item.m_shared.m_questItem;
-        }
 
-        internal static string PrefabOf(ItemDrop.ItemData item) =>
-            item?.m_dropPrefab == null ? "" : Utils.GetPrefabName(item.m_dropPrefab);
-
-        internal static bool Eligible(ItemDrop.ItemData item, string prefab) =>
-            item != null && PrefabOf(item) == prefab && Supported(prefab) &&
-            item.m_quality == 1 && item.m_variant == 0 && !item.m_equipped &&
-            item.m_crafterID == 0 && !item.m_cheated &&
-            (item.m_customData == null || item.m_customData.Count == 0) &&
-            item.m_worldLevel == Game.m_worldLevel;
-
-        internal static int Count(Inventory inv, string prefab) =>
-            Plugin.CountMatchingInventoryItems(inv, item => Eligible(item, prefab));
     }
 
 }

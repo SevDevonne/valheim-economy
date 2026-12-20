@@ -141,11 +141,9 @@ namespace ValeriusYAMM
         private static int ShopkeeperReceiveCapacity(string prefab)
         {
             var inventory = Player.m_localPlayer?.GetInventory();
-            var drop = ShopkeeperState.Item(prefab);
-            if (inventory == null || drop == null || !ShopkeeperState.Supported(prefab)) return 0;
-            var template = drop.m_itemData.Clone();
-            template.m_dropPrefab = ObjectDB.instance.GetItemPrefab(prefab);
-            template.m_worldLevel = (byte)Game.m_worldLevel;
+            if (inventory == null || !SupportsQuantityLedger(prefab)) return 0;
+            var template = CreateInventoryTemplate(prefab);
+            if (template == null) return 0;
             return (int)Math.Min(ShopkeeperState.MaxAmount,
                 Math.Max(0L, GetInventoryCapacity(inventory, template, template.m_shared.m_maxStackSize)));
         }
@@ -157,7 +155,7 @@ namespace ValeriusYAMM
             unchecked
             {
                 int hash = ShopkeeperAssetsReady ? 1 : 0;
-                hash = hash * 31 + ShopkeeperState.Count(inventory, Prefabs.Coins);
+                hash = hash * 31 + Plugin.CountQuantityLedgerItems(inventory, Prefabs.Coins);
                 hash = hash * 31 + ShopkeeperReceiveCapacity(Prefabs.Coins);
                 hash = hash * 31 + inventory.GetEmptySlots();
                 if (_navigation.Page == MenuPage.PlayerTrade)
