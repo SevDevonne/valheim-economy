@@ -103,17 +103,23 @@ namespace ValeriusYAMM
             private readonly Dictionary<VisSlot, ItemDrop.ItemData> _original = new Dictionary<VisSlot, ItemDrop.ItemData>();
             private readonly Dictionary<VisSlot, ItemDrop.ItemData> _selected = new Dictionary<VisSlot, ItemDrop.ItemData>();
             private readonly Dictionary<VisSlot, byte[]> _saved = new Dictionary<VisSlot, byte[]>();
+            private readonly MerchantTuning.AppearanceDefinition _outfit;
+            private bool CosmeticOnly => _outfit != null;
             internal bool Valid { get; }
+            internal int DefaultHash(VisSlot slot) => OutfitHash(_outfit ?? ShopkeeperRegistration.DefaultAppearance, slot);
             internal bool HasChanges => Valid && Slots.Any(slot => !ReferenceEquals(_selected[slot], _original[slot]));
 
-            internal Draft(ZDO data)
+            internal Draft(ZDO data, MerchantTuning.AppearanceDefinition outfit = null)
             {
+                _outfit = outfit;
                 Valid = data != null;
                 if (!Valid) return;
                 foreach (var slot in Slots)
                 {
                     _saved[slot] = data.GetByteArray(Key(slot)) ?? Array.Empty<byte>();
-                    if (!TryRead(data, slot, out var item)) { Valid = false; return; }
+                    ItemDrop.ItemData item;
+                    if (!(CosmeticOnly ? TryReadVisual(data, slot, out item) : TryRead(data, slot, out item)))
+                    { Valid = false; return; }
                     _original[slot] = _selected[slot] = item;
                 }
             }
@@ -130,7 +136,8 @@ namespace ValeriusYAMM
             {
                 var previous = _selected.ToDictionary(pair => pair.Key, pair => pair.Value);
                 Toggle(item);
-                bool ok = CanFit(inventory, out error);
+                error = "";
+                bool ok = CosmeticOnly ? Valid : CanFit(inventory, out error);
                 if (!ok || !apply)
                     foreach (var pair in previous) _selected[pair.Key] = pair.Value;
                 return ok;
@@ -171,6 +178,64 @@ namespace ValeriusYAMM
                 foreach (var slot in Slots)
                     if (ReferenceEquals(_original[slot], item)) { _selected[slot] = item; return; }
                 if (TryEquipmentSlot(item, out _, out var target)) _selected[target] = item;
+            }
+
+            private bool TryReadVisual(ZDO data, VisSlot slot, out ItemDrop.ItemData item)
+            {
+                item = null;
+                int key;
+                int variant = 0, quality = 1;
+                switch (slot)
+                {
+                    case VisSlot.Chest: key = ZDOVars.s_chestItem; break;
+                    case VisSlot.Legs: key = ZDOVars.s_legItem; break;
+                    case VisSlot.Helmet: key = ZDOVars.s_helmetItem; break;
+                    case VisSlot.Utility: key = ZDOVars.s_utilityItem; break;
+                    case VisSlot.Shoulder:
+                        key = ZDOVars.s_shoulderItem;
+                        variant = data.GetInt(ZDOVars.s_shoulderItemVariant);
+                        quality = data.GetInt(ZDOVars.s_shoulderItemQuality, 1);
+                        break;
+                    case VisSlot.HandLeft:
+                        key = ZDOVars.s_leftItem;
+                        variant = data.GetInt(ZDOVars.s_leftItemVariant);
+                        quality = data.GetInt(ZDOVars.s_leftItemQuality, 1);
+                        break;
+                    case VisSlot.HandRight:
+                        key = ZDOVars.s_rightItem;
+                        quality = data.GetInt(ZDOVars.s_rightItemQuality, 1);
+                        break;
+                    case VisSlot.BackLeft:
+                        key = ZDOVars.s_leftBackItem;
+                        variant = data.GetInt(ZDOVars.s_leftBackItemVariant);
+                        quality = data.GetInt(ZDOVars.s_leftBackItemQuality, 1);
+                        break;
+                    case VisSlot.BackRight:
+                        key = ZDOVars.s_rightBackItem;
+                        quality = data.GetInt(ZDOVars.s_rightBackItemQuality, 1);
+                        break;
+                    default: return false;
+                }
+                int hash = data.GetInt(key);
+                if (hash == 0 || (hash == DefaultHash(slot) && variant == 0 && quality <= 1)) return true;
+                var prefab = ObjectDB.instance.GetItemPrefab(hash);
+                var template = prefab?.GetComponent<ItemDrop>()?.m_itemData;
+                if (template == null) return false;
+                item = template.Clone();
+                item.m_dropPrefab = prefab;
+                item.m_quality = Mathf.Max(1, quality);
+                item.m_variant = variant;
+                item.m_stack = 1;
+                item.m_equipped = false;
+                return true;
+            }
+
+            internal void CommitAppearance(ZDO data)
+            {
+                if (!Valid || !CosmeticOnly) return;
+                foreach (var slot in Slots)
+                    if (!ReferenceEquals(_selected[slot], _original[slot]))
+                        ApplyVisual(data, slot, _selected[slot], _outfit);
             }
 
             internal bool Commit(ShopkeeperInteraction merchant, Player player, out string error)
@@ -314,18 +379,35 @@ namespace ValeriusYAMM
             return false;
         }
 
-        private static void ApplyVisual(ZDO data, VisSlot slot, ItemDrop.ItemData item)
+        private static int OutfitHash(MerchantTuning.AppearanceDefinition outfit, VisSlot slot)
         {
-            int hash = item == null ? 0 : item.m_dropPrefab.name.GetStableHashCode();
+            string prefab;
+            switch (slot)
+            {
+                case VisSlot.Chest: prefab = outfit.Chest; break;
+                case VisSlot.Legs: prefab = outfit.Legs; break;
+                case VisSlot.Helmet: prefab = outfit.Helmet; break;
+                case VisSlot.Shoulder: prefab = outfit.Cape; break;
+                case VisSlot.HandRight: prefab = outfit.RightHand; break;
+                case VisSlot.HandLeft: prefab = outfit.LeftHand; break;
+                default: return 0;
+            }
+            return string.IsNullOrEmpty(prefab) ? 0 : prefab.GetStableHashCode();
+        }
+
+        private static void ApplyVisual(ZDO data, VisSlot slot, ItemDrop.ItemData item,
+            MerchantTuning.AppearanceDefinition outfit = null)
+        {
+            int hash = item == null ? OutfitHash(outfit ?? ShopkeeperRegistration.DefaultAppearance, slot) : item.m_dropPrefab.name.GetStableHashCode();
             int quality = item?.m_quality ?? 1;
             int variant = item?.m_variant ?? 0;
             switch (slot)
             {
                 case VisSlot.Chest:
-                    data.Set(ZDOVars.s_chestItem, item == null ? ShopkeeperRegistration.DefaultAppearance.Chest.GetStableHashCode() : hash);
+                    data.Set(ZDOVars.s_chestItem, hash);
                     break;
                 case VisSlot.Legs:
-                    data.Set(ZDOVars.s_legItem, item == null ? ShopkeeperRegistration.DefaultAppearance.Legs.GetStableHashCode() : hash);
+                    data.Set(ZDOVars.s_legItem, hash);
                     break;
                 case VisSlot.Helmet: data.Set(ZDOVars.s_helmetItem, hash); break;
                 case VisSlot.Utility: data.Set(ZDOVars.s_utilityItem, hash); break;

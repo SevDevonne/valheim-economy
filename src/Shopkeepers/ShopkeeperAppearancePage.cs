@@ -25,15 +25,32 @@ namespace ValeriusYAMM
             // Window mounts pages at its default 860-unit width even on a wider frame.
             var pageBounds = (RectTransform)root;
             pageBounds.sizeDelta = new Vector2(AppearanceWindowWidth - 20f, 500f);
-            if (!ShopkeeperHeader(root)) return;
+            bool npc = _navigation.Page == MenuPage.MerchantAppearance;
+            var terminal = _appearanceTerminal;
             var merchant = _shopkeeper;
-            if (merchant.Data.GetInt("YAMM_Appearance") != 1 || ObjectDB.instance == null)
+            bool Active() => npc
+                ? _navigation.Page == MenuPage.MerchantAppearance && _appearanceTerminal == terminal && MerchantAppearanceSessionValid
+                : _navigation.Page == MenuPage.PlayerAppearance && _shopkeeper == merchant && ShopkeeperSessionValid;
+            if (!Active()) return;
+            var data = npc ? terminal.GetComponentInParent<ZNetView>().GetZDO() : merchant.Data;
+            var outfit = npc ? MerchantVisualController.DefaultOutfit(terminal.MerchantId) : null;
+            if (npc)
+            {
+                _windowTitle = null;
+                _windowClose = NativeUI.CreateButton(root, CloseInfo, "X", new Rect(AppearanceWindowWidth - 88, 8, 50, 36));
+            }
+            else if (!ShopkeeperHeader(root)) return;
+            if (data.GetInt("YAMM_Appearance") != 1 || ObjectDB.instance == null)
             {
                 NativeUI.CreateButton(root, () => RedrawShopkeeper(), "Refresh", new Rect(18, 65, 180, 34));
                 return;
             }
 
-            var name = MerchantField(root, merchant.MerchantName, new Rect(18, 57, 312, 36));
+            var defaults = npc ? MerchantAppearanceDefaults.Read(data, outfit) : null;
+            string defaultName = npc ? MerchantIdentity.DisplayName(terminal.MerchantId) : "";
+            var name = MerchantField(root, npc ? NpcMerchantNames.Read(data, terminal.MerchantId) : merchant.MerchantName,
+                new Rect(18, 57, 312, 36));
+            string EditedName() => npc ? NpcMerchantNames.Normalize(name.text, terminal.MerchantId) : ShopkeeperNames.Clean(name.text);
 
             // PlayerCustomizaton's GetPlayer() targets the local player. Reuse its catalogue,
             // ordering and native VisEquipment ZDO values instead of invoking it on a real player.
@@ -44,9 +61,9 @@ namespace ValeriusYAMM
             var hair = NativeUI.CreateText(root, "", new Rect(189, 153, 101, 35), 18, null, NativeHeadingColor, TextAnchor.MiddleCenter);
             var beard = NativeUI.CreateText(root, "", new Rect(189, 199, 101, 35), 18, null, NativeHeadingColor, TextAnchor.MiddleCenter);
 
-            int model = Mathf.Clamp(merchant.Data.GetInt(ZDOVars.s_modelIndex), 0, 1);
-            int hairHash = merchant.Data.GetInt(ZDOVars.s_hairItem);
-            int beardHash = model == 0 ? merchant.Data.GetInt(ZDOVars.s_beardItem) : 0;
+            int model = Mathf.Clamp(data.GetInt(ZDOVars.s_modelIndex), 0, 1);
+            int hairHash = data.GetInt(ZDOVars.s_hairItem);
+            int beardHash = model == 0 ? data.GetInt(ZDOVars.s_beardItem) : 0;
             int hairIndex = Math.Max(0, Array.IndexOf(hairStyles, hairHash));
             int beardIndex = Math.Max(0, Array.IndexOf(beardStyles, beardHash));
             var barber = PlayerCustomizaton.m_barberInstance;
@@ -58,34 +75,38 @@ namespace ValeriusYAMM
             float high = barber != null ? barber.m_hairMaxLevel : 1f;
             if (high <= low) { low = .1f; high = 1f; }
 
-            Vector3 sc = merchant.Data.GetVec3(ZDOVars.s_skinColor, Vector3.one);
-            Vector3 hc = merchant.Data.GetVec3(ZDOVars.s_hairColor, Vector3.one);
+            Vector3 sc = data.GetVec3(ZDOVars.s_skinColor, Vector3.one);
+            Vector3 hc = data.GetVec3(ZDOVars.s_hairColor, Vector3.one);
             int skin = ClosestTone(sc, skin0, skin1);
             float brightness = Mathf.Max(hc.x, hc.y, hc.z);
             int level = Mathf.Clamp(Mathf.RoundToInt(Mathf.InverseLerp(low, high, brightness) * 20), 0, 20);
             int tone = ClosestTone(hc / Mathf.Max(.001f, brightness), hair0 / Mathf.Max(.001f, hair0.maxColorComponent),
                 hair1 / Mathf.Max(.001f, hair1.maxColorComponent));
 
-            var draft = new ShopkeeperEquipment.Draft(merchant.Data);
+            var draft = new ShopkeeperEquipment.Draft(data, outfit);
             if (!draft.Valid)
             {
                 NativeUI.CreateText(root, "Equipment data unavailable.", new Rect(18, 465, AppearanceWindowWidth - 56f, 36), 15);
                 return;
             }
-            string originalName = ShopkeeperNames.Clean(name.text);
+            string originalName = EditedName();
             int originalModel = model, originalHair = hairHash, originalBeard = beardHash;
             int originalSkin = skin, originalTone = tone, originalLevel = level;
             Vector3 originalSkinColor = sc, originalHairColor = hc;
             Button save = null, reset = null;
             bool saving = false;
-            bool HasChanges() => ShopkeeperNames.Clean(name.text) != originalName ||
+            bool HasChanges() => EditedName() != originalName ||
                 model != originalModel || hairHash != originalHair || beardHash != originalBeard ||
-                skin != originalSkin || tone != originalTone || level != originalLevel || draft.HasChanges;
+                (npc ? sc != originalSkinColor || hc != originalHairColor :
+                    skin != originalSkin || tone != originalTone || level != originalLevel) || draft.HasChanges;
+            bool CanReset() => npc ? EditedName() != defaultName || model != defaults.Model ||
+                hairHash != defaults.Hair || beardHash != (defaults.Model == 0 ? defaults.Beard : 0) ||
+                sc != defaults.Skin || hc != defaults.HairColor : HasChanges();
             void UpdateActions()
             {
                 bool enabled = !saving && HasChanges();
                 if (save != null) SetButtonEnabled(save, enabled);
-                if (reset != null) SetButtonEnabled(reset, enabled);
+                if (reset != null) SetButtonEnabled(reset, !saving && CanReset());
             }
 
             CreateMerchantPreview(root, draft);
@@ -135,7 +156,7 @@ namespace ValeriusYAMM
 
             // Vanilla's skin interpolation, and hair tone multiplied by a brightness level.
             NativeUI.CreateText(root, "Skin tone", new Rect(18, 251, 135, 35), 18);
-            CreateSlider(root, value =>
+            var skinSlider = CreateSlider(root, value =>
             {
                 if (skin == value) return;
                 skin = value;
@@ -149,48 +170,24 @@ namespace ValeriusYAMM
                 preview();
             };
             NativeUI.CreateText(root, "Hair tone", new Rect(18, 297, 135, 35), 18);
-            CreateSlider(root, value => { if (tone != value) { tone = value; updateHair(); } },
+            var toneSlider = CreateSlider(root, value => { if (tone != value) { tone = value; updateHair(); } },
                 tone, 0, 20, new Rect(155, 297, 175, 35));
             NativeUI.CreateText(root, "Hair brightness", new Rect(18, 343, 135, 35), 18);
-            CreateSlider(root, value => { if (level != value) { level = value; updateHair(); } },
+            var levelSlider = CreateSlider(root, value => { if (level != value) { level = value; updateHair(); } },
                 level, 0, 20, new Rect(155, 343, 175, 35));
 
             Text feedback = NativeUI.CreateText(root, "", new Rect(18, 465, AppearanceWindowWidth - 56f, 36), 15);
             save = NativeUI.CreateButton(root, () =>
             {
                 if (saving || !HasChanges()) return;
-                if (_shopkeeper != merchant || !TryMerchantEdit())
+                if (!Active() || !(npc ? TryEditMerchantAppearance(terminal) : TryMerchantEdit()))
                 {
                     feedback.text = "Unable to save. Try again.";
                     return;
                 }
 
-                string proposedName = ShopkeeperNames.Clean(name.text);
-                saving = true;
-                UpdateActions();
-                feedback.text = "Checking name...";
-                RequestShopkeeperName(merchant, proposedName, nameError =>
+                void SaveCosmetics()
                 {
-                    if (feedback == null || _navigation.Page != MenuPage.PlayerAppearance || _shopkeeper != merchant)
-                        return;
-                    saving = false;
-                    UpdateActions();
-                    if (!string.IsNullOrEmpty(nameError))
-                    {
-                        feedback.text = nameError;
-                        return;
-                    }
-                    if (!TryMerchantEdit())
-                    {
-                        feedback.text = "Unable to save. Try again.";
-                        return;
-                    }
-                    if (!draft.Commit(merchant, Player.m_localPlayer, out string error))
-                    {
-                        feedback.text = error;
-                        return;
-                    }
-                    ZDO data = merchant.Data;
                     data.Set(ZDOVars.s_modelIndex, model);
                     data.Set(ZDOVars.s_hairItem, hairHash);
                     data.Set(ZDOVars.s_noHair, hairHash == 0);
@@ -198,21 +195,84 @@ namespace ValeriusYAMM
                     data.Set(ZDOVars.s_noBeard, model != 0 || beardHash == 0);
                     data.Set(ZDOVars.s_skinColor, sc);
                     data.Set(ZDOVars.s_hairColor, hc);
-                    merchant.Rename(proposedName);
+                }
+
+                string proposedName = EditedName();
+                saving = true;
+                UpdateActions();
+                feedback.text = "Checking name...";
+                void FinishSave(string nameError)
+                {
+                    if (feedback == null || !Active()) return;
+                    saving = false;
+                    UpdateActions();
+                    if (!string.IsNullOrEmpty(nameError))
+                    {
+                        feedback.text = nameError;
+                        return;
+                    }
+                    if (!(npc ? TryEditMerchantAppearance(terminal) : TryMerchantEdit()))
+                    {
+                        feedback.text = "Unable to save. Try again.";
+                        return;
+                    }
+                    if (npc)
+                    {
+                        defaults.Remember(data);
+                        draft.CommitAppearance(data);
+                        SaveCosmetics();
+                        data.Set(NpcMerchantNames.Key, proposedName == defaultName ? "" : proposedName);
+                        data.Set(MerchantVisualController.CustomAppearanceKey, 1);
+                        terminal.GetComponent<MerchantName>()?.Rename(proposedName);
+                    }
+                    else
+                    {
+                        if (!draft.Commit(merchant, Player.m_localPlayer, out string error))
+                        {
+                            feedback.text = error;
+                            return;
+                        }
+                        SaveCosmetics();
+                        merchant.Rename(proposedName);
+                    }
                     ZDOMan.instance?.ForceSendZDO(data.m_uid);
                     CloseInfo();
-                });
+                }
+                if (npc) RequestMerchantName(terminal, proposedName, FinishSave);
+                else RequestShopkeeperName(merchant, proposedName, FinishSave);
             }, "Save", new Rect(18, 418, AppearanceWindowWidth - 56f, 36), false);
             reset = CreateResetButton(root, () =>
             {
-                if (!saving && HasChanges()) RedrawShopkeeper("");
+                if (saving || !CanReset()) return;
+                if (!npc) { RedrawShopkeeper(""); return; }
+
+                // Preserve the equipment draft. Reset is an unsaved appearance
+                // edit, just like changing another hair or body option.
+                model = defaults.Model;
+                hairHash = defaults.Hair;
+                beardHash = model == 0 ? defaults.Beard : 0;
+                hairIndex = Math.Max(0, Array.IndexOf(hairStyles, hairHash));
+                beardIndex = Math.Max(0, Array.IndexOf(beardStyles, beardHash));
+                sc = defaults.Skin;
+                hc = defaults.HairColor;
+                skin = ClosestTone(sc, skin0, skin1);
+                brightness = Mathf.Max(hc.x, hc.y, hc.z);
+                level = Mathf.Clamp(Mathf.RoundToInt(Mathf.InverseLerp(low, high, brightness) * 20), 0, 20);
+                tone = ClosestTone(hc / Mathf.Max(.001f, brightness), hair0 / Mathf.Max(.001f, hair0.maxColorComponent),
+                    hair1 / Mathf.Max(.001f, hair1.maxColorComponent));
+                skinSlider.Set(skin);
+                toneSlider.Set(tone);
+                levelSlider.Set(level);
+                name.text = defaultName;
+                paint();
+                feedback.text = "";
             }, new Rect(AppearanceWindowWidth - 132f, 8, 36, 36), false);
-            name.onValueChanged.AddListener(_ => UpdateActions());
+            if (name != null) name.onValueChanged.AddListener(_ => UpdateActions());
             UpdateActions();
 
             // Fit the wooden frame and its footer to the occupied inventory width,
             // without remounting the page or discarding unsaved appearance edits.
-            MountShopkeeperEquipmentGrid(root, merchant, draft, feedback, preview, inventoryWidth =>
+            MountShopkeeperEquipmentGrid(root, Active, draft, feedback, preview, inventoryWidth =>
             {
                 AppearanceWindowWidth = EquipmentPanelX + inventoryWidth + 38f;
                 _window.SetSize(new Vector2(AppearanceWindowWidth, 520f), true);
@@ -312,13 +372,12 @@ namespace ValeriusYAMM
 
         private void ApplyPreviewEquipment(ShopkeeperEquipment.Draft draft)
         {
-            int Hash(VisSlot slot, string fallback = "") =>
-                draft.Item(slot)?.m_dropPrefab?.name.GetStableHashCode() ??
-                (string.IsNullOrEmpty(fallback) ? 0 : fallback.GetStableHashCode());
+            int Hash(VisSlot slot) =>
+                draft.Item(slot)?.m_dropPrefab?.name.GetStableHashCode() ?? draft.DefaultHash(slot);
             int Quality(VisSlot slot) => draft.Item(slot)?.m_quality ?? 1;
             int Variant(VisSlot slot) => draft.Item(slot)?.m_variant ?? 0;
-            _merchantPreviewGear.SetChestItem(Hash(VisSlot.Chest, ShopkeeperRegistration.DefaultAppearance.Chest));
-            _merchantPreviewGear.SetLegItem(Hash(VisSlot.Legs, ShopkeeperRegistration.DefaultAppearance.Legs));
+            _merchantPreviewGear.SetChestItem(Hash(VisSlot.Chest));
+            _merchantPreviewGear.SetLegItem(Hash(VisSlot.Legs));
             _merchantPreviewGear.SetHelmetItem(Hash(VisSlot.Helmet));
             _merchantPreviewGear.SetShoulderItem(Hash(VisSlot.Shoulder), Variant(VisSlot.Shoulder), Quality(VisSlot.Shoulder));
             _merchantPreviewGear.SetRightItem(Hash(VisSlot.HandRight), Quality(VisSlot.HandRight));
@@ -356,7 +415,7 @@ namespace ValeriusYAMM
         private void RenderShopkeeperPreview()
         {
             if (_merchantPreviewCamera == null || !IsMenuOpen ||
-                _navigation.Page != MenuPage.PlayerAppearance || _merchantPreviewRig == null) return;
+                !IsAppearancePage || _merchantPreviewRig == null) return;
             var layers = _merchantPreviewRig.GetComponentsInChildren<Renderer>(false)
                 .Where(renderer => renderer.enabled)
                 .Select(renderer => renderer.gameObject).Distinct()

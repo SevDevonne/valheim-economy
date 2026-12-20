@@ -17,7 +17,7 @@ namespace ValeriusYAMM
 
     internal enum MenuPage
     {
-        Closed, Commerce, Development, Leaderboard, Mailbox, PostalTrade, PlayerStock, PlayerAppearance, PlayerTrade
+        Closed, Commerce, Development, Leaderboard, Mailbox, PostalTrade, PlayerStock, PlayerAppearance, PlayerTrade, MerchantAppearance
     }
 
     [Flags]
@@ -257,7 +257,8 @@ namespace ValeriusYAMM
 
         private void CheckInteractionDistance()
         {
-            if (IsShopkeeperPage && !ShopkeeperSessionValid)
+            if ((IsShopkeeperPage && !ShopkeeperSessionValid) ||
+                (_navigation.Page == MenuPage.MerchantAppearance && !MerchantAppearanceSessionValid))
             {
                 CloseMerchantWindow();
                 return;
@@ -285,6 +286,7 @@ namespace ValeriusYAMM
             _mailQuoteToken = 0;
             _navigation.Open(MenuPage.Closed);
             _interactionAnchor = null;
+            _appearanceTerminal = null;
             _shopkeeper = null;
             _mailShopkeeperId = null;
             CancelCart();
@@ -368,7 +370,7 @@ namespace ValeriusYAMM
 
         private void RefreshWindowContent()
         {
-            bool ready = IsShopkeeperPage || State != null;
+            bool ready = IsShopkeeperPage || _navigation.Page == MenuPage.MerchantAppearance || State != null;
             int page = (int)_navigation.Page;
             int variant = IsMailbox ? (int)CurrentMailboxView : ready ? 1 : 0;
             bool pageChanged = _window.NeedsPage(page, _merchant, variant);

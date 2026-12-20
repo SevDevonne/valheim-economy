@@ -505,13 +505,20 @@ namespace ValeriusYAMM
         public bool Upgrade;
         public bool IsLeaderboard;
 
-        public string GetHoverName() => IsLeaderboard ? "Economy Leaderboard" : (Upgrade ? MerchantId + " Development" : MerchantIdentity.DisplayName(MerchantId));
+        public string GetHoverName() => IsLeaderboard ? "Economy Leaderboard" : (Upgrade ? MerchantId + " Development" : NpcMerchantNames.Read(this));
         public float GetHoverOffset() => 0f;
-        public string GetHoverText() => GetHoverName() + "\n[<color=yellow><b>E</b></color>] to " + (IsLeaderboard ? "view" : "interact");
+        internal bool CanEditAppearance => !Upgrade && !IsLeaderboard && Player.m_debugMode &&
+            ZNet.instance != null && ZNet.instance.LocalPlayerIsAdminOrHost();
+
+        public string GetHoverText() => GetHoverName() + "\n[<color=yellow><b>E</b></color>] to " + (IsLeaderboard ? "view" : "interact") +
+            (CanEditAppearance ? "\n[<color=yellow><b>Shift + E</b></color>] Appearance" : "");
         public bool Interact(Humanoid character, bool hold, bool alt)
         {
             if (hold || !(character is Player))
                 return false;
+            if (CanEditAppearance && character == Player.m_localPlayer &&
+                (alt || ZInput.GetKey(KeyCode.LeftShift) || ZInput.GetKey(KeyCode.RightShift)))
+                return Plugin.Instance != null && Plugin.Instance.OpenMerchantAppearance(this);
             if (IsLeaderboard)
                 Plugin.OpenLeaderboard(transform);
             else

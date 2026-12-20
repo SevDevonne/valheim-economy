@@ -22,7 +22,7 @@ namespace ValeriusYAMM
 
         // Clone only the native slot prefab, never the live InventoryGrid or its
         // inventory/event bindings. All transfers are routed through ShopkeeperEquipment.
-        private void MountShopkeeperEquipmentGrid(Transform root, ShopkeeperInteraction merchant,
+        private void MountShopkeeperEquipmentGrid(Transform root, Func<bool> active,
             ShopkeeperEquipment.Draft draft, Text feedback, Action preview, Action<float> resize)
         {
             var panel = NativeUI.CreatePanel(root, new Rect(EquipmentPanelX, 57, EquipmentPanelWidth, EquipmentPanelHeight), false);
@@ -79,7 +79,7 @@ namespace ValeriusYAMM
                         new Rect(i % columns * pitch, i / columns * pitch, pitch - 4f, pitch - 4f), hammerButton, tooltip,
                         () =>
                         {
-                            if (_shopkeeper != merchant || !merchant.InRange(Player.m_localPlayer)) return;
+                            if (!active()) return;
                             if (!draft.TryToggle(selected, Player.m_localPlayer?.GetInventory(), out string error))
                             {
                                 blockedItem = selected;
@@ -102,7 +102,7 @@ namespace ValeriusYAMM
             rebuild();
             _shopkeeperEquipmentGridTick = () =>
             {
-                if (panel == null || !panel.activeInHierarchy || _shopkeeper != merchant || !merchant.Valid ||
+                if (panel == null || !panel.activeInHierarchy || !active() ||
                     Time.unscaledTime < nextRefresh) return;
                 nextRefresh = Time.unscaledTime + .35f;
                 var inventory = Player.m_localPlayer?.GetInventory();

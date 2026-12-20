@@ -57,13 +57,14 @@ namespace ValeriusYAMM
         {
             RegisterPlayerPage(MenuPage.PlayerStock, MountPlayerStockPage);
             RegisterPlayerPage(MenuPage.PlayerAppearance, MountPlayerAppearancePage);
+            RegisterPlayerPage(MenuPage.MerchantAppearance, MountPlayerAppearancePage);
             RegisterPlayerPage(MenuPage.PlayerTrade, MountPlayerTradePage);
         }
 
         private void RegisterPlayerPage(MenuPage page, Action<Transform> mount) =>
-            _window.RegisterPage((int)page, mount, () => { }, () => { if (page == MenuPage.PlayerAppearance) { _shopkeeperEquipmentGridTick = null; ClearPlayerAppearancePreview(); } },
-                () => new Vector2(page == MenuPage.PlayerAppearance ? AppearanceWindowWidth : MenuWindowWidth, 520f),
-                tick: () => { if (page == MenuPage.PlayerTrade || page == MenuPage.PlayerStock) RefreshPlayerTradePage(); else if (page == MenuPage.PlayerAppearance) _shopkeeperEquipmentGridTick?.Invoke(); });
+            _window.RegisterPage((int)page, mount, () => { }, () => { if (page == MenuPage.PlayerAppearance || page == MenuPage.MerchantAppearance) { _shopkeeperEquipmentGridTick = null; ClearPlayerAppearancePreview(); } },
+                () => new Vector2((page == MenuPage.PlayerAppearance || page == MenuPage.MerchantAppearance) ? AppearanceWindowWidth : MenuWindowWidth, 520f),
+                tick: () => { if (page == MenuPage.PlayerTrade || page == MenuPage.PlayerStock) RefreshPlayerTradePage(); else if (page == MenuPage.PlayerAppearance || page == MenuPage.MerchantAppearance) _shopkeeperEquipmentGridTick?.Invoke(); });
 
         internal void OpenShopkeeper(ShopkeeperInteraction merchant, MenuPage page)
         {

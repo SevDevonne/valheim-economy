@@ -136,6 +136,12 @@ namespace ValeriusYAMM
         {
             if (token <= 0) return;
             string error;
+            if (id.StartsWith(NpcMerchantNames.RequestPrefix, StringComparison.Ordinal))
+            {
+                error = CheckMerchantName(peer, player, id.Substring(NpcMerchantNames.RequestPrefix.Length), name);
+                Respond(peer.m_uid, Reply.ShopkeeperName, token, p => p.Write(error));
+                return;
+            }
             if (name.Length > 128 || !TryShopkeeperPeer(peer, player, out var position) ||
                 !ResolveShopkeeper(id, out var data) || ShopkeeperIsBeingRemoved(data) ||
                 data.GetLong(ZDOVars.s_creator, 0L) != player ||

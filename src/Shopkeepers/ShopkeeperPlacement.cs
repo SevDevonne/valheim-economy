@@ -95,6 +95,7 @@ namespace ValeriusYAMM
                     data.GetLong(ZDOVars.s_creator, 0L) != player)
                     occupied.Add(ShopkeeperNames.Read(data));
             }
+            foreach (var name in NpcNames()) occupied.Add(name);
             for (int ordinal = 1; ordinal <= 10000; ordinal++)
             {
                 string name = ShopkeeperNames.DefaultName(playerName, ordinal);
@@ -124,6 +125,46 @@ namespace ValeriusYAMM
                     ShopkeeperNames.Same(ShopkeeperNames.Read(other), name))
                     return "That trader name is already in use.";
             }
+            if (NpcNames().Any(other => ShopkeeperNames.Same(other, name)))
+                return "That trader name is already in use.";
+            return LeaseName(merchant, name);
+        }
+
+        private static IEnumerable<string> NpcNames(ZDO except = null)
+        {
+            if (!(Objects?.GetValue(_manager) is Dictionary<ZDOID, ZDO> objects)) yield break;
+            foreach (var other in objects.Values)
+            {
+                if (other == except) continue;
+                string role = NpcMerchantNames.Role(other);
+                if (role != null && !string.IsNullOrEmpty(other.GetString(NpcMerchantNames.Key)))
+                    yield return NpcMerchantNames.Read(other, role);
+            }
+        }
+
+        internal static string ReserveMerchantName(ZDO merchant, string role, string name)
+        {
+            if (merchant == null || Plugin.State == null || !EnsureIndex()) return "Unable to check name. Try again.";
+            // The original role name is always available to its own merchant.
+            if (ShopkeeperNames.Same(name, MerchantIdentity.DisplayName(role))) return "";
+            if (ShopkeeperNames.IsReserved(name) || ShopkeeperNames.Placeholder(name) ||
+                Plugin.State.DefaultShopkeeperNameTaken(name, 0) || Plugin.State.PackedNameTaken(name, 0))
+                return "That trader name is reserved.";
+            ExpireNameReservations();
+            foreach (var id in Merchants)
+            {
+                var other = _manager.GetZDO(id);
+                if (other != null && other.IsValid() && other.GetPrefab() == PrefabHash &&
+                    ShopkeeperNames.Same(ShopkeeperNames.Read(other), name))
+                    return "That trader name is already in use.";
+            }
+            if (NpcNames(merchant).Any(other => ShopkeeperNames.Same(other, name)))
+                return "That trader name is already in use.";
+            return LeaseName(merchant, name);
+        }
+
+        private static string LeaseName(ZDO merchant, string name)
+        {
             if (NameReservations.TryGetValue(name, out var existing) && existing.Merchant != merchant.m_uid)
                 return "That trader name is already in use.";
             NameReservations[name] = (merchant.m_uid, DateTime.UtcNow.AddSeconds(30).Ticks);

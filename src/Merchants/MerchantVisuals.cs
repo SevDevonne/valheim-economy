@@ -43,6 +43,7 @@ namespace ValeriusYAMM
         private const string AppearanceKey = "YAMM_Appearance";
         private const string ProfessionOutfitKey = "YAMM_ProfessionOutfit";
         private const string HairColorKey = "YAMM_HairColor";
+        internal const string CustomAppearanceKey = "YAMM_CustomAppearance";
 
         private void Awake()
         {
@@ -437,7 +438,7 @@ namespace ValeriusYAMM
                 MerchantName label = gameObject.AddComponent<MerchantName>();
                 float height = capsule != null && capsule.direction == 1
                     ? Mathf.Max(capsule.height, capsule.radius * 2f) : 2f;
-                label.Initialize(IsShopkeeper ? (GetComponent<ShopkeeperInteraction>()?.MerchantName ?? ShopkeeperRegistration.DisplayName) : MerchantIdentity.DisplayName(MerchantId), height + config.HeightOffset);
+                label.Initialize(IsShopkeeper ? (GetComponent<ShopkeeperInteraction>()?.MerchantName ?? ShopkeeperRegistration.DisplayName) : NpcMerchantNames.Read(rootView.GetZDO(), MerchantId), height + config.HeightOffset);
             }
         }
     }
@@ -453,6 +454,9 @@ namespace ValeriusYAMM
     {
         private static readonly Dictionary<string, MerchantTuning.AppearanceDefinition> Appearances = MerchantTuning.Appearance.Merchants
             .ToDictionary(row => MerchantIdentity.Name(row.Id.Value), StringComparer.Ordinal);
+        internal static MerchantTuning.AppearanceDefinition DefaultOutfit(string merchant) =>
+            merchant != null && Appearances.TryGetValue(merchant, out var appearance) ? appearance : null;
+
         private static readonly Vector3[] HairColors = MerchantTuning.Appearance.HairColors
             .Select(row => new Vector3(row.Red, row.Green, row.Blue)).ToArray();
 
@@ -503,6 +507,12 @@ namespace ValeriusYAMM
                         zdo.Set(ZDOVars.s_chestItem, appearance.Chest.GetStableHashCode());
                     if (zdo.GetInt(ZDOVars.s_legItem) == 0)
                         zdo.Set(ZDOVars.s_legItem, appearance.Legs.GetStableHashCode());
+                    return;
+                }
+                // An explicitly edited NPC keeps its saved appearance on reload and outfit revisions.
+                if (zdo.GetInt(CustomAppearanceKey) == 1)
+                {
+                    zdo.Set(ProfessionOutfitKey, MerchantTuning.Appearance.Revision);
                     return;
                 }
                 if (appearance.FemaleOnly)
@@ -663,11 +673,13 @@ namespace ValeriusYAMM
         private float _speechEnds;
         private Vector3 _offset;
         private ShopkeeperInteraction _shopkeeper;
+        private EconomyTerminal _merchant;
 
         internal void Initialize(string title, float height)
         {
             _title = title;
             _shopkeeper = GetComponent<ShopkeeperInteraction>();
+            _merchant = GetComponent<EconomyTerminal>();
             _offset = Vector3.up * (height + HeadPadding);
         }
 
@@ -724,6 +736,8 @@ namespace ValeriusYAMM
         {
             if (_shopkeeper != null && _shopkeeper.Valid)
                 Rename(_shopkeeper.MerchantName);
+            else if (_merchant != null)
+                Rename(_merchant.GetHoverName());
             if (string.IsNullOrEmpty(_title))
             {
                 return;
