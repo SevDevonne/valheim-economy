@@ -94,39 +94,29 @@ namespace ValeriusYAMM
         {
             orders = null;
             total = 0;
-            if ((postal && !CanQueueMail(player)) || names.Length == 0 ||
-                names.Length > (postal ? TransferLimits.MaximumItemTypes : TransferLimits.MaximumMerchantCartTypes) ||
-                names.Any(name => string.IsNullOrEmpty(name) || name.Length > 100) ||
-                names.Distinct(StringComparer.Ordinal).Count() != names.Length || input.Length != names.Length * 2)
-            {
-
+            if ((postal && !CanQueueMail(player)) || input.Length != names.Length * 2)
                 return false;
-            }
+
+            int[] quantities = names.Select((name, i) => input[i * 2]).ToArray();
+            int[] prices = names.Select((name, i) => input[i * 2 + 1]).ToArray();
+            if (!TryCartQuote(names, quantities, prices,
+                postal ? TransferLimits.MaximumItemTypes : TransferLimits.MaximumMerchantCartTypes,
+                TransferLimits.MaximumCartQuantity, int.MaxValue, out long price))
+                return false;
+
+            price += fee;
+            if (price > (postal ? TransferLimits.MaximumItemAmount : int.MaxValue))
+                return false;
 
             var cart = new List<CartOrder>();
-            long price = fee;
             for (int i = 0; i < names.Length; i++)
             {
                 BuyListing listing = MerchantBuyCatalog.Find(merchant, names[i]);
-                int quantity = input[i * 2], expected = input[i * 2 + 1];
-                if (ValidateOrder(listing, quantity, player, test, out int unit) != PurchaseStatus.Ready)
-                {
+                if (ValidateOrder(listing, quantities[i], player, test, out int unit) != PurchaseStatus.Ready ||
+                    prices[i] != unit)
                     return false;
-                }
 
-                if (expected != unit)
-                {
-                    return false;
-                }
-
-                price += (long)quantity * unit;
-                if (price > (postal ? TransferLimits.MaximumItemAmount : int.MaxValue))
-                {
-
-                    return false;
-                }
-
-                cart.Add(new CartOrder { Listing = listing, Quantity = quantity, UnitPrice = unit });
+                cart.Add(new CartOrder { Listing = listing, Quantity = quantities[i], UnitPrice = unit });
             }
             orders = cart.ToArray();
             total = (int)price;
@@ -247,15 +237,6 @@ namespace ValeriusYAMM
             _menuUpdatePending = true;
         }
 
-        private bool PersistCartPurchase(PendingMerchantTransaction tx)
-        {
-            return TryPersist(() =>
-            {
-                ReserveCartStock(tx.Cart);
-                RecordCartPurchase(tx);
-            });
-        }
-
         private TransactionReceipt RecordCartPurchase(PendingMerchantTransaction tx)
         {
             if (!tx.Free)
@@ -268,25 +249,55 @@ namespace ValeriusYAMM
                 amounts: tx.Cart.Select(o => o.Quantity).ToArray());
         }
 
-        private static bool ValidCartOutcome(string[] items, int[] amounts)
+        private static bool ValidPurchaseBatch(string[] items, int[] amounts, int maxTypes, int maxAmount,
+            bool allowEmpty = false)
         {
-            return items != null && amounts != null && items.Length > 0 &&
-                items.Length <= TransferLimits.MaximumMerchantCartTypes && items.Length == amounts.Length &&
+            return items != null && amounts != null && (allowEmpty || items.Length > 0) &&
+                items.Length <= maxTypes && items.Length == amounts.Length &&
                 items.Distinct(StringComparer.Ordinal).Count() == items.Length &&
                 items.All(name => !string.IsNullOrEmpty(name)) &&
-                amounts.All(amount => amount > 0 && amount <= TransferLimits.MaximumCartQuantity);
+                amounts.All(amount => amount > 0 && amount <= maxAmount);
         }
+
+        private static bool TryCartQuote(string[] items, int[] amounts, int[] prices,
+            int maxTypes, int maxQuantity, int maxPrice, out long total)
+        {
+            total = 0;
+            if (!ValidPurchaseBatch(items, amounts, maxTypes, maxQuantity) ||
+                items.Any(name => name.Length > 100) || prices == null || prices.Length != items.Length)
+                return false;
+
+            for (int i = 0; i < prices.Length; i++)
+            {
+                if (prices[i] <= 0 || prices[i] > maxPrice) return false;
+                total += (long)amounts[i] * prices[i];
+            }
+            return true;
+        }
+
+        private static bool ValidCartOutcome(string[] items, int[] amounts) =>
+            ValidPurchaseBatch(items, amounts, TransferLimits.MaximumMerchantCartTypes, TransferLimits.MaximumCartQuantity);
 
         private static bool CanDeliverCart(string[] items) =>
             Player.m_localPlayer?.GetInventory() != null && items.All(name => CreateInventoryTemplate(name) != null);
 
-        // Direct merchants retain the existing world-drop overflow behaviour.
-        private static bool DeliverCart(string[] items, int[] amounts)
+        // Shopkeepers require inventory space; ordinary merchants may drop overflow.
+        // A partial delivery must never be retried automatically.
+        private static bool DeliverPurchaseItems(string[] items, int[] amounts, bool shopkeeper)
         {
-            for (int i = 0; i < items.Length; i++)
-                if (!DeliverReward(Player.m_localPlayer, items[i], amounts[i]))
-                    return false;
-            return true;
+            try
+            {
+                if (shopkeeper && !CanReceiveShopkeeper(items, amounts)) return false;
+                for (int i = 0; i < items.Length; i++)
+                    if (DeliverItems(Player.m_localPlayer, items[i], amounts[i], dropOverflow: !shopkeeper) != amounts[i])
+                        return false;
+                return true;
+            }
+            catch (Exception error)
+            {
+                Log.LogError("Purchase delivery interrupted: " + error);
+                return false;
+            }
         }
 
         private string _buyFeedback;
@@ -557,44 +568,45 @@ namespace ValeriusYAMM
 
         private HostPurchaseStatus PurchaseHostCart(CartOrder[] orders, int price)
         {
-            if (!HasHostContext)
-            {
-                return HostPurchaseStatus.Pending;
-            }
-
-            if (!LoadHostPurchase())
-            {
-                return HostPurchaseStatus.Blocked;
-            }
-
-            if (_hostPurchase != null || World.SavePending)
-            {
-
-                return HostPurchaseStatus.Pending;
-            }
-
+            if (!HasHostContext) return HostPurchaseStatus.Pending;
             _requestSequence = Math.Max(_requestSequence, DateTime.UtcNow.Ticks);
             long token = ++_requestSequence;
             while (State.Receipt(_mailPlayer, token) != null)
-            {
                 token = ++_requestSequence;
-            }
-
-            HostPurchaseStatus paymentStatus = BeginHostPayment(token,
-                price == 0 ? Array.Empty<string>() : new[] { Prefabs.Coins },
-                price == 0 ? Array.Empty<int>() : new[] { price }, false, merchantCart: true);
-            if (paymentStatus != HostPurchaseStatus.Pending) return paymentStatus;
 
             var tx = new PendingMerchantTransaction
             {
                 Player = _mailPlayer, Token = token, Kind = Request.BuyCart,
                 Merchant = orders[0].Listing.Merchant, Cart = orders, Coins = price, Free = RestrictionsRemoved
             };
-            _cartAwaiting = true;
-            _cartRequestToken = token;
+            return ExecuteHostPurchase(tx, () =>
+            {
+                ReserveCartStock(tx.Cart);
+                return RecordCartPurchase(tx);
+            });
+        }
+
+        private HostPurchaseStatus ExecuteHostPurchase(PendingMerchantTransaction tx,
+            Func<TransactionReceipt> apply, Action onSaved = null)
+        {
+            if (!HasHostContext) return HostPurchaseStatus.Pending;
+            if (!LoadHostPurchase()) return HostPurchaseStatus.Blocked;
+            if (_hostPurchase != null || World.SavePending) return HostPurchaseStatus.Pending;
+
+            bool shopkeeper = tx.Kind == Request.Shopkeeper;
+            TransactionPayment(tx, out var items, out var amounts);
+            HostPurchaseStatus payment = BeginHostPayment(tx.Token, items, amounts, shopkeeper,
+                merchantCart: tx.Kind == Request.BuyCart);
+            if (payment != HostPurchaseStatus.Pending) return payment;
+
+            if (tx.Kind == Request.BuyCart)
+            {
+                _cartAwaiting = true;
+                _cartRequestToken = tx.Token;
+            }
             try
             {
-                if (!PersistCartPurchase(tx))
+                if (!TryPersist(() => apply()))
                 {
                     // Save the rollback before refunding payment.
                     return World.SavePending ? HostPurchaseStatus.Pending : FinishHostPurchase();
@@ -603,9 +615,10 @@ namespace ValeriusYAMM
             catch (Exception error)
             {
                 BlockHostPurchase();
-                Log.LogError(string.Format("Could not save the merchant transaction: {0}", error));
+                Log.LogError("Could not save the merchant transaction: " + error);
                 return HostPurchaseStatus.Blocked;
             }
+            onSaved?.Invoke();
             return FinishHostPurchase();
         }
 
@@ -657,8 +670,8 @@ namespace ValeriusYAMM
                 return HostPurchaseStatus.Blocked;
             }
 
-            if (_hostPurchase.Shopkeeper) return FinishHostShopkeeper(State.Receipt(_mailPlayer, _hostPurchase.Token));
-            if (_hostPurchase.MerchantCart) return FinishHostCart(State.Receipt(_mailPlayer, _hostPurchase.Token));
+            if (_hostPurchase.Shopkeeper || _hostPurchase.MerchantCart)
+                return FinishHostBatch(State.Receipt(_mailPlayer, _hostPurchase.Token), _hostPurchase.Shopkeeper);
 
             int paidCoins = _hostPurchase.Amounts.Length == 0 ? 0 : _hostPurchase.Amounts[0];
             TransactionReceipt receipt = State.Receipt(_mailPlayer, _hostPurchase.Token);
@@ -707,40 +720,36 @@ namespace ValeriusYAMM
             return receipt == null ? HostPurchaseStatus.Refunded : HostPurchaseStatus.Delivered;
         }
 
-        private HostPurchaseStatus FinishHostCart(TransactionReceipt receipt)
+        private HostPurchaseStatus FinishHostBatch(TransactionReceipt receipt, bool shopkeeper)
         {
-            int paid = _hostPurchase.Amounts.Length == 0 ? 0 : _hostPurchase.Amounts[0];
-            if (receipt != null && (Protocol.ReadRequest(receipt.Kind) != Request.BuyCart ||
-                receipt.Coins != paid || !ValidCartOutcome(receipt.Items, receipt.Amounts)))
+            string[] items = receipt == null ? _hostPurchase.Prefabs : receipt.Items;
+            int[] amounts = receipt == null ? _hostPurchase.Amounts : receipt.Amounts;
+            if (items == null || amounts == null || items.Length != amounts.Length ||
+                (receipt != null && Protocol.ReadRequest(receipt.Kind) != (shopkeeper ? Request.Shopkeeper : Request.BuyCart)) ||
+                (!shopkeeper && receipt != null &&
+                    (receipt.Coins != (_hostPurchase.Amounts.Length == 0 ? 0 : _hostPurchase.Amounts[0]) ||
+                     !ValidCartOutcome(items, amounts))))
             {
                 BlockHostPurchase();
                 return HostPurchaseStatus.Blocked;
             }
-
-            string[] items = receipt == null ? _hostPurchase.Prefabs : receipt.Items;
-            int[] amounts = receipt == null ? _hostPurchase.Amounts : receipt.Amounts;
-            if (!CanDeliverCart(items)) return HostPurchaseStatus.Pending;
+            if (shopkeeper ? !CanReceiveShopkeeper(items, amounts) : !CanDeliverCart(items))
+                return HostPurchaseStatus.Pending;
 
             _hostPurchase.Status = PaymentStage.ApplyingOutcome;
             if (!SavePayment(HostPurchasePath, _hostPurchase, ref _hostPurchaseBlocked))
                 return HostPurchaseStatus.Blocked;
-            try
-            {
-                if (!DeliverCart(items, amounts))
-                {
-                    BlockHostPurchase();
-                    return HostPurchaseStatus.Blocked;
-                }
-            }
-            catch (Exception error)
+            if (!DeliverPurchaseItems(items, amounts, shopkeeper))
             {
                 BlockHostPurchase();
-                Log.LogError("Cart delivery interrupted: " + error);
                 return HostPurchaseStatus.Blocked;
             }
             if (!SaveHostPurchaseStage(PaymentStage.Applied, items.Length > 0))
                 return HostPurchaseStatus.Blocked;
             AcknowledgeHostPurchase();
+            if (shopkeeper && receipt?.ShopkeeperSales != null)
+                ShowShopkeeperCollectionReceipt(receipt.Merchant, receipt.ShopkeeperSales, receipt.Coins,
+                    receipt.ShopkeeperPreviouslyCollected, receipt.ShopkeeperRemainingCoins);
             return receipt == null ? HostPurchaseStatus.Refunded : HostPurchaseStatus.Delivered;
         }
 

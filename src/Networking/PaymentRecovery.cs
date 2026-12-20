@@ -225,11 +225,12 @@ namespace ValeriusYAMM
                 return !_paymentBlocked;
             }
 
-            bool refunded = _paymentJournal.Shopkeeper
-                ? DeliverShopkeeperItems(_paymentJournal.Prefabs, _paymentJournal.Amounts)
+            bool purchase = _paymentJournal.Shopkeeper || _paymentJournal.MerchantCart;
+            bool refunded = purchase
+                ? DeliverPurchaseItems(_paymentJournal.Prefabs, _paymentJournal.Amounts, _paymentJournal.Shopkeeper)
                 : ReturnNetworkItems(_paymentJournal.Prefabs, _paymentJournal.Amounts);
             CompletePaymentOutcome(token, refunded, _paymentJournal.Prefabs.Length > 0);
-            return refunded && (_paymentJournal?.MerchantCart != true || !_paymentBlocked);
+            return refunded && (!purchase || !_paymentBlocked);
         }
 
         private static bool DeletePayment(string path, ref PaymentJournal journal, ref bool blocked)

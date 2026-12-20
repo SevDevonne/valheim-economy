@@ -55,7 +55,18 @@ namespace ValeriusYAMM
             amounts = payment.ToArray();
         }
 
-        private void CommitOutcome(PendingMerchantTransaction tx, Func<TransactionReceipt> apply)
+        private void PreparePendingTransaction(PendingMerchantTransaction tx)
+        {
+            _pending[tx.Peer] = tx;
+            Respond(tx.Peer, Reply.Prepared, tx.Token, p =>
+            {
+                p.Write((int)tx.Kind);
+                TransactionPayment(tx, out var names, out var payment);
+                Packet.WriteAmounts(p, names, payment);
+            });
+        }
+
+        private bool CommitOutcome(PendingMerchantTransaction tx, Func<TransactionReceipt> apply, Action onSaved = null)
         {
             TransactionReceipt receipt = null;
             Action rollback = null;
@@ -75,13 +86,15 @@ namespace ValeriusYAMM
             {
                 CancelReservation(tx);
                 Reject(tx.Peer, tx.Token, SaveRejected);
-                return;
+                return false;
             }
+            onSaved?.Invoke();
             SendTransactionReceipt(tx.Peer, receipt);
             if (tx.Postage > 0)
             {
                 SendState(tx.Peer, tx.Token);
             }
+            return true;
         }
 
         private void CommitMerchantRequest(long sender, long token, ZNetPeer peer)

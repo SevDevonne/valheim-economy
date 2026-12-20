@@ -327,13 +327,7 @@ namespace ValeriusYAMM
                         return;
                     }
                 }
-                _pending[sender] = tx;
-                Respond(sender, Reply.Prepared, token, p =>
-                {
-                    p.Write((int)tx.Kind);
-                    TransactionPayment(tx, out var names, out var payment);
-                    Packet.WriteAmounts(p, names, payment);
-                });
+                PreparePendingTransaction(tx);
             }
             catch (Exception ex) { Log.LogError(string.Format("Could not process the merchant request: {0}", ex)); }
         }
@@ -672,27 +666,20 @@ namespace ValeriusYAMM
                             }
 
                             bool payoutSucceeded = true;
-                            if (kind == Request.Shopkeeper)
+                            if (kind == Request.Shopkeeper || kind == Request.BuyCart)
                             {
-                                payoutSucceeded = DeliverShopkeeperItems(items, amounts);
+                                bool shopkeeper = kind == Request.Shopkeeper;
+                                payoutSucceeded = DeliverPurchaseItems(items, amounts, shopkeeper);
                                 CompletePaymentOutcome(token, payoutSucceeded, items.Length > 0);
-                                if (token == _shopkeeperToken)
-                                    FinishShopkeeperRequest(payoutSucceeded && !_paymentBlocked ? "" : "Delivery recovery requires attention.");
-                                if (sales != null && payoutSucceeded && !_paymentBlocked)
-                                    ShowShopkeeperCollectionReceipt(merchant, sales, coins, previouslyCollected, remainingCoins);
-                                _nextNetworkSync = 0f;
-                                return;
-                            }
-                            else if (kind == Request.BuyCart)
-                            {
-                                try { payoutSucceeded = DeliverCart(items, amounts); }
-                                catch (Exception ex)
+                                bool completed = payoutSucceeded && !_paymentBlocked;
+                                if (shopkeeper)
                                 {
-                                    payoutSucceeded = false;
-                                    Log.LogError("Cart delivery interrupted: " + ex);
+                                    if (token == _shopkeeperToken)
+                                        FinishShopkeeperRequest(completed ? "" : "Delivery recovery requires attention.");
+                                    if (sales != null && completed)
+                                        ShowShopkeeperCollectionReceipt(merchant, sales, coins, previouslyCollected, remainingCoins);
                                 }
-                                CompletePaymentOutcome(token, payoutSucceeded);
-                                if (payoutSucceeded && !_paymentBlocked)
+                                else if (completed)
                                 {
                                     if (_cartAwaiting && token == _cartRequestToken) FinishCartPurchase();
                                     else BuyFeedback("Cart purchase complete.", false);
@@ -702,6 +689,8 @@ namespace ValeriusYAMM
                                     CartPurchaseError(token);
                                     BuyFeedback("Cart delivery recovery requires attention. Do not retry.");
                                 }
+                                _nextNetworkSync = 0f;
+                                return;
                             }
                             else if (kind == Request.Buy)
                             {
@@ -748,7 +737,7 @@ namespace ValeriusYAMM
                                 _tradeMessage = null;
                                 _menuUpdatePending = true;
                             }
-                            if (kind != Request.Buy && kind != Request.BuyCart)
+                            if (kind != Request.Buy)
                             {
                                 CompletePaymentOutcome(token, payoutSucceeded);
                             }
