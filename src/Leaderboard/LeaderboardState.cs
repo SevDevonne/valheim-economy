@@ -147,6 +147,5 @@ namespace ValeriusYAMM
 
         private void RecordUpgrade(string merchant, long player, string name) => GetLeader(merchant, player, name).UpgradesStarted++;
 
-        internal void AddLeader(MerchantLeaderboardEntry entry) => _leaders.Add(entry.Copy());
     }
 }

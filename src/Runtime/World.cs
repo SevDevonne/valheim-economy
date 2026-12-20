@@ -14,16 +14,32 @@ namespace ValeriusYAMM
         // ZNet exists before the client receives the world during the connection handshake.
         internal static long WorldUid => ZNet.instance == null ? 0L : ZNet.World?.m_uid ?? 0L;
         private readonly WorldNotices _worldNotices = new WorldNotices();
-        private float _nextWorldUpdate;
+        private float _nextWorldUpdate, _marketViewSaveAt;
+
+        private void ScheduleMarketViewSave()
+        {
+            // Viewing an offer changes market statistics, not inventory or a balance.
+            if (_marketViewSaveAt == 0f) _marketViewSaveAt = Time.unscaledTime + 30f;
+        }
+
+        private void FlushMarketViews()
+        {
+            if (_marketViewSaveAt != 0f && World.IsHost(World.HostUid)) Save();
+        }
         private bool _stockNoticePending;
         internal bool MailboxAvailable => State != null && (State.MailboxUnlocked || RestrictionsRemoved) && WorldUid != 0L &&
+            (RemoteClient ? _clientWorld : World.HostUid) == WorldUid;
+
+        internal bool ShopkeeperAvailable => State != null && (State.ShopkeeperUnlocked || RestrictionsRemoved) && WorldUid != 0L &&
             (RemoteClient ? _clientWorld : World.HostUid) == WorldUid;
 
         private void UpdateWorld()
         {
             if (ZNet.instance == null)
             {
+                FlushMarketViews();
                 World.Clear();
+                _marketViewSaveAt = 0f;
                 _nextWorldUpdate = 0f;
                 return;
             }
@@ -53,7 +69,8 @@ namespace ValeriusYAMM
             long now = DateTime.UtcNow.Ticks;
             bool changed = State.AdvanceSchedule(now, BountyCatalog.RefreshMinutes.Value, out bool refreshed);
             _stockNoticePending |= refreshed;
-            if ((changed || World.SavePending) && !Save())
+            bool marketViewsDue = _marketViewSaveAt != 0f && Time.unscaledTime >= _marketViewSaveAt;
+            if ((changed || World.SavePending || marketViewsDue) && !Save())
             {
                 return;
             }
@@ -95,6 +112,7 @@ namespace ValeriusYAMM
         private void Load(long uid)
         {
             _stockNoticePending = false;
+            _marketViewSaveAt = 0f;
             try
             {
                 World.Open(uid, WorldStorage.Load(uid));
@@ -103,6 +121,7 @@ namespace ValeriusYAMM
                 State.Normalize();
                 bool normalizedStock = State.NormalizeStockLimits(marketModeChanged);
                 bool unlockedMailbox = State.UnlockMailbox();
+                bool unlockedShopkeeper = State.UnlockShopkeeper();
                 bool restoredReservations = RestoreAbandonedReservations();
                 // Initialize premium offers without refilling standard stock.
                 bool initializedPremiumOffers = State.EnsurePremiumOffers();
@@ -110,8 +129,9 @@ namespace ValeriusYAMM
                 _snapshotCache.Clear();
                 _worldNotices.Clear();
                 _pending.Clear();
+                ShopkeeperOwnership.ResumePackedRemovals();
                 bool resetCooldowns = State.ResetCooldownsForConfig(ContractCooldownMinutes.Value);
-                if (marketModeChanged || resetCooldowns || initializedPremiumOffers || restoredReservations || unlockedMailbox || normalizedStock)
+                if (marketModeChanged || resetCooldowns || initializedPremiumOffers || restoredReservations || unlockedMailbox || unlockedShopkeeper || normalizedStock)
                 {
                     Save();
                 }
@@ -120,16 +140,16 @@ namespace ValeriusYAMM
             {
                 // Never overwrite an unreadable save automatically.
                 string path = WorldStorage.WorldPath(uid);
-                Log.LogError(string.Format("Failed to load {0}. Economy DISABLED to avoid overwriting saved progress: {1}", path, ex));
+                Log.LogError(string.Format("Could not load merchant data at {0}. The economy has been disabled to protect saved progress: {1}", path, ex));
                 string backup = path + XmlFiles.BackupSuffix;
                 if (WorldStorage.CheckBackup(uid, out Exception backupError))
                 {
-                    Log.LogWarning(string.Format("A readable economy backup exists at {0}. Stop the game/server, preserve the primary and journals, then copy the backup to {1} only after checking for transactions since the backup. Automatic rollback is unsafe.", backup, path));
+                    Log.LogWarning(string.Format("A backup is available at {0}. Stop the game or server and keep copies of the current save and transaction recovery files. Check for trades made since the backup before restoring it to {1}. Restoring automatically could lose or duplicate items.", backup, path));
                 }
 
                 else if (backupError != null)
                 {
-                    Log.LogWarning(string.Format("Economy backup {0} is unreadable: {1}", backup, backupError));
+                    Log.LogWarning(string.Format("Could not read the merchant backup at {0}: {1}", backup, backupError));
                 }
 
                 World.Clear();
@@ -148,12 +168,15 @@ namespace ValeriusYAMM
                 return false;
             }
 
+            // Any successful write also includes outstanding market-view flags.
+            publish |= _marketViewSaveAt != 0f;
             bool notify = publish || World.SavePending;
-            if (!World.TrySave(WorldStorage.Save, ex => Log.LogError(string.Format("Economy save failed: {0}", ex)), publish))
+            if (!World.TrySave(WorldStorage.Save, ex => Log.LogError(string.Format("Could not save merchant data: {0}", ex)), publish))
             {
                 return false;
             }
 
+            _marketViewSaveAt = 0f;
             if (!notify)
             {
                 return true;
@@ -163,7 +186,7 @@ namespace ValeriusYAMM
             {
                 NotifyEconomyChanged();
             }
-            catch (Exception ex) { Log.LogError(string.Format("Economy state saved but notification failed: {0}", ex)); }
+            catch (Exception ex) { Log.LogError(string.Format("Merchant data was saved, but the update could not be sent: {0}", ex)); }
             return true;
         }
 

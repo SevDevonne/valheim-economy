@@ -52,7 +52,7 @@ namespace ValeriusYAMM
             return value.ToString("N0");
         }
 
-        private static string FavouriteIcon(string merchant)
+        internal static string FavouriteIcon(string merchant)
         {
             switch (merchant)
             {

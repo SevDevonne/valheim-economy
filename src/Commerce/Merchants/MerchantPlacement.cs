@@ -8,10 +8,25 @@ namespace ValeriusYAMM
 {
     internal static class MerchantPlacement
     {
-        private static bool IsAdmin => ZNet.instance != null && ZNet.instance.LocalPlayerIsAdminOrHost();
+        private static bool Allowed => Player.m_debugMode && ZNet.instance != null &&
+            ZNet.instance.LocalPlayerIsAdminOrHost() && Plugin.Instance != null && Plugin.Instance.CanBuildNpcMerchants;
+
+        private static readonly System.Reflection.MethodInfo Refresh = AccessTools.Method(typeof(Player), "UpdateAvailablePiecesList", Type.EmptyTypes);
+        private static Player _player;
+        private static bool _allowed;
+        internal static void Update()
+        {
+            var player = Player.m_localPlayer;
+            bool allowed = Allowed;
+            if (_player == player && _allowed == allowed) return;
+            _player = player;
+            _allowed = allowed;
+            if (player != null) Refresh?.Invoke(player, null);
+        }
 
         private static bool Restricted(Piece piece) => piece != null &&
-            Prefabs.RequiresAdmin(Utils.GetPrefabName(piece.gameObject));
+            (Prefabs.RequiresAdmin(Utils.GetPrefabName(piece.gameObject)) ||
+             Utils.GetPrefabName(piece.gameObject) == Prefabs.Leaderboard);
 
         [HarmonyPatch(typeof(PieceTable), nameof(PieceTable.UpdateAvailable))]
         private static class BuildMenu
@@ -20,8 +35,20 @@ namespace ValeriusYAMM
             [HarmonyPriority(Priority.Last)]
             private static void Postfix(PieceTable __instance, List<List<Piece>> ___m_availablePiecesByCategory)
             {
-                if (IsAdmin)
+                if (Allowed)
                 {
+                    // Debug mode does not necessarily enable no-cost building.
+                    // Expose these free admin pieces without requiring discovery.
+                    foreach (var prefab in __instance.m_pieces)
+                    {
+                        var piece = prefab.GetComponent<Piece>();
+                        if (!Restricted(piece)) continue;
+                        __instance.m_enabledPieces.Add(piece);
+                        if (!__instance.m_availablePieces.Add(piece)) continue;
+                        int category = (int)piece.m_category;
+                        if (category >= 0 && category < ___m_availablePiecesByCategory.Count)
+                            ___m_availablePiecesByCategory[category].Add(piece);
+                    }
                     return;
                 }
 
@@ -41,7 +68,7 @@ namespace ValeriusYAMM
             [HarmonyPrefix]
             private static bool Prefix(Piece piece, ref bool __result)
             {
-                if (!Restricted(piece) || IsAdmin)
+                if (!Restricted(piece) || Allowed)
                 {
 
                     return true;
@@ -57,7 +84,7 @@ namespace ValeriusYAMM
         private static class Place
         {
             [HarmonyPrefix]
-            private static bool Prefix(Piece piece) => !Restricted(piece) || IsAdmin;
+            private static bool Prefix(Piece piece) => !Restricted(piece) || Allowed;
         }
     }
 
@@ -128,6 +155,7 @@ namespace ValeriusYAMM
 
         internal static bool IsDirect(Request action) =>
             action is Request.Buy
+                or Request.BuyCart
                 or Request.DepositCommission
                 or Request.Trade
                 or Request.AdjustUpgrade
@@ -146,7 +174,25 @@ namespace ValeriusYAMM
         private const string TraderSprite = "mapicon_trader";
         private static readonly Dictionary<string, string> Names = MerchantIdentity.Names()
             .ToDictionary(Prefabs.Location, name => name, StringComparer.Ordinal);
+        internal static Sprite FindTraderIcon(Minimap minimap)
+        {
+            if (minimap == null) return null;
+            foreach (var location in minimap.m_locationIcons)
+                if (location.m_icon != null &&
+                    (location.m_name == TraderLocation || location.m_icon.name == TraderSprite))
+                    return location.m_icon;
+            return null;
+        }
+
         private static bool _missingIcon;
+        private static readonly System.Reflection.FieldInfo LocationTimer =
+            AccessTools.Field(typeof(Minimap), "m_updateLocationsTimer");
+
+        internal static void RefreshVisibility()
+        {
+            if (Minimap.instance != null) LocationTimer?.SetValue(Minimap.instance, 0f);
+        }
+
         private static bool _refreshing;
         private static Dictionary<Vector3, string> _locations;
 
@@ -169,13 +215,16 @@ namespace ValeriusYAMM
         private static class LocationIcons
         {
             [HarmonyPostfix]
+            [HarmonyPriority(Priority.Last)]
             private static void Postfix(Dictionary<Vector3, string> icons)
             {
-                if (_refreshing && _locations == null)
-                {
-
-                    _locations = icons;
-                }
+                // Only filter the local minimap refresh, never the server's
+                // location-icon broadcast or the saved world locations.
+                if (!_refreshing || _locations != null) return;
+                if (!Plugin.MerchantPinsVisible)
+                    foreach (var position in icons.Where(entry => entry.Value != null && Names.ContainsKey(entry.Value)).Select(entry => entry.Key).ToArray())
+                        icons.Remove(position);
+                _locations = icons;
             }
         }
 
@@ -190,26 +239,16 @@ namespace ValeriusYAMM
                     return;
                 }
 
-                foreach (Minimap.LocationSpriteData location in __instance.m_locationIcons)
-                {
-                    if (location.m_icon == null)
-                    {
-                        continue;
-                    }
+                __result = FindTraderIcon(__instance);
+                if (__result != null) return;
 
-                    if (location.m_name == TraderLocation || location.m_icon.name == TraderSprite)
-                    {
-                        __result = location.m_icon;
-                        return;
-                    }
-                }
                 if (_missingIcon)
                 {
                     return;
                 }
 
                 _missingIcon = true;
-                Plugin.Log.LogWarning("Vanilla trader map icon unavailable; merchant map pins cannot be displayed.");
+                Plugin.Log.LogWarning("Could not find the trader map icon. Merchant map markers will not be shown.");
             }
         }
 

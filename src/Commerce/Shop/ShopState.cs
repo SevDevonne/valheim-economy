@@ -107,8 +107,6 @@ namespace ValeriusYAMM
         public void SetStock(string merchant, string prefab, int amount) =>
             EnsureStock(merchant, prefab).Remaining = Math.Max(0, amount);
 
-        internal void AddStock(MerchantStockEntry entry) => _stocks.Add(entry.Copy());
-
         private MerchantStockEntry EnsureStock(string merchant, string prefab)
         {
             var entry = FindStock(merchant, prefab);
@@ -118,26 +116,6 @@ namespace ValeriusYAMM
                 _stocks.Add(entry);
             }
             return entry;
-        }
-
-        internal Action PurchaseCheckpoint(string merchant, string prefab)
-        {
-            MerchantStockEntry entry = FindStock(merchant, prefab);
-            int remaining = entry?.Remaining ?? 0;
-            Action restoreMarket = MarketSaleCheckpoint(prefab);
-            return () =>
-            {
-                if (entry == null)
-                {
-                    _stocks.Remove((merchant, prefab));
-                }
-                else
-                {
-                    entry.Remaining = remaining;
-                }
-
-                restoreMarket();
-            };
         }
 
         private MerchantStockEntry Restock(BuyListing listing)

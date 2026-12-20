@@ -18,7 +18,9 @@ namespace ValeriusYAMM
 
         private void MountCommercePage(Transform root)
         {
-            if (!BuildEconomyHeader(root, _merchant ?? "Merchant", new Rect(17, 6, 500, 48), new Rect(792, 14, 50, 38)))
+            var terminal = _interactionAnchor == null ? null : _interactionAnchor.GetComponent<EconomyTerminal>();
+            string title = terminal != null && !terminal.Upgrade && !terminal.IsLeaderboard ? terminal.GetHoverName() : _merchant ?? "Merchant";
+            if (!BuildEconomyHeader(root, title, new Rect(17, 6, 500, 48), new Rect(792, 14, 50, 38)))
                 return;
             MerchantState merchant = State.FindMerchant(_merchant);
             BuildCommerceTierHeader(root, merchant);

@@ -64,7 +64,7 @@ namespace ValeriusYAMM
                 if (!_warned)
                 {
                     _warned = true;
-                    Plugin.Log.LogError("Merchant and mailbox ZDO index unavailable; remote merchant interactions disabled.");
+                    Plugin.Log.LogError("Could not find merchants and mailboxes in the world. Remote trading has been disabled.");
                 }
                 return false;
             }

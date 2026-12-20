@@ -25,6 +25,8 @@ namespace ValeriusYAMM
         {
             var overrides = new XmlAttributeOverrides();
             overrides.Add(typeof(EconomyState), nameof(EconomyState.Mail), new XmlAttributes { XmlIgnore = true });
+            overrides.Add(typeof(EconomyState), nameof(EconomyState.ShopkeeperLedgers), new XmlAttributes { XmlIgnore = true });
+            overrides.Add(typeof(EconomyState), nameof(EconomyState.ShopkeeperDefaultNames), new XmlAttributes { XmlIgnore = true });
             overrides.Add(typeof(EconomyState), nameof(EconomyState.TransactionReceipts), new XmlAttributes { XmlIgnore = true });
             overrides.Add(typeof(EconomyState), nameof(EconomyState.StockReservations), new XmlAttributes { XmlIgnore = true });
             overrides.Add(typeof(EconomyState), nameof(EconomyState.MailClaims), new XmlAttributes { XmlIgnore = true });
@@ -98,9 +100,12 @@ namespace ValeriusYAMM
             int version = pkg.ReadInt();
             long sequence = pkg.ReadLong();
             bool adminTestAllowed = pkg.ReadBool();
-            if (world != WorldUid)
+            long localWorld = WorldUid;
+            if (world != localWorld)
             {
-                Log.LogWarning(string.Format("[ECON-NET] State world mismatch: server={0}, local={1}", world, WorldUid));
+                // While joining, the local world is not initialized yet.
+                if (localWorld != 0L)
+                    LogWarningOnce(string.Format("Merchant data belongs to a different world (server: {0}, game: {1}).", world, localWorld));
                 return;
             }
             if (sequence <= _receivedSnapshotSequence || (State != null && RevisionOrder.IsNewer(_clientRevision, version)))
@@ -120,10 +125,14 @@ namespace ValeriusYAMM
 
             snapshot.MarketTuning.Validate();
             var listings = MerchantBuyCatalog.ReadSnapshot(pkg);
+            var optionalCommodities = Monstrum.ReadSnapshot(pkg);
+            var vanillaCommodities = VanillaBounties.ReadSnapshot(pkg);
             var parcels = ReadMailDeadlines(pkg);
 
             int previousReset = State == null ? -1 : State.MerchantResetSerial;
             MerchantBuyCatalog.ApplySnapshot(listings);
+            Monstrum.ApplySnapshot(optionalCommodities);
+            VanillaBounties.ApplySnapshot(vanillaCommodities);
             snapshot.Normalize();
             ApplyMailSnapshot(parcels);
             World.Accept(snapshot);

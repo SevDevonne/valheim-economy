@@ -25,6 +25,10 @@ namespace ValeriusYAMM
         Trade = 18,
         AdjustUpgrade = 19,
         Upgrade = 20,
+        Shopkeeper = 21,
+        ShopkeeperPlacement = 22,
+        ShopkeeperName = 23,
+        BuyCart = 24,
     }
 
     internal enum Reply
@@ -48,6 +52,11 @@ namespace ValeriusYAMM
         UpgradesReset = 16,
         Upgraded = 17,
         Completed = 18,
+        ShopkeeperLedger = 19,
+        // 20 reserved (obsolete claim reply).
+        ShopkeeperPlacement = 21,
+        ShopkeeperName = 22,
+        ShopkeeperHistory = 23,
     }
 
     internal enum ErrorCode
@@ -63,17 +72,17 @@ namespace ValeriusYAMM
             "", "SYNC", "CHECK", "TX_RECOVER", "TX_ACK", "COMMIT", "ABORT", "RESET_UPGRADES",
             "VIEW_BOUNTY", "MAIL_ACK", "MAIL_QUOTE", "MAIL_DISCARD", "MAIL_CLAIM", "MAIL_CART",
             "MAIL_DEPOSIT_COMMISSION", "MAIL_TRADE", "BUY", "DEPOSIT_COMMISSION", "TRADE",
-            "ADJUST_UPGRADE", "UPGRADE"
+            "ADJUST_UPGRADE", "UPGRADE", "SHOPKEEPER", "SHOPKEEPER_PLACEMENT", "SHOPKEEPER_NAME", "BUY_CART"
         };
 
         internal static bool IsPostal(Request action) => action == Request.MailCart || action == Request.MailTrade;
         internal static Request ReadRequest(string name) => ReadRequest(Array.IndexOf(ReceiptKinds, name));
         internal static string Name(Request value) => ReceiptKinds[(int)value];
 
-        internal static Request ReadRequest(int value) => value > 0 && value <= (int)Request.Upgrade
+        internal static Request ReadRequest(int value) => value > 0 && value <= (int)Request.BuyCart
             ? (Request)value : Request.Unknown;
 
-        internal static Reply ReadReply(int value) => value > 0 && value <= (int)Reply.Completed
+        internal static Reply ReadReply(int value) => value > 0 && value <= (int)Reply.ShopkeeperHistory
             ? (Reply)value : Reply.Unknown;
 
     }
@@ -137,6 +146,7 @@ namespace ValeriusYAMM
         internal const int MaximumItemAmount = 1000000;
         internal const int MaximumItemTypes = 24;
         internal const int MaximumCartQuantity = 10000;
+        internal const int MaximumMerchantCartTypes = 256;
     }
 
     internal static class ShopLimits

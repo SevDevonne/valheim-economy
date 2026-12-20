@@ -20,17 +20,33 @@ namespace ValeriusYAMM
 
         private static readonly System.Type[] DecorativeTypes =
         {
-            typeof(Container), typeof(ItemStand), typeof(Bed), typeof(Fireplace), typeof(Switch)
+            typeof(Container), typeof(ItemStand), typeof(ArmorStand), typeof(Bed), typeof(Fireplace), typeof(Switch),
+            typeof(ItemDrop), typeof(Pickable), typeof(PickableItem)
         };
 
         private static bool IsDecorative(Component component)
         {
-            if (component is Switch && component.GetComponentInParent<ArmorStand>() == null)
+            if (component == null || component is Switch && component.GetComponentInParent<ArmorStand>() == null)
             {
                 return false;
             }
 
-            return Structures.IsManaged(component, StructureKey);
+            if (Structures.IsManaged(component, StructureKey))
+            {
+                return true;
+            }
+
+            // Some interactive components are on a child of the managed network object.
+            // Keep the check scoped to the merchant hierarchy or its persistent marker.
+            for (Transform current = component.transform; current != null; current = current.parent)
+            {
+                if (Structures.IsManaged(current, StructureKey) || current.GetComponent<MerchantStallController>() != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         [HarmonyPatch]
@@ -40,8 +56,14 @@ namespace ValeriusYAMM
             {
                 foreach (var type in DecorativeTypes)
                 {
-                    yield return AccessTools.Method(type, "Interact");
-                    yield return AccessTools.Method(type, "UseItem");
+                    foreach (string name in new[] { "Interact", "UseItem" })
+                    {
+                        MethodInfo method = AccessTools.Method(type, name);
+                        if (method != null && method.ReturnType == typeof(bool))
+                        {
+                            yield return method;
+                        }
+                    }
                 }
             }
 
@@ -65,7 +87,11 @@ namespace ValeriusYAMM
             {
                 foreach (var type in DecorativeTypes)
                 {
-                    yield return AccessTools.Method(type, "GetHoverText");
+                    MethodInfo method = AccessTools.Method(type, "GetHoverText");
+                    if (method != null && method.ReturnType == typeof(string))
+                    {
+                        yield return method;
+                    }
                 }
             }
 
@@ -76,6 +102,22 @@ namespace ValeriusYAMM
                 {
                     __result = string.Empty;
                 }
+            }
+        }
+
+        [HarmonyPatch(typeof(ItemDrop), "CanPickup")]
+        private static class DecorativePickup
+        {
+            [HarmonyPrefix]
+            private static bool Prefix(ItemDrop __instance, ref bool __result)
+            {
+                if (!IsDecorative(__instance))
+                {
+                    return true;
+                }
+
+                __result = false;
+                return false;
             }
         }
 

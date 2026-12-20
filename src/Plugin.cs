@@ -1,11 +1,13 @@
 using BepInEx;
 using BepInEx.Logging;
+using System.Collections.Generic;
 using HarmonyLib;
 using Jotunn.Utils;
 
 namespace ValeriusYAMM
 {
     [BepInDependency(Jotunn.Main.ModGuid)]
+    [BepInDependency("Azumatt.AzuCraftyBoxes", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(ValeriusUI.UIComponentsPlugin.Guid, "1.0.0")]
     [BepInDependency(ValeriusLocationGenerator.LocationGeneratorPlugin.Guid, "1.0.0")]
     [NetworkCompatibility(CompatibilityLevel.EveryoneMustHaveMod, VersionStrictness.Patch)]
@@ -20,6 +22,14 @@ namespace ValeriusYAMM
         {
             get; private set;
         }
+        private static readonly HashSet<string> ReportedWarnings = new HashSet<string>();
+
+        internal static void LogWarningOnce(string message)
+        {
+            if (Log != null && ReportedWarnings.Add(message))
+                Log.LogWarning(message);
+        }
+
         private void Awake()
         {
             Instance = this;
@@ -36,10 +46,13 @@ namespace ValeriusYAMM
             RegisterDevelopmentPage();
             RegisterLeaderboardPage();
             RegisterMailboxPage();
+            RegisterShopkeeperPages();
             InitializeNativeMenu();
             InitializeCatalogs();
             new Harmony(ModIdentity.Guid).PatchAll();
         }
+
+        private void LateUpdate() => RenderShopkeeperPreview();
 
         private void Update()
         {
@@ -54,6 +67,8 @@ namespace ValeriusYAMM
             RefreshNativeMenu();
             UpdateWorld();
             MailboxUnlock.Update();
+            ShopkeeperUnlock.Update();
+            MerchantPlacement.Update();
         }
     }
 }

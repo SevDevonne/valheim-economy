@@ -33,6 +33,7 @@ namespace ValeriusYAMM
         private Text _nativeCommissionTimer;
         private Text _bountyTitle, _bountyPending, _bountyEmpty, _bountyRewardsHeading;
         private GameObject _bountyAvailable;
+        private bool _bountyInventoryBlocked;
         private ScrollView _bountyRequirements, _bountyRewards;
         private Button _bountyAdjust, _bountyAdjustPrimary, _bountySettle;
         private ProgressBar _bountyProgress;
@@ -43,6 +44,7 @@ namespace ValeriusYAMM
             _nativeCommissionTimer = null;
             _bountyTitle = _bountyPending = _bountyEmpty = _bountyRewardsHeading = null;
             _bountyAvailable = null;
+            _bountyInventoryBlocked = false;
             _bountyRequirements = _bountyRewards = null;
             _bountyAdjust = _bountyAdjustPrimary = _bountySettle = null;
             _bountyProgress = null;
@@ -104,6 +106,7 @@ namespace ValeriusYAMM
             _nativeCommissionTimer.gameObject.SetActive(pending);
             _bountyEmpty.gameObject.SetActive(!pending && !available);
             _bountyAvailable.SetActive(available);
+            _bountyInventoryBlocked = false;
             if (pending)
                 _nativeCommissionTimer.text = FormatCooldown(cooldown);
             if (!available)
@@ -125,7 +128,7 @@ namespace ValeriusYAMM
                     }
                     else if (State.MarkMarketViewed(_merchant, player, contract.Id, DateTime.UtcNow.Ticks))
                     {
-                        Save();
+                        ScheduleMarketViewSave();
                     }
                 }
             }
@@ -182,8 +185,10 @@ namespace ValeriusYAMM
             bool canAdjust = _commissionDepositToken == 0 && !SettlementBusy;
             SetButtonEnabled(_bountyAdjust, canAdjust);
             SetButtonEnabled(_bountyAdjustPrimary, canAdjust);
+            var check = CheckTrade();
+            _bountyInventoryBlocked = check.Status == BountyStatus.InventoryFull;
             _bountyProgress.SetCompletion(count == 0 ? 0f : fraction / count, complete, _bountySettle,
-                complete && _commissionDepositToken == 0 && CheckTrade().Ready);
+                complete && _commissionDepositToken == 0 && check.Ready);
         }
 
         private void BuildNativeTradeConfirmation(Transform root)

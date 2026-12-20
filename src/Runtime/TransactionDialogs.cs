@@ -56,6 +56,12 @@ namespace ValeriusYAMM
                 case MenuDialog.StaleOffer:
                     BuildNativeStaleOffer(root);
                     break;
+                case MenuDialog.ShopkeeperSales:
+                    BuildShopkeeperSalesDialog(root);
+                    break;
+                case MenuDialog.PlayerPurchase:
+                    BuildPlayerPurchaseConfirmation(root);
+                    break;
                 case MenuDialog.Cart:
                     BuildNativeCartConfirmation(root);
                     break;
@@ -107,6 +113,9 @@ namespace ValeriusYAMM
                         _navigation.Set(MenuDialog.Contributions, false);
                     }
 
+                    break;
+                case MenuDialog.ShopkeeperSales:
+                    DismissShopkeeperSalesDialog();
                     break;
                 case MenuDialog.Settlement:
                     CancelTradeConfirmation();
@@ -182,13 +191,23 @@ namespace ValeriusYAMM
                 new Rect(7, 6, NativeItemIconSize, NativeItemIconSize), new Rect(47, 0, 209, 40), 17,
                 rows.parent.parent, grand ? NativeProgressColor : Color.white).Content;
 
-            // Show the full requirement but limit travel to available inventory.
+            // Keep the numeric field and transaction values signed; the track represents the total.
             int maximum = Math.Max(cap, Math.Max(0, required() - deposited()));
-            return CreateSliderQuantitySelector(row, new Rect(286, 8, 304, 24), new Rect(614, 6, 144, 28), amounts[index], min, maximum, cap, deposited() >= required() && required() > 0, value => Math.Max(0L, (long)deposited() + value).ToString("N0") + " / " + required().ToString("N0"), rows.parent.parent, artwork, value =>
+            var selector = CreateSliderQuantitySelector(row, new Rect(286, 8, 304, 24), new Rect(614, 6, 144, 28), amounts[index], min, maximum, cap, deposited() >= required() && required() > 0, value => Math.Max(0L, (long)deposited() + value).ToString("N0") + " / " + required().ToString("N0"), rows.parent.parent, artwork, value =>
                 {
                     amounts[index] = value;
                     changed?.Invoke();
                 });
+            SetContributionSlider(selector, amounts[index], min, cap, deposited(), required());
+            return selector;
+        }
+
+        private static void SetContributionSlider(QuantitySelector selector, int amount, int min, int cap, int deposited, int required)
+        {
+            // Zero adjustment is the existing deposit. The left edge is zero total contributed.
+            int visualMin = Math.Min(min, -deposited);
+            int visualMax = Math.Max(cap, Math.Max(0, required - deposited));
+            selector.SetSliderRange(amount, visualMin, visualMax, min, cap, deposited >= required && required > 0);
         }
 
         private int? _contributionInventory;
@@ -199,7 +218,7 @@ namespace ValeriusYAMM
         {
             unchecked
             {
-                int hash = 17;
+                int hash = 17 + (Player.m_localPlayer?.GetInventory()?.GetEmptySlots() ?? 0);
                 foreach (string prefab in _contributionPrefabs)
                     hash = hash * 31 + InventoryAmount(prefab);
                 return hash;
@@ -227,17 +246,20 @@ namespace ValeriusYAMM
             var dialog = new ListDialog(root, "Adjust Contributions", amounts.Length, _nativeScrollPositions,
                 !IsMailbox, () => _navigation.Set(MenuDialog.Contributions, false), () =>
                 {
-                    if (amounts.Any(value => value != 0))
+                    if (amounts.Any(value => value != 0) && CanFitContributionChanges(_contributionPrefabs, amounts))
                         execute();
                     _menuUpdatePending = true;
                 }, amounts.Any(value => value != 0), scrollId,
                 "Confirm", ContributionWidth, 92f, 388f, ContributionStride, 58f, true, wheelStep: ContributionStride);
             Transform modal = dialog.Content;
             Button addAll = null;
+            var capacityFeedback = NativeUI.CreateText(modal, "", new Rect(20, 55, ContributionWidth - 40, 30), 15);
             var steppers = new QuantitySelector[amounts.Length];
             void Changed()
             {
-                SetButtonEnabled(dialog.Confirm, amounts.Any(value => value != 0));
+                bool fits = CanFitContributionChanges(_contributionPrefabs, amounts);
+                capacityFeedback.text = fits ? "" : InventorySpaceMessage;
+                SetButtonEnabled(dialog.Confirm, fits && amounts.Any(value => value != 0));
                 SetButtonEnabled(addAll, Enumerable.Range(0, amounts.Length).Any(i => bounds[i].Cap > 0 && amounts[i] < bounds[i].Cap));
             }
             void RefreshRows()
@@ -246,8 +268,7 @@ namespace ValeriusYAMM
                 for (int i = 0; i < amounts.Length; i++)
                 {
                     var b = bounds[i];
-                    steppers[i].SetSliderRange(amounts[i], b.Min, Math.Max(b.Cap, Math.Max(0, b.Required - b.Deposited)),
-                        b.Cap, b.Deposited >= b.Required && b.Required > 0);
+                    SetContributionSlider(steppers[i], amounts[i], b.Min, b.Cap, b.Deposited, b.Required);
                 }
                 _contributionInventory = ContributionInventory();
                 Changed();

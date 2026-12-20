@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Jotunn.Managers;
 using UnityEngine;
 using UnityEngine.UI;
+using HarmonyLib;
 using ValeriusUI;
 using static ValeriusUI.UI;
 
@@ -16,7 +17,7 @@ namespace ValeriusYAMM
 
     internal enum MenuPage
     {
-        Closed, Commerce, Development, Leaderboard, Mailbox, PostalTrade
+        Closed, Commerce, Development, Leaderboard, Mailbox, PostalTrade, PlayerStock, PlayerAppearance, PlayerTrade, MerchantAppearance
     }
 
     [Flags]
@@ -28,7 +29,9 @@ namespace ValeriusYAMM
         Contributions = 4,
         DepositReview = 8,
         Cart = 16,
-        StaleOffer = 32
+        StaleOffer = 32,
+        PlayerPurchase = 64,
+        ShopkeeperSales = 128
     }
 
     internal sealed class MenuNavigation
@@ -44,6 +47,8 @@ namespace ValeriusYAMM
 
         // Server warnings can cover other dialogs; dismiss the top one first.
         internal MenuDialog ActiveDialog => Has(MenuDialog.StaleOffer) ? MenuDialog.StaleOffer :
+            Has(MenuDialog.ShopkeeperSales) ? MenuDialog.ShopkeeperSales :
+            Has(MenuDialog.PlayerPurchase) ? MenuDialog.PlayerPurchase :
             Has(MenuDialog.Cart) ? MenuDialog.Cart : Has(MenuDialog.Contributions) ? MenuDialog.Contributions :
             Has(MenuDialog.Upgrade) ? MenuDialog.Upgrade : Has(MenuDialog.Settlement) ? MenuDialog.Settlement : MenuDialog.None;
 
@@ -220,6 +225,7 @@ namespace ValeriusYAMM
                 _nextNetworkSync = 0f; // fetch freshly eligible contracts on open
             }
 
+            _mailShopkeeperId = null;
             _mailDiscard = null;
             _mailSelected.Clear();
             _merchant = merchant;
@@ -251,6 +257,12 @@ namespace ValeriusYAMM
 
         private void CheckInteractionDistance()
         {
+            if ((IsShopkeeperPage && !ShopkeeperSessionValid) ||
+                (_navigation.Page == MenuPage.MerchantAppearance && !MerchantAppearanceSessionValid))
+            {
+                CloseMerchantWindow();
+                return;
+            }
             if (!IsMenuOpen || _interactionAnchor == null || Player.m_localPlayer == null)
             {
                 return;
@@ -264,12 +276,19 @@ namespace ValeriusYAMM
 
         private void CloseMerchantWindow()
         {
+            ResetShopkeeperNameRequest();
+            ClearShopkeeperSalesDialog();
+            ClearPlayerAppearancePreview();
+            ResetPlayerStockEditor();
             Transform trader = _navigation.Page == MenuPage.Commerce ? _interactionAnchor : null;
             string merchant = _merchant;
             _cameraReleaseAt = Time.unscaledTime + .15f;
             _mailQuoteToken = 0;
             _navigation.Open(MenuPage.Closed);
             _interactionAnchor = null;
+            _appearanceTerminal = null;
+            _shopkeeper = null;
+            _mailShopkeeperId = null;
             CancelCart();
             _shopAmounts.Clear();
             if (trader != null)
@@ -300,6 +319,7 @@ namespace ValeriusYAMM
 
         private void ResetNativeMenu()
         {
+            ClearPlayerAppearancePreview();
             _window.Reset();
             if (_nativeNotice != null && _nativeNotice.Root != null)
                 Destroy(_nativeNotice.Root);
@@ -350,7 +370,7 @@ namespace ValeriusYAMM
 
         private void RefreshWindowContent()
         {
-            bool ready = State != null;
+            bool ready = IsShopkeeperPage || _navigation.Page == MenuPage.MerchantAppearance || State != null;
             int page = (int)_navigation.Page;
             int variant = IsMailbox ? (int)CurrentMailboxView : ready ? 1 : 0;
             bool pageChanged = _window.NeedsPage(page, _merchant, variant);
@@ -362,7 +382,6 @@ namespace ValeriusYAMM
             if (!pageChanged && !dialogChanged && UI.IsInteracting(_window.Root))
                 return;
             _menuUpdatePending = false;
-            _window.BackgroundOpacity = _navigation.IsCommerce ? NativeRowColor.a : 1f;
             _window.SetSize(_window.PageSize(page), !IsMailbox);
             if (pageChanged)
             { _windowClose = null; _windowTitle = null; }

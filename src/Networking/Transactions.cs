@@ -28,7 +28,7 @@ namespace ValeriusYAMM
             var payment = new List<int>();
             if (!tx.Free)
             {
-                if (tx.Kind != Request.MailCart)
+                if (tx.Kind != Request.MailCart && tx.Kind != Request.BuyCart)
                 {
                     for (int i = 0; i < tx.Items.Length; i++)
                     {
@@ -38,7 +38,7 @@ namespace ValeriusYAMM
                         payment.Add(tx.Amounts[i]);
                     }
                 }
-                int fee = tx.Kind == Request.MailCart ? tx.Coins : tx.Postage;
+                int fee = tx.Kind == Request.MailCart || tx.Kind == Request.BuyCart ? tx.Coins : tx.Postage;
                 if (fee > 0)
                 {
                     int coins = items.IndexOf(Prefabs.Coins);
@@ -55,7 +55,18 @@ namespace ValeriusYAMM
             amounts = payment.ToArray();
         }
 
-        private void CommitOutcome(PendingMerchantTransaction tx, Func<TransactionReceipt> apply)
+        private void PreparePendingTransaction(PendingMerchantTransaction tx)
+        {
+            _pending[tx.Peer] = tx;
+            Respond(tx.Peer, Reply.Prepared, tx.Token, p =>
+            {
+                p.Write((int)tx.Kind);
+                TransactionPayment(tx, out var names, out var payment);
+                Packet.WriteAmounts(p, names, payment);
+            });
+        }
+
+        private bool CommitOutcome(PendingMerchantTransaction tx, Func<TransactionReceipt> apply, Action onSaved = null)
         {
             TransactionReceipt receipt = null;
             Action rollback = null;
@@ -75,13 +86,15 @@ namespace ValeriusYAMM
             {
                 CancelReservation(tx);
                 Reject(tx.Peer, tx.Token, SaveRejected);
-                return;
+                return false;
             }
+            onSaved?.Invoke();
             SendTransactionReceipt(tx.Peer, receipt);
             if (tx.Postage > 0)
             {
                 SendState(tx.Peer, tx.Token);
             }
+            return true;
         }
 
         private void CommitMerchantRequest(long sender, long token, ZNetPeer peer)
@@ -105,6 +118,11 @@ namespace ValeriusYAMM
                 return;
             }
             _pending.Remove(sender); // at-most-once server commit
+            if (tx.Kind == Request.Shopkeeper)
+            {
+                CommitShopkeeper(tx, peer);
+                return;
+            }
             string rejection = null;
             if (tx.Free && !ServerAllowsAdminTest(peer))
                 rejection = "Restriction override authorization changed. Review the transaction.";
@@ -127,6 +145,10 @@ namespace ValeriusYAMM
                     CompleteMailCart(tx.Player, tx.Cart, tx.Free);
                     return RecordReceipt(tx);
                 });
+            }
+            else if (tx.Kind == Request.BuyCart)
+            {
+                CommitOutcome(tx, () => RecordCartPurchase(tx));
             }
             else if (tx.Kind == Request.Buy)
             {
@@ -266,7 +288,8 @@ namespace ValeriusYAMM
         }
 
         private TransactionReceipt RecordReceipt(PendingMerchantTransaction tx, string prefab = "", int count = 0,
-            int coins = 0, string[] items = null, int[] amounts = null)
+            int coins = 0, string[] items = null, int[] amounts = null, ShopkeeperSale[] shopkeeperSales = null,
+            long previouslyCollected = 0, int remainingCoins = 0)
         {
             var receipt = new TransactionReceipt
             {
@@ -278,7 +301,10 @@ namespace ValeriusYAMM
                 Count = count,
                 Coins = coins,
                 Items = items ?? Array.Empty<string>(),
-                Amounts = amounts ?? Array.Empty<int>()
+                Amounts = amounts ?? Array.Empty<int>(),
+                ShopkeeperSales = shopkeeperSales,
+                ShopkeeperPreviouslyCollected = shopkeeperSales == null ? 0 : previouslyCollected,
+                ShopkeeperRemainingCoins = remainingCoins
             };
             State.RemoveReservation(tx.Player, tx.Token);
             State.AddReceipt(receipt);
@@ -293,15 +319,21 @@ namespace ValeriusYAMM
             }
             else
             {
-                Respond(peer, Reply.Completed, receipt.Token, p =>
-            {
+                var p = Packet.Create(Reply.Completed, receipt.Token);
                 p.Write((int)Protocol.ReadRequest(receipt.Kind));
                 p.Write(receipt.Merchant);
                 p.Write(receipt.Prefab);
                 p.Write(receipt.Count);
                 p.Write(receipt.Coins);
                 Packet.WriteAmounts(p, receipt.Items, receipt.Amounts);
-            });
+                if (receipt.ShopkeeperSales != null)
+                {
+                    p.Write(receipt.ShopkeeperPreviouslyCollected);
+                    p.Write(receipt.ShopkeeperRemainingCoins);
+                    WriteShopkeeperSales(p, receipt.ShopkeeperSales);
+                    _snapshotRpc.SendPackage(peer, p);
+                }
+                else ZRoutedRpc.instance.InvokeRoutedRPC(peer, ReplyRpc, p);
             }
         }
 
@@ -393,7 +425,7 @@ namespace ValeriusYAMM
             }
             catch (Exception ex)
             {
-                Log.LogError(string.Format("Economy change could not be committed: {0}", ex));
+                Log.LogError(string.Format("Could not save the merchant transaction: {0}", ex));
                 return false;
             }
         }
@@ -408,7 +440,7 @@ namespace ValeriusYAMM
             }
             catch (Exception ex)
             {
-                Log.LogError(string.Format("Economy change could not be committed: {0}", ex));
+                Log.LogError(string.Format("Could not take the payment from inventory: {0}", ex));
                 return PaymentResult.Interrupted;
             }
         }
@@ -438,7 +470,7 @@ namespace ValeriusYAMM
             }
             catch (Exception ex)
             {
-                Log.LogError(string.Format("Payment return interrupted after an unsuccessful economy change: {0}", ex));
+                Log.LogError(string.Format("The trade failed, and the payment could not be returned: {0}", ex));
                 return RefundInterrupted;
             }
         }
@@ -485,6 +517,10 @@ namespace ValeriusYAMM
         {
             get; set;
         }
+
+        public ShopkeeperSale[] ShopkeeperSales { get; set; }
+        public long ShopkeeperPreviouslyCollected { get; set; }
+        public int ShopkeeperRemainingCoins { get; set; }
 
         internal TransactionReceipt Copy()
         {
@@ -575,6 +611,7 @@ namespace ValeriusYAMM
             copy._mail = _mail.Select(entry => entry.Copy()).ToList();
             copy._claims = _claims.Copy(entry => entry);
             copy._acknowledgements = _acknowledgements.Copy(entry => entry);
+            copy._shopkeeperLedgers = new Dictionary<string, ShopkeeperLedgerRecord>(_shopkeeperLedgers, StringComparer.Ordinal);
             copy._receipts = _receipts.Copy(entry => entry);
             copy._reservations = _reservations.Copy(entry => entry);
             return copy;

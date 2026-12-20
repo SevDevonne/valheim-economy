@@ -44,7 +44,7 @@ namespace ValeriusYAMM
                 string prefab = pkg.ReadString();
                 int count = pkg.ReadInt();
                 int length = pkg.ReadInt();
-                if (length < 0 || length > (action == Request.MailAck || action == Request.MailDiscard ? MaximumParcels * TransferLimits.MaximumItemTypes : action == Request.MailCart ? 2 * TransferLimits.MaximumItemTypes : TransferLimits.MaximumItemTypes))
+                if (length < 0 || length > (action == Request.MailAck || action == Request.MailDiscard ? MaximumParcels * TransferLimits.MaximumItemTypes : action == Request.BuyCart ? 2 * TransferLimits.MaximumMerchantCartTypes : action == Request.MailCart ? 2 * TransferLimits.MaximumItemTypes : TransferLimits.MaximumItemTypes))
                 {
 
                     throw new System.IO.InvalidDataException("Invalid submission size");
@@ -116,6 +116,21 @@ namespace ValeriusYAMM
                     AcknowledgeTransaction(sender, player, token);
                     return;
                 }
+                if (action == Request.ShopkeeperName)
+                {
+                    HandleShopkeeperName(peer, player, token, merchant, prefab);
+                    return;
+                }
+                if (action == Request.ShopkeeperPlacement)
+                {
+                    HandleShopkeeperPlacement(peer, player, token, merchant, count, isAdmin);
+                    return;
+                }
+                if (action == Request.Shopkeeper)
+                {
+                    HandleShopkeeperRequest(sender, player, token, peer, merchant, prefab, count, amounts);
+                    return;
+                }
                 if (!MerchantIdentity.TryParse(merchant, out _) && action != Request.Commit && action != Request.Abort && action != Request.ResetUpgrades)
                 {
                     Reject(sender, token, "Unknown merchant.");
@@ -133,7 +148,7 @@ namespace ValeriusYAMM
 
                     if (!isAdmin && State.MarkMarketViewed(merchant, player, prefab, DateTime.UtcNow.Ticks))
                     {
-                        Save();
+                        ScheduleMarketViewSave();
                     }
 
                     return;
@@ -265,7 +280,8 @@ namespace ValeriusYAMM
                 switch (action)
                 {
                     case Request.MailCart:
-                        prepared = TryPrepareMailCart(tx, postage, prefab, amounts);
+                    case Request.BuyCart:
+                        prepared = TryPrepareCart(tx, postage, prefab, amounts);
                         break;
                     case Request.Buy:
                         prepared = TryPreparePurchase(tx, prefab, count, amounts);
@@ -288,8 +304,21 @@ namespace ValeriusYAMM
                 tx.Postage = postage;
                 tx.ViaMailbox = viaMailbox;
                 tx.Expires = DateTime.UtcNow.AddSeconds(30).Ticks;
-                if (tx.Kind == Request.Buy || tx.Kind == Request.MailCart)
+                if (tx.Kind == Request.BuyCart)
                 {
+                    if (!TryPersist(() =>
+                    {
+                        ReserveCartStock(tx.Cart);
+                        RecordStockReservation(tx);
+                    }))
+                    {
+                        Reject(sender, token, "Stock reservation could not be saved.");
+                        return;
+                    }
+                }
+                else if (tx.Kind == Request.Buy || tx.Kind == Request.MailCart)
+                {
+                    if (tx.Kind == Request.MailCart) ReserveCartStock(tx.Cart);
                     RecordStockReservation(tx);
                     if (!Save())
                     {
@@ -298,15 +327,9 @@ namespace ValeriusYAMM
                         return;
                     }
                 }
-                _pending[sender] = tx;
-                Respond(sender, Reply.Prepared, token, p =>
-                {
-                    p.Write((int)tx.Kind);
-                    TransactionPayment(tx, out var names, out var payment);
-                    Packet.WriteAmounts(p, names, payment);
-                });
+                PreparePendingTransaction(tx);
             }
-            catch (Exception ex) { Log.LogError(string.Format("[ECON-NET] Merchant request failed: {0}", ex)); }
+            catch (Exception ex) { Log.LogError(string.Format("Could not process the merchant request: {0}", ex)); }
         }
 
         private void ReceiveMerchantReply(long sender, ZPackage pkg)
@@ -323,6 +346,18 @@ namespace ValeriusYAMM
                 long token = pkg.ReadLong();
                 switch (status)
                 {
+                    case Reply.ShopkeeperName:
+                        ReceiveShopkeeperName(token, pkg);
+                        return;
+                    case Reply.ShopkeeperPlacement:
+                        ReceiveShopkeeperPlacement(token, pkg);
+                        return;
+                    case Reply.ShopkeeperHistory:
+                        ReceiveShopkeeperHistory(token, pkg);
+                        return;
+                    case Reply.ShopkeeperLedger:
+                        ReceiveShopkeeperLedger(token, pkg);
+                        return;
                     case Reply.MailQuote:
                     case Reply.MailSent:
                     case Reply.MailDiscarded:
@@ -345,6 +380,7 @@ namespace ValeriusYAMM
 
                             _mailDispatches.Remove(token);
                             bool refunded = RefundPayment(token);
+                            if (token == _shopkeeperToken) FinishShopkeeperRequest(refunded ? "Payment returned." : "Recovery incomplete.");
                             FinishSettlement(token, false);
                             if (token == _commissionDepositToken)
                             {
@@ -429,6 +465,16 @@ namespace ValeriusYAMM
 
                             string reason = pkg.ReadString();
                             ErrorCode error = (ErrorCode)pkg.ReadInt();
+                            if (token != 0 && token == _placementToken)
+                            {
+                                RejectShopkeeperPlacement(reason);
+                                return;
+                            }
+                            if (token == _shopkeeperToken && (_paymentJournal == null || _paymentJournal.Token != token))
+                            {
+                                FinishShopkeeperRequest(reason);
+                                return;
+                            }
                             if (token == _mailQuoteToken || token == _mailClaimToken)
                             {
                                 _mailQuoteToken = _mailClaimToken = 0;
@@ -455,7 +501,8 @@ namespace ValeriusYAMM
                             _tradeMessage = reason;
                             _nextNetworkSync = 0f;
                             _menuUpdatePending = true;
-                            CartPurchaseError(token);
+                            if (_paymentJournal == null || _paymentJournal.Token != token || _paymentJournal.Status != PaymentStage.Paid)
+                                CartPurchaseError(token);
                             if (State != null || error != ErrorCode.WaitingForCharacter)
                             {
                                 BuyFeedback(reason);
@@ -467,6 +514,27 @@ namespace ValeriusYAMM
                         {
                             Request kind = Protocol.ReadRequest(pkg.ReadInt());
                             Packet.ReadAmounts(pkg, out var items, out var amounts, TransferLimits.MaximumItemTypes, int.MaxValue);
+                            if (kind == Request.Shopkeeper)
+                            {
+                                if (token != _shopkeeperToken || !MatchesShopkeeperPayment(items, amounts))
+                                {
+                                    SendCommit(Request.Abort, token);
+                                    if (token == _shopkeeperToken) FinishShopkeeperRequest("Merchant quote changed.");
+                                    return;
+                                }
+                                if ((_paymentJournal == null || _paymentJournal.Token != token) && !CanReceivePendingShopkeeperOutput())
+                                {
+                                    SendCommit(Request.Abort, token);
+                                    FinishShopkeeperRequest(InventorySpaceMessage);
+                                    return;
+                                }
+                                if (!PreparePayment(token, items, amounts, true))
+                                {
+                                    if (_paymentBlocked) FinishShopkeeperRequest("Payment recovery requires attention.");
+                                    else if (_paymentJournal == null || _paymentJournal.Token != token) FinishShopkeeperRequest("Payment unavailable.");
+                                }
+                                return;
+                            }
                             if (kind == Request.Trade && token != _settlementToken && (_paymentJournal == null || _paymentJournal.Token != token))
                             {
                                 SendCommit(Request.Abort, token);
@@ -482,11 +550,10 @@ namespace ValeriusYAMM
                                     return;
                                 }
                             }
-                            if (kind == Request.Buy)
+                            if (kind == Request.BuyCart)
                             {
-                                bool quoted = _cartAwaiting && token == _cartRequestToken && _cartIndex < _cartOrders.Count;
-                                long expected = quoted ? (long)_cartOrders[_cartIndex].UnitPrice * _cartOrders[_cartIndex].Quantity : 0;
-                                if (!quoted || !MatchesPurchasePayment(items, amounts, expected))
+                                bool quoted = _cartAwaiting && token == _cartRequestToken && _cartOrders.Count > 0;
+                                if (!quoted || !MatchesCartPayment(items, amounts))
                                 {
                                     SendCommit(Request.Abort, token);
                                     BuyFeedback("Server price changed. Review purchase.");
@@ -495,7 +562,24 @@ namespace ValeriusYAMM
                                     return;
                                 }
                             }
-                            if (!PreparePayment(token, items, amounts))
+                            // Old single-item receipts can still be recovered, but new checkout uses BuyCart.
+                            if (kind == Request.Buy)
+                            {
+                                SendCommit(Request.Abort, token);
+                                return;
+                            }
+                            if ((_paymentJournal == null || _paymentJournal.Token != token) &&
+                                ((kind == Request.BuyCart && !CanFitDirectCart(_cartOrders, items.Length == 0)) ||
+                                 (kind == Request.Trade && _submittedBounty != null && !CanFitRewards(BountyOffer.AllRewards(_submittedBounty)))))
+                            {
+                                SendCommit(Request.Abort, token);
+                                BuyFeedback(InventorySpaceMessage);
+                                CartPurchaseError(token);
+                                FinishSettlement(token, false);
+                                _menuUpdatePending = true;
+                                return;
+                            }
+                            if (!PreparePayment(token, items, amounts, merchantCart: kind == Request.BuyCart))
                             {
                                 if (_paymentJournal == null || _paymentJournal.Token != token)
                                 {
@@ -532,22 +616,88 @@ namespace ValeriusYAMM
                     case Reply.Completed:
                         {
                             Request kind = Protocol.ReadRequest(pkg.ReadInt());
-                            pkg.ReadString(); // Merchant identifier retained in the wire format.
+                            string merchant = pkg.ReadString();
                             string prefab = pkg.ReadString();
                             int count = pkg.ReadInt(), coins = pkg.ReadInt();
-                            Packet.ReadAmounts(pkg, out var items, out var amounts);
+                            Packet.ReadAmounts(pkg, out var items, out var amounts,
+                                kind == Request.BuyCart ? TransferLimits.MaximumMerchantCartTypes : TransferLimits.MaximumItemTypes);
+                            ShopkeeperSale[] sales = null;
+                            long previouslyCollected = 0;
+                            int remainingCoins = 0;
+                            if (kind == Request.Shopkeeper && pkg.GetPos() < pkg.Size())
+                            {
+                                previouslyCollected = pkg.ReadLong();
+                                remainingCoins = pkg.ReadInt();
+                                sales = ReadShopkeeperSales(pkg);
+                            }
+                            if (kind == Request.Shopkeeper && _paymentJournal != null &&
+                                _paymentJournal.Token == token && _paymentJournal.Status == PaymentStage.Paid &&
+                                !CanReceiveShopkeeper(items, amounts))
+                            {
+                                if (token == _shopkeeperToken) FinishShopkeeperRequest("Free inventory space to receive your items.");
+                                return;
+                            }
+                            if (kind == Request.BuyCart && _paymentJournal != null &&
+                                _paymentJournal.Token == token && _paymentJournal.Status == PaymentStage.Paid)
+                            {
+                                int paid = _paymentJournal.Amounts.Length == 0 ? 0 : _paymentJournal.Amounts[0];
+                                if (!_paymentJournal.MerchantCart || coins != paid || !ValidCartOutcome(items, amounts) ||
+                                    (_cartAwaiting && token == _cartRequestToken &&
+                                    (!items.SequenceEqual(_cartOrders.Select(o => o.Listing.Prefab)) ||
+                                     !amounts.SequenceEqual(_cartOrders.Select(o => o.Quantity)) ||
+                                     _cartOrders.Any(o => o.Listing.Merchant != merchant))))
+                                {
+                                    _paymentBlocked = true;
+                                    BuyFeedback("Cart receipt mismatch. Recovery requires attention.");
+                                    CartPurchaseError(token);
+                                    return;
+                                }
+                                if (!CanDeliverCart(items)) return;
+                            }
+                            if (_paymentJournal?.Token == token && _paymentJournal.MerchantCart && kind != Request.BuyCart)
+                            {
+                                _paymentBlocked = true;
+                                CartPurchaseError(token);
+                                return;
+                            }
                             if (!BeginPaymentOutcome(token))
                             {
                                 return;
                             }
 
                             bool payoutSucceeded = true;
-                            if (kind == Request.Buy)
+                            if (kind == Request.Shopkeeper || kind == Request.BuyCart)
+                            {
+                                bool shopkeeper = kind == Request.Shopkeeper;
+                                payoutSucceeded = DeliverPurchaseItems(items, amounts, shopkeeper);
+                                CompletePaymentOutcome(token, payoutSucceeded, items.Length > 0);
+                                bool completed = payoutSucceeded && !_paymentBlocked;
+                                if (shopkeeper)
+                                {
+                                    if (token == _shopkeeperToken)
+                                        FinishShopkeeperRequest(completed ? "" : "Delivery recovery requires attention.");
+                                    if (sales != null && completed)
+                                        ShowShopkeeperCollectionReceipt(merchant, sales, coins, previouslyCollected, remainingCoins);
+                                }
+                                else if (completed)
+                                {
+                                    if (_cartAwaiting && token == _cartRequestToken) FinishCartPurchase();
+                                    else BuyFeedback("Cart purchase complete.", false);
+                                }
+                                else
+                                {
+                                    CartPurchaseError(token);
+                                    BuyFeedback("Cart delivery recovery requires attention. Do not retry.");
+                                }
+                                _nextNetworkSync = 0f;
+                                return;
+                            }
+                            else if (kind == Request.Buy)
                             {
                                 bool delivered = DeliverReward(Player.m_localPlayer, prefab, count);
                                 if (!delivered)
                                 {
-                                    Log.LogError(string.Format("PURCHASE AWARD FAILURE: {0}; admin intervention required.", prefab));
+                                    Log.LogError(string.Format("Could not deliver purchased item {0}. Contact the server admin.", prefab));
                                 }
                                 else
                                 {
@@ -556,7 +706,6 @@ namespace ValeriusYAMM
 
                                 payoutSucceeded = delivered;
                                 CompletePaymentOutcome(token, delivered);
-                                CartPurchaseComplete(token, prefab, delivered);
                             }
                             else if (kind == Request.Trade)
                             {
@@ -566,7 +715,7 @@ namespace ValeriusYAMM
                                 payoutSucceeded = DeliverTransactionRewards(Player.m_localPlayer,
                                     new[] { new RewardItemSpec { Prefab = Prefabs.Coins, Amount = coins } }
                                         .Concat(items.Select((name, i) => new RewardItemSpec { Prefab = name, Amount = amounts[i] })),
-                                    "BOUNTY AWARD FAILURE: {0}");
+                                    "Could not deliver bounty reward {0}.");
                                 _tradeMessage = null;
                             }
                             else if (kind == Request.DepositCommission || kind == Request.AdjustUpgrade)
@@ -579,7 +728,7 @@ namespace ValeriusYAMM
 
                                 payoutSucceeded = DeliverTransactionRewards(Player.m_localPlayer,
                                     items.Select((name, i) => new RewardItemSpec { Prefab = name, Amount = amounts[i] }),
-                                    bounty ? "BOUNTY WITHDRAWAL DELIVERY FAILURE: {0}" : "WITHDRAWAL DELIVERY FAILURE: {0}");
+                                    bounty ? "Could not return bounty item {0}." : "Could not return merchant contribution {0}.");
                                 if (bounty)
                                 {
                                     _buyFeedback = null;
@@ -610,7 +759,7 @@ namespace ValeriusYAMM
                     _forceSnapshot = true;
                     _nextNetworkSync = Time.unscaledTime + SyncRetrySeconds;
                 }
-                Log.LogError(string.Format("Merchant reply error: {0}", ex));
+                Log.LogError(string.Format("Could not process the merchant response: {0}", ex));
             }
         }
     }

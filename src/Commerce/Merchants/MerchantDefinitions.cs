@@ -43,6 +43,7 @@ namespace ValeriusYAMM
 
         internal static string Name(MerchantId id) => Keys[(int)id];
 
+        internal static string DisplayName(string name) => name + " Merchant";
         internal static string[] Names() => (string[])Keys.Clone();
     }
 }

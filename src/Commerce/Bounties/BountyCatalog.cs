@@ -6,6 +6,8 @@ namespace ValeriusYAMM
 {
     internal static partial class BountyCatalog
     {
+        // Catalogue initialization must occur after the integration settings are bound.
+        static BountyCatalog() { }
         internal sealed class Commodity
         {
             internal readonly string Merchant, Prefab;
@@ -39,6 +41,7 @@ namespace ValeriusYAMM
                 int tier = state.Tier(x.Merchant);
                 int eligible = HighestEligibleTier(tier);
                 return state.MarketEnabled(eligible) && x.UnlockTier <= eligible &&
+                    (x.Optional ? Monstrum.BountyOffered(x.Prefab) : VanillaBounties.Available(x.Merchant, x.Prefab, eligible)) &&
                     (!x.GrandOnly || DevelopmentTuning.HasGrandBounties(tier)) && Compatibility.Registered(x.Prefab);
             })
             .Select(x => x.Prefab).Distinct(StringComparer.OrdinalIgnoreCase);
@@ -65,7 +68,8 @@ namespace ValeriusYAMM
             bool grand = DevelopmentTuning.HasGrandBounties(tier) && (forceGrand || Random.Next(100) < GrandChance.Value);
             var settings = BountyTuning.ByTier[tier];
             int slots = grand ? settings.GrandSlots : settings.StandardSlots;
-            if (standardPool.Count < slots)
+            slots = Math.Min(slots, standardPool.Count);
+            if (slots < 2)
             {
 
                 return null;
@@ -100,6 +104,12 @@ namespace ValeriusYAMM
             {
                 int originalAmount = items[i].Amount;
                 int originalValue = unitValues[i];
+                if (Balance.TryGetValue(merchant + ":" + items[i].Prefab, out var commodity))
+                {
+                    double multiplier = commodity.Optional ? Monstrum.Quantity(commodity.Prefab) : VanillaBounties.Quantity(commodity.Prefab);
+                    originalAmount = CompatibilitySettings.Scale(originalAmount, multiplier, MaximumBountyQuantity);
+                    quantityCaps[i] = CompatibilitySettings.Scale(quantityCaps[i], multiplier, MaximumBountyQuantity);
+                }
                 double quantityFactor = state.BountyQuantityFactor(items[i].Prefab, tier, originalValue);
                 double rewardFactor = state.MarketTuning.BountyPayoutFactor;
                 items[i].Amount = EconomyState.PositiveInt(originalAmount * quantityFactor, quantityCaps[i]);
@@ -154,6 +164,7 @@ namespace ValeriusYAMM
                 foreach (Commodity commodity in bands[band])
                 {
                     string prefab = commodity.Prefab;
+                    if (commodity.Optional ? !Monstrum.BountyOffered(prefab) : !VanillaBounties.Available(merchant, prefab, tier)) continue;
                     if (!seenPrefabs.Add(prefab))
                     {
                         continue;
@@ -161,9 +172,9 @@ namespace ValeriusYAMM
 
                     if (!Compatibility.Registered(prefab))
                     {
-                        if (!commodity.Optional && MissingWarnings.Add(merchant + ":" + prefab) && Plugin.Log != null)
+                        if (!commodity.Optional && MissingWarnings.Add(prefab) && Plugin.Log != null)
                         {
-                            Plugin.Log.LogWarning(string.Format("Contract item not registered in ObjectDB (no substitution): {0} tier {1} {2}", merchant, (band + 1), prefab));
+                            Plugin.Log.LogWarning(string.Format("Bounty item {2} is missing from the game ({0}, tier {1}). It will not be offered.", merchant, (band + 1), prefab));
                         }
 
                         continue;
@@ -223,7 +234,9 @@ namespace ValeriusYAMM
             double maxWeight = 0;
             for (int i = 0; i < count; i++)
             {
-                weights[i] = state.MarketFactor((i < standard.Count ? standard[i] : grandCandidates[i - standard.Count]).Prefab, tier);
+                Commodity candidate = i < standard.Count ? standard[i] : grandCandidates[i - standard.Count];
+                weights[i] = state.MarketFactor(candidate.Prefab, tier) *
+                    (candidate.Optional ? Monstrum.Weight(candidate.Prefab) : VanillaBounties.Weight(candidate.Prefab));
                 maxWeight = Math.Max(maxWeight, weights[i]);
             }
             double total = 0;
@@ -374,31 +387,6 @@ namespace ValeriusYAMM
                 (!entry.Optional || Compatibility.Registered(entry.Prefab));
         }
 
-        public static int[] ParseCommodityValues(string value, int count)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return Enumerable.Repeat(1, count).ToArray();
-            }
-
-            string[] values = value.Split(',');
-            if (values.Length != count)
-            {
-                return Enumerable.Repeat(1, count).ToArray();
-            }
-
-            int[] result = new int[count];
-            for (int i = 0; i < count; i++)
-            {
-                if (!int.TryParse(values[i], out result[i]) || result[i] <= 0)
-                {
-                    return Enumerable.Repeat(1, count).ToArray();
-                }
-            }
-
-            return result;
-        }
-
         internal static RewardItemSpec[] MakeEnchantingRewards(int tier, bool grand,
             int rewardUnits, Random rng = null)
         {
@@ -519,8 +507,9 @@ namespace ValeriusYAMM
                 return 0;
             }
 
-            return bands.Take(Math.Max(1, Math.Min(tier, bands.Length)))
-                .SelectMany(band => band).Select(item => item.Prefab).Distinct(StringComparer.OrdinalIgnoreCase)
+            return bands.SelectMany(band => band)
+                .Where(item => item.Optional ? Monstrum.BountyAvailable(item.Prefab, item.UnlockTier, tier) : VanillaBounties.Available(merchant, item.Prefab, tier))
+                .Select(item => item.Prefab).Distinct(StringComparer.OrdinalIgnoreCase)
                 .Count(prefab => IsListedCommodity(merchant, prefab));
         }
     }
