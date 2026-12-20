@@ -136,6 +136,38 @@ namespace ValeriusYAMM
             NativeUI.SetRect(wallet.Label.gameObject, new Rect(left + iconSize + gap, 0, textWidth, bounds.height));
         }
 
+        private static ItemRow CreateShopItemRow(Transform rows, Transform panel, string prefab,
+            Rect bounds, Rect nameBounds, bool premium = false) =>
+            CreateItemRowContent(rows, prefab, ItemLabel(prefab), bounds,
+                new Rect(7, 4, NativeItemIconSize, NativeItemIconSize), nameBounds, 16, panel, italic: premium);
+
+        private static Text CreateShopSoldOut(Transform parent, Rect bounds, int fontSize)
+        {
+            Text label = NativeUI.CreateText(parent, "Sold out", bounds, fontSize,
+                null, NativeSecondaryText, TextAnchor.MiddleCenter);
+            label.fontStyle = FontStyle.Italic;
+            return label;
+        }
+
+        private static void UpdateShopCartFooter(Amount total, Amount wallet, Button reset, Button buy,
+            long cost, long remainingBalance, bool canReset, bool canBuy)
+        {
+            total?.Set(cost);
+            SetCoinBalance(wallet, remainingBalance);
+            SetButtonEnabled(reset, canReset);
+            SetButtonEnabled(buy, canBuy);
+        }
+
+        private Button BuildShopPurchaseConfirmation(Transform root,
+            IEnumerable<KeyValuePair<string, long>> items, long cost, Action cancel, Action execute,
+            bool enabled, bool includePostage = false)
+        {
+            var changes = items.ToList();
+            changes.Add(new KeyValuePair<string, long>(Prefabs.Coins, -cost));
+            return NativeAccountingConfirmation(root, "Purchase", changes, cancel, execute, enabled,
+                includePostage: includePostage);
+        }
+
         private void BuildShopPanel(Transform right)
         {
             _shopPanel = right;
@@ -270,11 +302,9 @@ namespace ValeriusYAMM
         private NativeStockRow BuildShopRow(Transform rows, Transform panel, BuyListing listing, int index)
         {
             string key = listing.Key;
-            string fullName = ItemLabel(listing.Prefab);
-            ItemRow item = CreateItemRowContent(rows, listing.Prefab, fullName,
+            ItemRow item = CreateShopItemRow(rows, panel, listing.Prefab,
                 new Rect(4, 4 + index * ShopRowPitch, ShopRowWidth, ShopRowHeight),
-                new Rect(7, 4, NativeItemIconSize, NativeItemIconSize),
-                new Rect(ShopNameX, 0, ShopNameWidth, ShopRowHeight), 16, panel, italic: listing.Premium);
+                new Rect(ShopNameX, 0, ShopNameWidth, ShopRowHeight), listing.Premium);
             Transform row = item.Content;
             GameObject details = NativeUI.CreatePanel(row, new Rect(0, 0, ShopRowWidth, ShopRowHeight), false);
             Amount price = CreateCoinPrice(details.transform, 0, new Rect(ShopPriceX - 4, 0,
@@ -283,9 +313,8 @@ namespace ValeriusYAMM
             unavailable.fontStyle = FontStyle.Italic;
             unavailable.gameObject.SetActive(false);
 
-            Text soldOut = NativeUI.CreateText(details.transform, "Sold out",
-                new Rect(ShopMinusX, 0, ShopRowWidth - ShopMinusX - 3, ShopRowHeight), 15, null, NativeSecondaryText, TextAnchor.MiddleCenter);
-            soldOut.fontStyle = FontStyle.Italic;
+            Text soldOut = CreateShopSoldOut(details.transform,
+                new Rect(ShopMinusX, 0, ShopRowWidth - ShopMinusX - 3, ShopRowHeight), 15);
             soldOut.gameObject.SetActive(false);
             QuantitySelector stepper = CreateQuantitySelector(details.transform, value =>
                 {
@@ -416,15 +445,14 @@ namespace ValeriusYAMM
             bool fits = !hasSelection || !canAfford || CanFitCart(SelectedCart(out _));
             _cartInventoryBlocked = !fits;
             bool canBuy = hasSelection && cost > 0 && canAfford && fits && cost <= int.MaxValue && canEditCart;
-            SetButtonEnabled(_nativeCartButton, canBuy);
-            SetButtonEnabled(_nativeCartReset, hasSelection && canEditCart);
-            SetCoinBalance(_nativeWallet, RestrictionsRemoved ? balance : (long)balance - cost);
+            UpdateShopCartFooter(_nativeCartSummary, _nativeWallet, _nativeCartReset, _nativeCartButton,
+                RestrictionsRemoved ? 0 : cost, RestrictionsRemoved ? balance : (long)balance - cost,
+                hasSelection && canEditCart, canBuy);
             if (_navigation.Has(MenuDialog.Cart))
             {
                 SetButtonEnabled(_nativeCartConfirm, (RestrictionsRemoved || _cartTotal + Postage <= balance) && !CheckoutBusy && CanPayPostage && CanFitCart(_cartOrders));
             }
 
-            _nativeCartSummary?.Set(RestrictionsRemoved ? 0 : cost);
         }
 
         private void OpenCartConfirmation()
@@ -482,9 +510,9 @@ namespace ValeriusYAMM
         private void BuildNativeCartConfirmation(Transform root)
         {
             bool affordable = RestrictionsRemoved || _cartTotal + Postage <= InventoryAmount(Prefabs.Coins);
-            var changes = _cartOrders.Select(x => new KeyValuePair<string, long>(x.Listing.Prefab, x.Quantity)).ToList();
-            changes.Add(new KeyValuePair<string, long>(Prefabs.Coins, RestrictionsRemoved ? 0 : -_cartTotal));
-            _nativeCartConfirm = NativeAccountingConfirmation(root, "Purchase", changes,
+            _nativeCartConfirm = BuildShopPurchaseConfirmation(root,
+                _cartOrders.Select(x => new KeyValuePair<string, long>(x.Listing.Prefab, x.Quantity)),
+                RestrictionsRemoved ? 0 : _cartTotal,
                 () => _navigation.Set(MenuDialog.Cart, false), StartCartCheckout, affordable && !CheckoutBusy && CanFitCart(_cartOrders), includePostage: true);
         }
 

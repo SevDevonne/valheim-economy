@@ -77,11 +77,9 @@ namespace ValeriusYAMM
             {
                 var orders = ShopkeeperOrders(state);
                 long cost = ShopkeeperCartTotal(orders);
-                total.Set(cost);
-                SetCoinBalance(wallet, (long)balance - cost);
-                SetButtonEnabled(reset, orders.Length != 0 && ShopkeeperAssetsReady);
                 bool valid = ValidateShopkeeperCart(state, orders, out string error);
-                SetButtonEnabled(buy, ShopkeeperAssetsReady && valid);
+                UpdateShopCartFooter(total, wallet, reset, buy, cost, (long)balance - cost,
+                    orders.Length != 0 && ShopkeeperAssetsReady, ShopkeeperAssetsReady && valid);
                 feedback.text = orders.Length == 0 || valid ? "" : error;
             }
 
@@ -91,18 +89,15 @@ namespace ValeriusYAMM
             for (int i = 0; i < options.Length; ++i)
             {
                 var listing = options[i];
-                ItemRow row = CreateItemRowContent(scroll.content, listing.Prefab, ItemLabel(listing.Prefab),
+                ItemRow row = CreateShopItemRow(scroll.content, root, listing.Prefab,
                     new Rect(4, 4 + i * ShopkeeperRowPitch, ShopkeeperRowWidth, 40),
-                    new Rect(7, 4, NativeItemIconSize, NativeItemIconSize),
-                    new Rect(47, 0, 153, 40), 16, root);
+                    new Rect(47, 0, 153, 40));
                 var price = CreateCoinPrice(row.Content, listing.SellPrice, new Rect(458, 4, 87, 32));
                 if (listing.Stock <= 0)
                 {
                     row.SetDimmed(true);
                     price.SetDimmed(true);
-                    var soldOut = NativeUI.CreateText(row.Content, "Sold out", new Rect(556, 0, 223, 40), 16,
-                        null, NativeSecondaryText, TextAnchor.MiddleCenter);
-                    soldOut.fontStyle = FontStyle.Italic;
+                    CreateShopSoldOut(row.Content, new Rect(556, 0, 223, 40), 16);
                     continue;
                 }
 
@@ -180,9 +175,9 @@ namespace ValeriusYAMM
         private void BuildPlayerPurchaseConfirmation(Transform root)
         {
             var orders = _playerConfirmedCart;
-            var changes = orders.Select(order => new KeyValuePair<string, long>(order.Prefab, order.Quantity)).ToList();
-            changes.Add(new KeyValuePair<string, long>(Prefabs.Coins, -ShopkeeperCartTotal(orders)));
-            NativeAccountingConfirmation(root, "Purchase", changes,
+            BuildShopPurchaseConfirmation(root,
+                orders.Select(order => new KeyValuePair<string, long>(order.Prefab, order.Quantity)),
+                ShopkeeperCartTotal(orders),
                 () => _navigation.Set(MenuDialog.PlayerPurchase, false), () =>
                 {
                     _navigation.Set(MenuDialog.PlayerPurchase, false);
