@@ -655,20 +655,9 @@ namespace ValeriusYAMM
             { FinishShopkeeperRequest("Insufficient inventory space."); return; }
             if (!LoadHostPurchase() || _hostPurchase != null || World.SavePending)
             { FinishShopkeeperRequest("Previous payment requires recovery."); return; }
-            _hostPurchase = new PaymentJournal { Token = tx.Token, Shopkeeper = true, Status = PaymentStage.TakingPayment, Prefabs = tx.Items, Amounts = tx.Amounts };
-            if (!SavePayment(HostPurchasePath, _hostPurchase, ref _hostPurchaseBlocked))
-            { FinishShopkeeperRequest("Payment journal unavailable."); return; }
-            PaymentResult paid = TakeShopkeeperPayment(tx.Items, tx.Amounts, out bool inventoryChanged);
-            if (paid != PaymentResult.Paid)
-            {
-                if (paid == PaymentResult.Changed) DeletePayment(HostPurchasePath, ref _hostPurchase, ref _hostPurchaseBlocked);
-                else BlockHostPurchase();
-                FinishShopkeeperRequest(PaymentMessage(paid)); return;
-            }
-            if (inventoryChanged && !SaveShopkeeperProfile()) { BlockHostPurchase(); FinishShopkeeperRequest("Character save failed; recovery required."); return; }
-            _hostPurchase.Status = PaymentStage.Paid;
-            if (!SavePayment(HostPurchasePath, _hostPurchase, ref _hostPurchaseBlocked))
-            { FinishShopkeeperRequest("Payment recovery required."); return; }
+            var payment = BeginHostPayment(tx.Token, tx.Items, tx.Amounts, true);
+            if (payment != HostPurchaseStatus.Pending)
+            { FinishShopkeeperRequest(HostPurchaseMessage(payment)); return; }
             bool saved = PersistShopkeeper(tx, zdo, out _);
             if (saved) AcceptShopkeeperLedger(tx.Merchant, tx.ShopkeeperLedger);
             var result = FinishHostPurchase();
@@ -689,32 +678,15 @@ namespace ValeriusYAMM
             if (!SavePayment(HostPurchasePath, _hostPurchase, ref _hostPurchaseBlocked)) return HostPurchaseStatus.Blocked;
             try
             {
-                if (!DeliverShopkeeperItems(items, amounts) || (items.Length > 0 && !SaveShopkeeperProfile())) { BlockHostPurchase(); return HostPurchaseStatus.Blocked; }
+                if (!DeliverShopkeeperItems(items, amounts)) { BlockHostPurchase(); return HostPurchaseStatus.Blocked; }
             }
             catch (Exception ex) { Log.LogError("Could not deliver the shopkeeper items or refund: " + ex); BlockHostPurchase(); return HostPurchaseStatus.Blocked; }
-            _hostPurchase.Status = PaymentStage.Applied;
-            if (!SavePayment(HostPurchasePath, _hostPurchase, ref _hostPurchaseBlocked)) return HostPurchaseStatus.Blocked;
+            if (!SaveHostPurchaseStage(PaymentStage.Applied, items.Length > 0)) return HostPurchaseStatus.Blocked;
             AcknowledgeHostPurchase();
             if (receipt?.ShopkeeperSales != null)
                 ShowShopkeeperCollectionReceipt(receipt.Merchant, receipt.ShopkeeperSales, receipt.Coins,
                     receipt.ShopkeeperPreviouslyCollected, receipt.ShopkeeperRemainingCoins);
             return receipt == null ? HostPurchaseStatus.Refunded : HostPurchaseStatus.Delivered;
-        }
-
-        // A paid/applied journal is only durable once the corresponding character
-        // inventory has been saved. Interrupted stages remain blocked for reconciliation.
-        private static bool SaveShopkeeperProfile()
-        {
-            try
-            {
-                if (Player.m_localPlayer == null || Game.instance == null ||
-                    SaveSystem.HasSessionFlag(SaveSystemSessionFlags.DontSaveCharacter)) return false;
-                var profile = Game.instance.GetPlayerProfile();
-                if (profile == null) return false;
-                profile.SavePlayerData(Player.m_localPlayer);
-                return profile.Save();
-            }
-            catch (Exception ex) { Log.LogError("Could not save the player character after a shopkeeper trade: " + ex); return false; }
         }
 
         private static bool CanReceiveShopkeeper(string[] items, int[] amounts)

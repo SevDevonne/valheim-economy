@@ -155,6 +155,7 @@ namespace ValeriusYAMM
 
         internal static bool IsDirect(Request action) =>
             action is Request.Buy
+                or Request.BuyCart
                 or Request.DepositCommission
                 or Request.Trade
                 or Request.AdjustUpgrade

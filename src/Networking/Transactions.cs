@@ -28,7 +28,7 @@ namespace ValeriusYAMM
             var payment = new List<int>();
             if (!tx.Free)
             {
-                if (tx.Kind != Request.MailCart)
+                if (tx.Kind != Request.MailCart && tx.Kind != Request.BuyCart)
                 {
                     for (int i = 0; i < tx.Items.Length; i++)
                     {
@@ -38,7 +38,7 @@ namespace ValeriusYAMM
                         payment.Add(tx.Amounts[i]);
                     }
                 }
-                int fee = tx.Kind == Request.MailCart ? tx.Coins : tx.Postage;
+                int fee = tx.Kind == Request.MailCart || tx.Kind == Request.BuyCart ? tx.Coins : tx.Postage;
                 if (fee > 0)
                 {
                     int coins = items.IndexOf(Prefabs.Coins);
@@ -132,6 +132,10 @@ namespace ValeriusYAMM
                     CompleteMailCart(tx.Player, tx.Cart, tx.Free);
                     return RecordReceipt(tx);
                 });
+            }
+            else if (tx.Kind == Request.BuyCart)
+            {
+                CommitOutcome(tx, () => RecordCartPurchase(tx));
             }
             else if (tx.Kind == Request.Buy)
             {

@@ -121,20 +121,6 @@ namespace ValeriusYAMM
             }
         }
 
-        private bool TryPrepareMailCart(PendingMerchantTransaction tx, int postage, string prefab, int[] amounts)
-        {
-            if (!TryMailCart(tx.Merchant, tx.Player, prefab.Split('|'), amounts, postage, tx.Free, out var orders, out int total))
-            {
-                Reject(tx.Peer, tx.Token, "Cart or stock changed. Review purchase.");
-                return false;
-            }
-            tx.Coins = total;
-            tx.Cart = orders;
-            tx.StockEpoch = State.NextGlobalOfferRefreshUtcTicks;
-            ReserveMailCart(orders);
-            return true;
-        }
-
         private void CancelMailCheckout(long token)
         {
             if (token != _mailCartToken)
@@ -345,57 +331,6 @@ namespace ValeriusYAMM
         private static readonly int MinimumPostage = MailboxTuning.MinimumPostage;
         private static readonly int PostagePerKilometre = MailboxTuning.PostagePerKilometre;
 
-        private bool TryMailCart(string merchant, long player, string[] names, int[] input, int fee,
-            bool test, out CartOrder[] orders, out int total)
-        {
-            orders = null;
-            total = 0;
-            if (!CanQueueMail(player) || names.Length == 0 || names.Length > TransferLimits.MaximumItemTypes ||
-                names.Distinct(StringComparer.Ordinal).Count() != names.Length || input.Length != names.Length * 2)
-            {
-
-                return false;
-            }
-
-            var cart = new List<CartOrder>();
-            long price = fee;
-            for (int i = 0; i < names.Length; i++)
-            {
-                BuyListing listing = MerchantBuyCatalog.Find(merchant, names[i]);
-                int quantity = input[i * 2], expected = input[i * 2 + 1];
-                if (ValidateOrder(listing, quantity, player, test, out int unit) != PurchaseStatus.Ready)
-                {
-                    return false;
-                }
-
-                if (expected != unit)
-                {
-                    return false;
-                }
-
-                price += (long)quantity * unit;
-                if (price > TransferLimits.MaximumItemAmount)
-                {
-
-                    return false; // Existing inventory RPC amount limit.
-                }
-
-                cart.Add(new CartOrder { Listing = listing, Quantity = quantity, UnitPrice = unit });
-            }
-            orders = cart.ToArray();
-            total = (int)price;
-            return true;
-        }
-
-        private void ReserveMailCart(IEnumerable<CartOrder> orders)
-        {
-            foreach (var order in orders)
-            {
-                State.SetStock(order.Listing.Merchant, order.Listing.Prefab,
-                    State.Stock(order.Listing.Merchant, order.Listing.Prefab, order.Listing.BaseStock) - order.Quantity);
-            }
-        }
-
         private void CompleteMailCart(long player, IEnumerable<CartOrder> orders, bool instant)
         {
             QueueMail(player, orders.Select(o => new RewardItemSpec { Prefab = o.Listing.Prefab, Amount = o.Quantity }), instant);
@@ -440,7 +375,7 @@ namespace ValeriusYAMM
             }
 
             long player = Player.m_localPlayer.GetPlayerID();
-            if (!TryMailCart(_merchant, player, names, amounts, fee, RestrictionsRemoved, out var orders, out int total))
+            if (!TryPurchaseCart(_merchant, player, names, amounts, fee, RestrictionsRemoved, true, out var orders, out int total))
             {
                 BuyFeedback("Cart or stock changed. Review purchase.");
                 return;
@@ -453,7 +388,7 @@ namespace ValeriusYAMM
             }
             if (!TryPersist(() =>
             {
-                ReserveMailCart(orders);
+                ReserveCartStock(orders);
                 CompleteMailCart(player, orders, RestrictionsRemoved);
             }))
             {

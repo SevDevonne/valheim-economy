@@ -320,7 +320,7 @@ namespace ValeriusYAMM
         private bool _cartActive;
         private bool _cartAwaiting;
         private long _cartRequestToken;
-        private int _cartIndex;
+        private float _cartDeadline;
         private long _cartTotal;
         private readonly List<CartOrder> _cartOrders = new List<CartOrder>();
 
