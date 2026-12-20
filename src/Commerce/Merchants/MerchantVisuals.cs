@@ -252,6 +252,31 @@ namespace ValeriusYAMM
             return found != null ? found.GetComponent<T>() : null;
         }
 
+        private static VisEquipment CreateVisualEquipment(GameObject anchor, Transform sourceVisual,
+            Transform model, VisEquipment original, SkinnedMeshRenderer body, ZNetView view)
+        {
+            var gear = anchor.AddComponent<VisEquipment>();
+            gear.enabled = false;
+            gear.m_nViewOverride = view;
+            gear.m_bodyModel = body;
+            gear.m_models = original.m_models;
+            gear.m_isPlayer = false;
+            gear.m_randomModelIndex = false;
+            gear.m_isArmorStand = false;
+            gear.m_leftHand = Remap(sourceVisual, model, original.m_leftHand);
+            gear.m_rightHand = Remap(sourceVisual, model, original.m_rightHand);
+            gear.m_helmet = Remap(sourceVisual, model, original.m_helmet);
+            gear.m_backShield = Remap(sourceVisual, model, original.m_backShield);
+            gear.m_backMelee = Remap(sourceVisual, model, original.m_backMelee);
+            gear.m_backTwohandedMelee = Remap(sourceVisual, model, original.m_backTwohandedMelee);
+            gear.m_backBow = Remap(sourceVisual, model, original.m_backBow);
+            gear.m_backTool = Remap(sourceVisual, model, original.m_backTool);
+            gear.m_backAtgeir = Remap(sourceVisual, model, original.m_backAtgeir);
+            gear.m_overrideHairMaterial = original.m_overrideHairMaterial;
+            gear.m_disableHairShadows = original.m_disableHairShadows;
+            return gear;
+        }
+
         // Reuse the same stripped vanilla character visual as world merchants. This rig
         // has no Player, persistent ZDO, colliders, or gameplay components.
         internal static GameObject CreateAppearancePreview(out VisEquipment gear)
@@ -281,25 +306,7 @@ namespace ValeriusYAMM
                 // Vanilla character selection also suppresses ZNetView initialization.
                 // VisEquipment uses its local fields when GetZDO() returns null.
                 var view = anchor.AddComponent<ZNetView>();
-                gear = anchor.AddComponent<VisEquipment>();
-                gear.enabled = false;
-                gear.m_nViewOverride = view;
-                gear.m_bodyModel = body;
-                gear.m_models = original.m_models;
-                gear.m_isPlayer = false;
-                gear.m_randomModelIndex = false;
-                gear.m_isArmorStand = false;
-                gear.m_leftHand = Remap(sourceVisual, model.transform, original.m_leftHand);
-                gear.m_rightHand = Remap(sourceVisual, model.transform, original.m_rightHand);
-                gear.m_helmet = Remap(sourceVisual, model.transform, original.m_helmet);
-                gear.m_backShield = Remap(sourceVisual, model.transform, original.m_backShield);
-                gear.m_backMelee = Remap(sourceVisual, model.transform, original.m_backMelee);
-                gear.m_backTwohandedMelee = Remap(sourceVisual, model.transform, original.m_backTwohandedMelee);
-                gear.m_backBow = Remap(sourceVisual, model.transform, original.m_backBow);
-                gear.m_backTool = Remap(sourceVisual, model.transform, original.m_backTool);
-                gear.m_backAtgeir = Remap(sourceVisual, model.transform, original.m_backAtgeir);
-                gear.m_overrideHairMaterial = original.m_overrideHairMaterial;
-                gear.m_disableHairShadows = original.m_disableHairShadows;
+                gear = CreateVisualEquipment(anchor, sourceVisual, model.transform, original, body, view);
                 bool oldForce = ZNetView.m_forceDisableInit;
                 try
                 {
@@ -378,26 +385,7 @@ namespace ValeriusYAMM
             }
 
             // Set equipment before OnEnable or Backpacks registration.
-            VisEquipment gear = anchor.AddComponent<VisEquipment>();
-            gear.enabled = false;
-            gear.m_nViewOverride = rootView;
-            gear.m_bodyModel = body;
-            gear.m_models = original.m_models;
-            // Skip player facial-hair setup for NPCs, then enable player-style visuals.
-            gear.m_isPlayer = false;
-            gear.m_randomModelIndex = false;
-            gear.m_isArmorStand = false;
-            gear.m_leftHand = Remap(sourceVisual, model.transform, original.m_leftHand);
-            gear.m_rightHand = Remap(sourceVisual, model.transform, original.m_rightHand);
-            gear.m_helmet = Remap(sourceVisual, model.transform, original.m_helmet);
-            gear.m_backShield = Remap(sourceVisual, model.transform, original.m_backShield);
-            gear.m_backMelee = Remap(sourceVisual, model.transform, original.m_backMelee);
-            gear.m_backTwohandedMelee = Remap(sourceVisual, model.transform, original.m_backTwohandedMelee);
-            gear.m_backBow = Remap(sourceVisual, model.transform, original.m_backBow);
-            gear.m_backTool = Remap(sourceVisual, model.transform, original.m_backTool);
-            gear.m_backAtgeir = Remap(sourceVisual, model.transform, original.m_backAtgeir);
-            gear.m_overrideHairMaterial = original.m_overrideHairMaterial;
-            gear.m_disableHairShadows = original.m_disableHairShadows;
+            VisEquipment gear = CreateVisualEquipment(anchor, sourceVisual, model.transform, original, body, rootView);
             anchor.SetActive(true);
             // Enable after setup so Backpacks registers the copied equipment.
             gear.m_isPlayer = true;

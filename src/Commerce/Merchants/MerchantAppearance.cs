@@ -12,12 +12,23 @@ namespace ValeriusYAMM
         private static readonly System.Collections.Generic.Dictionary<int, string> Roles =
             MerchantIdentity.Names().ToDictionary(merchant => Prefabs.Merchant(merchant).GetStableHashCode());
 
+        internal static string Clean(string name)
+        {
+            name = new string((name ?? "").Replace('’', '\'').Where(c => (c != '<' && c != '>' && !char.IsControl(c)) || char.IsWhiteSpace(c)).ToArray());
+            name = string.Join(" ", name.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
+            if (name.Length > 40) name = name.Substring(0, 40).TrimEnd();
+            return string.IsNullOrWhiteSpace(name) ? ShopkeeperRegistration.DisplayName : name;
+        }
+
+        internal static bool Same(string first, string second) =>
+            string.Equals(Clean(first), Clean(second), StringComparison.OrdinalIgnoreCase);
+
         internal static string Normalize(string name, string merchant)
         {
             string fallback = MerchantIdentity.DisplayName(merchant);
             if (string.IsNullOrWhiteSpace(name)) return fallback;
-            string clean = ShopkeeperNames.Clean(name);
-            return ShopkeeperNames.Same(clean, fallback) ? fallback : clean;
+            string clean = Clean(name);
+            return Same(clean, fallback) ? fallback : clean;
         }
 
         internal static string Read(ZDO data, string merchant)
@@ -126,11 +137,16 @@ namespace ValeriusYAMM
             if (!RemoteClient)
             { reply(ShopkeeperOwnership.ReserveMerchantName(data, terminal.MerchantId, name)); return; }
 
+            SendMerchantNameRequest(NpcMerchantNames.RequestPrefix + data.m_uid.ToString(), name, reply);
+        }
+
+        private void SendMerchantNameRequest(string id, string name, Action<string> reply)
+        {
             _shopkeeperNameToken = ++_requestSequence;
             _shopkeeperNameDeadline = Time.unscaledTime + 10f;
             _shopkeeperNameReply = reply;
             SendRequestPacket(Request.ShopkeeperName, _shopkeeperNameToken,
-                NpcMerchantNames.RequestPrefix + data.m_uid.ToString(), name, 0, null);
+                id, name, 0, null);
         }
 
         private string CheckMerchantName(ZNetPeer peer, long player, string id, string name)

@@ -11,18 +11,10 @@ namespace ValeriusYAMM
             MerchantIdentity.Names().Select(MerchantIdentity.DisplayName)
                 .Concat(new[] { "Haldor", "Hildir", "Bog Witch", "The Bog Witch" }), StringComparer.OrdinalIgnoreCase);
 
-        internal static string Clean(string name)
-        {
-            name = new string((name ?? "").Replace('’', '\'').Where(c => (c != '<' && c != '>' && !char.IsControl(c)) || char.IsWhiteSpace(c)).ToArray());
-            name = string.Join(" ", name.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
-            if (name.Length > 40) name = name.Substring(0, 40).TrimEnd();
-            return string.IsNullOrWhiteSpace(name) ? ShopkeeperRegistration.DisplayName : name;
-        }
-
-        internal static bool Placeholder(string name) => Same(name, ShopkeeperRegistration.DisplayName);
-        internal static bool Same(string first, string second) =>
-            string.Equals(Clean(first), Clean(second), StringComparison.OrdinalIgnoreCase);
-        internal static bool IsReserved(string name) => Reserved.Contains(Clean(name));
+        internal static string Clean(string name) => NpcMerchantNames.Clean(name);
+        internal static bool Same(string first, string second) => NpcMerchantNames.Same(first, second);
+        internal static bool Placeholder(string name) => NpcMerchantNames.Same(name, ShopkeeperRegistration.DisplayName);
+        internal static bool IsReserved(string name) => Reserved.Contains(NpcMerchantNames.Clean(name));
         private static readonly string[] Ordinals = { "", "First", "Second", "Third", "Fourth", "Fifth",
             "Sixth", "Seventh", "Eighth", "Ninth", "Tenth", "Eleventh", "Twelfth", "Thirteenth",
             "Fourteenth", "Fifteenth", "Sixteenth", "Seventeenth", "Eighteenth", "Nineteenth" };
@@ -42,11 +34,11 @@ namespace ValeriusYAMM
         internal static string DefaultName(string playerName, int number)
         {
             string suffix = "'s Shopkeeper" + (number == 1 ? "" : " the " + Ordinal(number));
-            string prefix = Clean(playerName);
+            string prefix = NpcMerchantNames.Clean(playerName);
             if (prefix.Length + suffix.Length > 40) prefix = prefix.Substring(0, 40 - suffix.Length).TrimEnd();
             return prefix + suffix;
         }
-        internal static string Read(ZDO data) => Clean(data.GetString(ShopkeeperInteraction.NameKey, ShopkeeperRegistration.DisplayName));
+        internal static string Read(ZDO data) => NpcMerchantNames.Clean(data.GetString(ShopkeeperInteraction.NameKey, ShopkeeperRegistration.DisplayName));
     }
 
     public sealed class ShopkeeperNameReservation
@@ -125,11 +117,7 @@ namespace ValeriusYAMM
                 return;
             }
 
-            _shopkeeperNameToken = ++_requestSequence;
-            _shopkeeperNameDeadline = Time.unscaledTime + 10f;
-            _shopkeeperNameReply = reply;
-            SendRequestPacket(Request.ShopkeeperName, _shopkeeperNameToken,
-                merchant.Data.m_uid.ToString(), name, 0, null);
+            SendMerchantNameRequest(merchant.Data.m_uid.ToString(), name, reply);
         }
 
         private void HandleShopkeeperName(ZNetPeer peer, long player, long token, string id, string name)
