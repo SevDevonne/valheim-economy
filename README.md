@@ -26,7 +26,7 @@ Discover the Woodland, Agricultural, Beastmaster, Mountaineer, and Industrial me
 >
 > If `devcommands` is enabled, use `yamm_find_merchants` in the `F5` command console to list their coordinates.
 >
-> Administrators can place complete merchants at their current tier under **Hammer > Misc** with `RemoveRestrictions` enabled or Debug Mode active. Each includes the merchant, development station, and leaderboard.
+> Administrators can place complete merchants at their current tier under **Hammer > Misc** with `RemoveRestrictions` enabled or Debug Mode active. Each includes the merchant, development station, and leaderboard. As well as edit the name, appearance and equipped items of merchants.
 >
 > Alternatively, use `spawn` with one of the following prefab identifiers:
 >
@@ -87,6 +87,11 @@ For multiplayer, install the same mod version on the server and all clients.
 [GitHub repository](https://github.com/SevDevonne/valheim-economy) · [Bug reports and suggestions](https://github.com/SevDevonne/valheim-economy/issues)
 
 ## Changelog
+
+### 1.1.2
+- Merchant appearance and name is editable when in debug mode
+- Player shopkeeper limit editable in cfg
+- Shopkeeper and merchant icons toggleable in cfg
 
 ### 1.1.1
 
