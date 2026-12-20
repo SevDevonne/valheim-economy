@@ -112,7 +112,7 @@ namespace ValeriusYAMM
 
             bool owner = IsOwner(player);
             // Vanilla passes AltPlace rather than a hardcoded key. Also accept either Shift key.
-            bool alternate = alt || ZInput.GetKey(KeyCode.LeftShift) || ZInput.GetKey(KeyCode.RightShift);
+            bool alternate = EconomyTerminal.AlternateInteraction(alt);
             Plugin.Instance.OpenShopkeeper(this, owner ? (alternate ? MenuPage.PlayerAppearance : MenuPage.PlayerStock) : MenuPage.PlayerTrade);
             return true;
         }

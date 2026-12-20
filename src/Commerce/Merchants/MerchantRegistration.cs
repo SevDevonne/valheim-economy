@@ -44,33 +44,14 @@ namespace ValeriusYAMM
         private static void RegisterStallPiece(ZNetScene scene, GameObject source, string merchant)
         {
             string name = Prefabs.Merchant(merchant);
-            if (scene.m_prefabs.Any(p => p != null && p.name == name))
-            {
-                return;
-            }
-
-            GameObject root = PrefabManager.Instance.CreateClonedPrefab(name, source);
-            if (root == null)
-            {
-                Plugin.Log.LogError(string.Format("Could not create {0}.", name));
-                return;
-            }
-            root.SetActive(false);
+            GameObject root = CreateMerchantPiece(scene, source, name, out Piece piece);
+            if (root == null) return;
             Sign sign = root.GetComponent<Sign>();
             if (sign != null)
             {
                 UnityEngine.Object.DestroyImmediate(sign);
             }
-
             StripTerrainComponents(root);
-
-            Piece piece = root.GetComponent<Piece>();
-            if (piece == null || root.GetComponent<ZNetView>() == null)
-            {
-                Plugin.Log.LogError(string.Format("{0} is missing required building or multiplayer components.", name));
-                UnityEngine.Object.DestroyImmediate(root);
-                return;
-            }
             piece.m_resources = Array.Empty<Piece.Requirement>();
             ConfigurePiecePlacement(piece);
 
@@ -94,19 +75,41 @@ namespace ValeriusYAMM
             root.SetActive(true);
 
             SetFallbackIcon(scene, piece);
-            var cfg = new PieceConfig
-            {
-                Name = MerchantIdentity.DisplayName(merchant),
-                Description = "Build the " + merchant.ToLowerInvariant() + " merchant settlement at its current tier.",
-                PieceTable = Prefabs.Hammer,
-                Category = "Misc",
-                Icon = piece.m_icon
-            };
+            var cfg = MerchantPieceConfig(piece, MerchantIdentity.DisplayName(merchant),
+                "Build the " + merchant.ToLowerInvariant() + " merchant settlement at its current tier.");
             if (!PieceManager.Instance.AddPiece(new CustomPiece(root, false, cfg)))
             {
                 Plugin.Log.LogError(string.Format("Could not add {0} to the hammer menu.", name));
             }
         }
+
+        internal static GameObject CreateMerchantPiece(ZNetScene scene, GameObject source, string name, out Piece piece)
+        {
+            piece = null;
+            if (scene.m_prefabs.Any(p => p != null && p.name == name)) return null;
+            GameObject root = PrefabManager.Instance.CreateClonedPrefab(name, source);
+            if (root == null)
+            {
+                Plugin.Log.LogError("Could not create " + name + ".");
+                return null;
+            }
+            root.SetActive(false);
+            piece = root.GetComponent<Piece>();
+            if (piece != null && root.GetComponent<ZNetView>() != null) return root;
+            Plugin.Log.LogError(name + " is missing required building or multiplayer components.");
+            UnityEngine.Object.DestroyImmediate(root);
+            piece = null;
+            return null;
+        }
+
+        internal static PieceConfig MerchantPieceConfig(Piece piece, string name, string description) => new PieceConfig
+        {
+            Name = name,
+            Description = description,
+            PieceTable = Prefabs.Hammer,
+            Category = "Misc",
+            Icon = piece.m_icon
+        };
 
         private static void AddStallTerminal(Transform root, GameObject source, string merchant, bool upgrade,
             Vector3 position, Quaternion rotation, Vector3 scale)
@@ -520,6 +523,9 @@ namespace ValeriusYAMM
         internal bool CanEditAppearance => !Upgrade && !IsLeaderboard && Player.m_debugMode &&
             ZNet.instance != null && ZNet.instance.LocalPlayerIsAdminOrHost();
 
+        internal static bool AlternateInteraction(bool alt) =>
+            alt || ZInput.GetKey(KeyCode.LeftShift) || ZInput.GetKey(KeyCode.RightShift);
+
         public string GetHoverText() => GetHoverName() + "\n[<color=yellow><b>E</b></color>] to " + (IsLeaderboard ? "view" : "interact") +
             (CanEditAppearance ? "\n[<color=yellow><b>Shift + E</b></color>] Appearance" : "");
         public bool Interact(Humanoid character, bool hold, bool alt)
@@ -527,7 +533,7 @@ namespace ValeriusYAMM
             if (hold || !(character is Player))
                 return false;
             if (CanEditAppearance && character == Player.m_localPlayer &&
-                (alt || ZInput.GetKey(KeyCode.LeftShift) || ZInput.GetKey(KeyCode.RightShift)))
+                AlternateInteraction(alt))
                 return Plugin.Instance != null && Plugin.Instance.OpenMerchantAppearance(this);
             if (IsLeaderboard)
                 Plugin.OpenLeaderboard(transform);

@@ -42,24 +42,8 @@ namespace ValeriusYAMM
         internal static void Register(ZNetScene scene, GameObject source)
         {
             string name = PrefabName;
-            if (scene.m_prefabs.Any(p => p != null && p.name == name))
-                return;
-
-            GameObject root = PrefabManager.Instance.CreateClonedPrefab(name, source);
-            if (root == null)
-            {
-                Plugin.Log.LogError("Could not create " + name);
-                return;
-            }
-
-            root.SetActive(false);
-            Piece piece = root.GetComponent<Piece>();
-            if (piece == null || root.GetComponent<ZNetView>() == null)
-            {
-                Plugin.Log.LogError(name + " is missing required building or multiplayer components.");
-                UnityEngine.Object.DestroyImmediate(root);
-                return;
-            }
+            GameObject root = RegisterMerchantPrefabs.CreateMerchantPiece(scene, source, name, out Piece piece);
+            if (root == null) return;
 
             RegisterMerchantPrefabs.RemoveSign(root);
             RegisterMerchantPrefabs.StripTerrainComponents(root);
@@ -93,14 +77,7 @@ namespace ValeriusYAMM
             if (icon != null) piece.m_icon = icon;
             root.SetActive(true);
 
-            var config = new PieceConfig
-            {
-                Name = DisplayName,
-                Description = ShopkeeperRegistration.Description,
-                PieceTable = Prefabs.Hammer,
-                Category = "Misc",
-                Icon = piece.m_icon
-            };
+            var config = RegisterMerchantPrefabs.MerchantPieceConfig(piece, DisplayName, Description);
             var custom = new CustomPiece(root, false, config);
             piece.m_enabled = false; // Same discovery lifecycle as the mailbox.
             if (!PieceManager.Instance.AddPiece(custom))
