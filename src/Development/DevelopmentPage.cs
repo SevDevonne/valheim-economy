@@ -286,11 +286,17 @@ namespace ValeriusYAMM
             bool building = merchant.ConstructionEndsUtcTicks > 0;
             int target = tier + 1;
             float unlockY = DevelopmentUnlockY(tier, building);
-            return unlockY + (building ? 0f : DevelopmentRowsY) + (DevelopmentTuning.HasGrandBounties(target) || DevelopmentTuning.PurchaseDiscount(target) > 0 ? 68f : 32f) + DevelopmentSectionPadding + (DevelopmentTuning.HasShopkeepers(target) ? 36f : 0f) + (DevelopmentTuning.HasRemoteTrading(target) ? 36f : 0f);
+            return unlockY + (building ? 0f : DevelopmentRowsY) + (DevelopmentTuning.HasGrandBounties(target) || DevelopmentTuning.PurchaseDiscount(target) > 0 ? 68f : 32f) + DevelopmentSectionPadding + (ShowShopkeeperBenefit(target) ? 36f : 0f) + (DevelopmentTuning.HasRemoteTrading(target) ? 36f : 0f);
         }
 
         private static bool UnlocksGrandBounties(int tier, int target) => !DevelopmentTuning.HasGrandBounties(tier) && DevelopmentTuning.HasGrandBounties(target);
-        private static bool UnlocksShopkeeper(int tier, int target) => !DevelopmentTuning.HasShopkeepers(tier) && DevelopmentTuning.HasShopkeepers(target);
+        // The first completed Tier V merchant permanently unlocks Shopkeepers
+        // for the entire world. Other settlements then show the existing benefit.
+        private static bool ShowShopkeeperBenefit(int target) =>
+            State?.ShopkeeperUnlocked == true || DevelopmentTuning.HasShopkeepers(target);
+        private static bool UnlocksShopkeeper(int tier, int target) =>
+            State?.ShopkeeperUnlocked != true && !DevelopmentTuning.HasShopkeepers(tier) &&
+            DevelopmentTuning.HasShopkeepers(target);
         private static bool UnlocksThrivingEconomy(int tier, int target) => !DevelopmentTuning.HasThrivingEconomy(tier) && DevelopmentTuning.HasThrivingEconomy(target);
         private static bool UnlocksMailOrders(int tier, int target) => !DevelopmentTuning.HasRemoteTrading(tier) && DevelopmentTuning.HasRemoteTrading(target);
 
@@ -400,7 +406,7 @@ namespace ValeriusYAMM
                     Row("Purchase Discount", DevelopmentTuning.PurchaseDiscount(tier) + "%  →  " + discount + "%", 15, y, 327);
                 if (DevelopmentTuning.HasGrandBounties(target))
                     Row("Grand Bounties", UnlocksGrandBounties(tier, target) ? "Unlocked" : "", 350, y, 329, GrandBountiesDescription);
-                if (DevelopmentTuning.HasShopkeepers(target))
+                if (ShowShopkeeperBenefit(target))
                 {
                     y += 36f;
                     bool thriving = DevelopmentTuning.HasThrivingEconomy(target);
@@ -446,7 +452,7 @@ namespace ValeriusYAMM
                 AddMeta("Grand Bounties", UnlocksGrandBounties(tier, target) ? "Unlocked" : "", null, GrandBountiesDescription);
             }
 
-            if (DevelopmentTuning.HasShopkeepers(target))
+            if (ShowShopkeeperBenefit(target))
             {
                 AddMeta("Shopkeeper", UnlocksShopkeeper(tier, target) ? "Unlocked" : "", null, ShopkeeperDescription);
             }
