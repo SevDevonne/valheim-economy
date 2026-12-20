@@ -136,26 +136,32 @@ namespace ValeriusYAMM
             NativeUI.SetRect(wallet.Label.gameObject, new Rect(left + iconSize + gap, 0, textWidth, bounds.height));
         }
 
-        private static ItemRow CreateShopItemRow(Transform rows, Transform panel, string prefab,
-            Rect bounds, Rect nameBounds, bool premium = false) =>
-            CreateItemRowContent(rows, prefab, ItemLabel(prefab), bounds,
-                new Rect(7, 4, NativeItemIconSize, NativeItemIconSize), nameBounds, 16, panel, italic: premium);
-
-        private static Text CreateShopSoldOut(Transform parent, Rect bounds, int fontSize)
+        private static string ShopCartError<T>(IEnumerable<T> orders, Func<T, string> validateOrder,
+            params Func<string>[] validateCart)
         {
-            Text label = NativeUI.CreateText(parent, "Sold out", bounds, fontSize,
-                null, NativeSecondaryText, TextAnchor.MiddleCenter);
-            label.fontStyle = FontStyle.Italic;
-            return label;
+            foreach (T order in orders)
+            {
+                string error = validateOrder(order);
+                if (error != null) return error;
+            }
+            foreach (var validate in validateCart)
+            {
+                string error = validate();
+                if (error != null) return error;
+            }
+            return null;
         }
 
-        private static void UpdateShopCartFooter(Amount total, Amount wallet, Button reset, Button buy,
-            long cost, long remainingBalance, bool canReset, bool canBuy)
+        private static bool RefreshShopCartControls(Amount total, Amount wallet, Button reset, Button buy,
+            long cost, int balance, bool hasSelection, bool canEdit, bool affordable,
+            Func<bool> fitsInventory, bool validTotal, bool free = false)
         {
-            total?.Set(cost);
-            SetCoinBalance(wallet, remainingBalance);
-            SetButtonEnabled(reset, canReset);
-            SetButtonEnabled(buy, canBuy);
+            bool fits = !hasSelection || !affordable || fitsInventory();
+            total?.Set(free ? 0 : cost);
+            SetCoinBalance(wallet, free ? balance : (long)balance - cost);
+            SetButtonEnabled(reset, hasSelection && canEdit);
+            SetButtonEnabled(buy, hasSelection && canEdit && affordable && fits && validTotal);
+            return fits;
         }
 
         private Button BuildShopPurchaseConfirmation(Transform root,
@@ -170,35 +176,50 @@ namespace ValeriusYAMM
 
         private void BuildShopPanel(Transform right)
         {
-            _shopPanel = right;
             _shopHeading = NativeUI.CreateText(right, "Buy Materials", new Rect(12, 5, 320, 34), 23, NativeUI.NativeHeadingFont(),
                 NativeHeadingColor);
             long refresh = Math.Max(0L, State.NextGlobalOfferRefreshUtcTicks - DateTime.UtcNow.Ticks);
             _nativeRefreshTimer = NativeUI.CreateText(right, "Refresh in " + ShortRemaining(refresh),
                 new Rect(12, 40, 242, 27), 15);
-            const float walletWidth = 146f, resetWidth = 31f, walletGap = 10f;
-            const float shopEntriesRight = 8f + 4f + ShopRowWidth;
-            float walletX = shopEntriesRight - walletWidth;
-            _nativeWallet = CreateIconAmount(right, InventoryAmount(Prefabs.Coins), Prefabs.Coins, new Rect(walletX, 34, walletWidth, 33));
-            _nativeCartReset = CreateResetButton(right, ResetCartSelection, new Rect(walletX - walletGap - resetWidth, 35, resetWidth, resetWidth), false);
-            Transform rows = CreateScrollView(right, new Rect(8, 72, 454, ShopViewportHeight), ShopViewportHeight, false, wheelStep: ShopRowPitch, snapToChildRows: true, positions: _nativeScrollPositions, id: "shop_" + _merchant).content;
-            _shopScroll = rows.parent.GetComponent<ScrollView>();
-            _shopEmpty = NativeUI.CreateText(rows, "", new Rect(4, 4, ShopRowWidth, 36), 16,
-                null, NativeSecondaryText, TextAnchor.MiddleCenter);
-
-            _nativeCartSummary = CreatePrefixedAmount(right, 0, "Total:", new Rect(ShopFooterX + 8f, ShopFooterY + 3f, ShopFooterWidth - 16f, ShopFooterHeight - 6f));
-            _nativeCartButton = NativeUI.CreateButton(right, OpenCartConfirmation, "Buy", new Rect(470f - ShopFooterX - ShopFooterWidth, ShopFooterY, ShopFooterWidth, ShopFooterHeight), false);
+            BuildShopControls(right, false, InventoryAmount(Prefabs.Coins), ResetCartSelection, OpenCartConfirmation);
             RefreshShopStock();
         }
 
-        private void LayoutShopRows()
+        private void BuildShopControls(Transform panel, bool playerShop, int balance, Action reset, Action buy)
+        {
+            _shopPanel = panel;
+            const float walletWidth = 146f, resetWidth = 31f, walletGap = 10f;
+            float walletX = 8f + 4f + ShopRowWidth - walletWidth;
+            Rect walletBounds = playerShop ? new Rect(630, 52, 200, 34) : new Rect(walletX, 34, walletWidth, 33);
+            Rect resetBounds = playerShop ? new Rect(584, 52, 34, 34) :
+                new Rect(walletX - walletGap - resetWidth, 35, resetWidth, resetWidth);
+            _nativeWallet = CreateIconAmount(panel, balance, Prefabs.Coins, walletBounds);
+            _nativeCartReset = CreateResetButton(panel, reset, resetBounds, false);
+
+            _shopScroll = playerShop
+                ? CreateScrollView(panel, new Rect(18, 94, 812, 292), 292, true,
+                    wheelStep: ShopkeeperRowPitch, snapToChildRows: true)
+                : CreateScrollView(panel, new Rect(8, 72, 454, ShopViewportHeight), ShopViewportHeight, false,
+                    wheelStep: ShopRowPitch, snapToChildRows: true, positions: _nativeScrollPositions, id: "shop_" + _merchant);
+            _shopEmpty = NativeUI.CreateText(_shopScroll.content, playerShop ? "Nothing offered." : "No materials available.",
+                playerShop ? new Rect(8, 8, 776, 36) : new Rect(4, 4, ShopRowWidth, 36),
+                playerShop ? 17 : 16, null, NativeSecondaryText, TextAnchor.MiddleCenter);
+
+            _nativeCartSummary = CreatePrefixedAmount(panel, 0, "Total:", playerShop
+                ? new Rect(18, 418, 345, 36)
+                : new Rect(ShopFooterX + 8f, ShopFooterY + 3f, ShopFooterWidth - 16f, ShopFooterHeight - 6f));
+            _nativeCartButton = NativeUI.CreateButton(panel, buy, "Buy", playerShop
+                ? new Rect(382, 418, 448, 36)
+                : new Rect(470f - ShopFooterX - ShopFooterWidth, ShopFooterY, ShopFooterWidth, ShopFooterHeight), false);
+        }
+
+        private void LayoutShopRows(bool playerShop = false)
         {
             if (_shopScroll == null)
                 return;
             int visible = _shopScroll.LayoutRows(_nativeStockRows.Values.OrderBy(row => row.Order), row => row.Container,
-                row => true,
-                new Rect(4, 4, ShopRowWidth, ShopRowHeight), ShopRowPitch);
-            _shopEmpty.text = "No materials available.";
+                row => true, playerShop ? new Rect(4, 4, ShopkeeperRowWidth, 40) : new Rect(4, 4, ShopRowWidth, ShopRowHeight),
+                playerShop ? ShopkeeperRowPitch : ShopRowPitch);
             _shopEmpty.gameObject.SetActive(visible == 0);
         }
 
@@ -207,7 +228,8 @@ namespace ValeriusYAMM
             internal BuyListing Listing;
             internal string Key;
             internal bool Premium;
-            internal int Order;
+            internal int Order, Limit;
+            internal bool Updating;
             internal ItemRow Item;
             internal GameObject Container => Item.Root;
             internal GameObject Details;
@@ -215,12 +237,33 @@ namespace ValeriusYAMM
             internal Text Unavailable;
             internal Text SoldOut;
             internal QuantitySelector Stepper;
+            internal SliderControl Slider;
+            internal GameObject SliderPanel;
         }
 
         private readonly Dictionary<string, NativeStockRow> _nativeStockRows = new Dictionary<string, NativeStockRow>(StringComparer.Ordinal);
 
+        private static int PurchaseQuantityLimit(int stock, int unit, int quantityLimit, int budget) =>
+            Math.Max(0, Math.Min(Math.Min(stock, quantityLimit), budget / Math.Max(1, unit)));
+
         private static int StockLimit(int stock, int unit) =>
-            Math.Max(0, Math.Min(Math.Min(stock, TransferLimits.MaximumCartQuantity), int.MaxValue / Math.Max(1, unit)));
+            PurchaseQuantityLimit(stock, unit, TransferLimits.MaximumCartQuantity, int.MaxValue);
+
+        private static int SelectedShopQuantity(Dictionary<string, int> cart, string key, int maximum) =>
+            cart.TryGetValue(key, out int selected) ? Mathf.Clamp(selected, 0, maximum) : 0;
+
+        // Validate increases only; decreasing a selection must remain possible.
+        private static int SetShopQuantity(Dictionary<string, int> cart, string key, int value,
+            int maximum, Func<string> validateIncrease, out string error)
+        {
+            cart.TryGetValue(key, out int previous);
+            value = Mathf.Clamp(value, 0, maximum);
+            cart[key] = value;
+            error = value > previous && validateIncrease != null ? validateIncrease() : null;
+            if (error != null)
+                cart[key] = value = previous;
+            return value;
+        }
 
         private void RefreshShopStock(bool forceText = false)
         {
@@ -257,7 +300,13 @@ namespace ValeriusYAMM
                     return (Listing: keep ? last : group.First(), Order: keep ? row.Order : int.MaxValue, Keep: keep);
                 }).OrderBy(entry => entry.Order).ToArray();
             bool changed = ReconcileRows(_nativeStockRows, eligible, entry => entry.Listing.Key,
-                (entry, index) => BuildShopRow(_shopScroll.content, _shopPanel, entry.Listing, index),
+                (entry, index) =>
+                {
+                    var row = BuildShopRow(entry.Listing.Prefab, entry.Listing.Key, index, false,
+                        entry.Listing.Premium, SelectMerchantQuantity);
+                    row.Listing = entry.Listing;
+                    return row;
+                },
                 (row, entry, index) => { row.Listing = entry.Listing; row.Order = index; },
                 row => row.Container, (row, entry) => entry.Keep);
             if (changed || _nativeStockRows.Count == 0)
@@ -266,78 +315,95 @@ namespace ValeriusYAMM
 
         private void RefreshShopRow(NativeStockRow row, int tier, bool blocked, int stock, bool forceText)
         {
-            bool soldOut = !blocked && stock <= 0;
-            bool dimmed = blocked || soldOut;
-            if (row.Details != null)
-            {
-                row.Details.SetActive(!blocked);
-            }
-
-            if (row.Stepper != null)
-            {
-                row.Stepper.Root.SetActive(!dimmed);
-            }
-
-            if (row.Unavailable != null)
-            {
-                row.Unavailable.gameObject.SetActive(blocked);
-            }
-
-            if (row.SoldOut != null)
-            {
-                row.SoldOut.gameObject.SetActive(soldOut);
-            }
-
-            row.Item.SetDimmed(dimmed);
-
             int unit = MerchantBuyCatalog.DiscountedUnitPrice(row.Listing, tier, State);
             int limit = !blocked && MerchantBuyCatalog.IsUnlocked(row.Listing, tier, State) ? StockLimit(stock, unit) : 0;
-            int amount = _shopAmounts.TryGetValue(row.Key, out int selected)
-                ? Mathf.Clamp(selected, 0, limit) : 0;
+            int amount = SelectedShopQuantity(_shopAmounts, row.Key, limit);
             _shopAmounts[row.Key] = amount;
-            row.Price?.Set(unit, dimmed);
-            row.Stepper?.Set(amount, 0, limit, limit > 0 && !CheckoutBusy, forceText);
+            RefreshShopRow(row, unit, stock, blocked, amount, limit, !CheckoutBusy, forceText);
         }
 
-        private NativeStockRow BuildShopRow(Transform rows, Transform panel, BuyListing listing, int index)
+        private static void RefreshShopRow(NativeStockRow row, int unit, int stock, bool blocked,
+            int amount, int limit, bool canEdit, bool forceText = false)
         {
-            string key = listing.Key;
-            ItemRow item = CreateShopItemRow(rows, panel, listing.Prefab,
-                new Rect(4, 4 + index * ShopRowPitch, ShopRowWidth, ShopRowHeight),
-                new Rect(ShopNameX, 0, ShopNameWidth, ShopRowHeight), listing.Premium);
-            Transform row = item.Content;
-            GameObject details = NativeUI.CreatePanel(row, new Rect(0, 0, ShopRowWidth, ShopRowHeight), false);
-            Amount price = CreateCoinPrice(details.transform, 0, new Rect(ShopPriceX - 4, 0,
-                ShopCoinX + 18 - (ShopPriceX - 4), ShopRowHeight));
-            Text unavailable = NativeUI.CreateText(row, "(Temporarily Unavailable)", new Rect(ShopPriceX, 0, ShopRowWidth - ShopPriceX - 8, ShopRowHeight), 14, null, NativeSecondaryText, TextAnchor.MiddleRight);
-            unavailable.fontStyle = FontStyle.Italic;
-            unavailable.gameObject.SetActive(false);
-
-            Text soldOut = CreateShopSoldOut(details.transform,
-                new Rect(ShopMinusX, 0, ShopRowWidth - ShopMinusX - 3, ShopRowHeight), 15);
-            soldOut.gameObject.SetActive(false);
-            QuantitySelector stepper = CreateQuantitySelector(details.transform, value =>
-                {
-                    if (CheckoutBusy)
-                    {
-                        return;
-                    }
-
-                    _shopAmounts[key] = value;
-                    RefreshCartFooter();
-                }, 0, 0, 0, new Rect(ShopMinusX, 4, ShopStepperWidth, 28), true, false);
-            return new NativeStockRow
+            bool soldOut = !blocked && stock <= 0;
+            bool dimmed = blocked || soldOut;
+            row.Updating = true;
+            try
             {
-                Listing = listing,
-                Key = key,
-                Premium = listing.Premium,
-                Item = item,
-                Details = details,
-                Price = price,
-                Unavailable = unavailable,
-                SoldOut = soldOut,
-                Stepper = stepper
+                row.Limit = limit;
+                if (row.Details != null) row.Details.SetActive(!blocked);
+                if (row.Unavailable != null) row.Unavailable.gameObject.SetActive(blocked);
+                row.SoldOut.gameObject.SetActive(soldOut);
+                row.Item.SetDimmed(dimmed);
+                row.Price.Set(unit, dimmed);
+                row.Stepper.Root.SetActive(!dimmed);
+                row.Stepper.Set(amount, 0, limit, !dimmed && limit > 0 && canEdit, forceText);
+                if (row.Slider != null)
+                {
+                    row.SliderPanel.SetActive(!dimmed);
+                    row.Slider.SetRange(amount, 0, Math.Max(1, limit), 0, limit, limit == 0);
+                    row.Slider.SetEnabled(!dimmed && canEdit && limit > 0);
+                }
+            }
+            finally { row.Updating = false; }
+        }
+
+        private NativeStockRow BuildShopRow(string prefab, string key, int index, bool playerShop,
+            bool premium, Action<NativeStockRow, int> select)
+        {
+            var row = new NativeStockRow
+            {
+                Key = key, Premium = premium, Order = index, Updating = true,
+                Item = CreateItemRowContent(_shopScroll.content, prefab, ItemLabel(prefab),
+                    playerShop ? new Rect(4, 4 + index * ShopkeeperRowPitch, ShopkeeperRowWidth, 40) :
+                        new Rect(4, 4 + index * ShopRowPitch, ShopRowWidth, ShopRowHeight),
+                    new Rect(7, 4, NativeItemIconSize, NativeItemIconSize),
+                    playerShop ? new Rect(47, 0, 153, 40) : new Rect(ShopNameX, 0, ShopNameWidth, ShopRowHeight),
+                    16, _shopPanel, italic: premium)
             };
+            Transform content = row.Item.Content;
+            Transform details = content;
+            if (!playerShop)
+            {
+                row.Details = NativeUI.CreatePanel(content, new Rect(0, 0, ShopRowWidth, ShopRowHeight), false);
+                details = row.Details.transform;
+                row.Unavailable = NativeUI.CreateText(content, "(Temporarily Unavailable)",
+                    new Rect(ShopPriceX, 0, ShopRowWidth - ShopPriceX - 8, ShopRowHeight), 14, null,
+                    NativeSecondaryText, TextAnchor.MiddleRight);
+                row.Unavailable.fontStyle = FontStyle.Italic;
+                row.Unavailable.gameObject.SetActive(false);
+            }
+            row.Price = CreateCoinPrice(details, 0, playerShop ? new Rect(458, 4, 87, 32) :
+                new Rect(ShopPriceX - 4, 0, ShopCoinX + 18 - (ShopPriceX - 4), ShopRowHeight));
+            row.SoldOut = NativeUI.CreateText(details, "Sold out", playerShop ? new Rect(556, 0, 223, 40) :
+                new Rect(ShopMinusX, 0, ShopRowWidth - ShopMinusX - 3, ShopRowHeight), playerShop ? 16 : 15,
+                null, NativeSecondaryText, TextAnchor.MiddleCenter);
+            row.SoldOut.fontStyle = FontStyle.Italic;
+            row.SoldOut.gameObject.SetActive(false);
+
+            void Select(int value)
+            {
+                if (!row.Updating) select(row, value);
+            }
+            if (playerShop)
+            {
+                row.SliderPanel = NativeUI.CreatePanel(details, new Rect(205, 8, 244, 24), false);
+                row.Slider = CreateSignedSlider(row.SliderPanel.transform, Select, 0, 0, 1,
+                    new Rect(0, 0, 244, 24), selectableMaximum: 0, complete: true,
+                    formatCaption: v => v.ToString("N0") + "/" + row.Limit.ToString("N0"),
+                    tooltipParent: _shopPanel, artwork: _nativeCartButton.targetGraphic as Image);
+            }
+            row.Stepper = CreateQuantitySelector(details, Select, 0, 0, 0,
+                playerShop ? new Rect(556, 6, 223, 28) : new Rect(ShopMinusX, 4, ShopStepperWidth, 28), true, false);
+            row.Updating = false;
+            return row;
+        }
+
+        private void SelectMerchantQuantity(NativeStockRow row, int value)
+        {
+            if (CheckoutBusy) return;
+            SetShopQuantity(_shopAmounts, row.Key, value, row.Limit, null, out _);
+            RefreshCartFooter();
         }
 
         private sealed class CartOrder
@@ -442,12 +508,10 @@ namespace ValeriusYAMM
             bool canEditCart = !CheckoutBusy && !_navigation.Has(MenuDialog.Cart);
             bool hasSelection = amount > 0;
             bool canAfford = RestrictionsRemoved || cost <= balance;
-            bool fits = !hasSelection || !canAfford || CanFitCart(SelectedCart(out _));
-            _cartInventoryBlocked = !fits;
-            bool canBuy = hasSelection && cost > 0 && canAfford && fits && cost <= int.MaxValue && canEditCart;
-            UpdateShopCartFooter(_nativeCartSummary, _nativeWallet, _nativeCartReset, _nativeCartButton,
-                RestrictionsRemoved ? 0 : cost, RestrictionsRemoved ? balance : (long)balance - cost,
-                hasSelection && canEditCart, canBuy);
+            _cartInventoryBlocked = !RefreshShopCartControls(_nativeCartSummary, _nativeWallet,
+                _nativeCartReset, _nativeCartButton, cost, balance, hasSelection, canEditCart,
+                canAfford, () => CanFitCart(SelectedCart(out _)), cost > 0 && cost <= int.MaxValue,
+                RestrictionsRemoved);
             if (_navigation.Has(MenuDialog.Cart))
             {
                 SetButtonEnabled(_nativeCartConfirm, (RestrictionsRemoved || _cartTotal + Postage <= balance) && !CheckoutBusy && CanPayPostage && CanFitCart(_cartOrders));
@@ -478,24 +542,25 @@ namespace ValeriusYAMM
                 RefreshCartFooter();
                 return;
             }
-            foreach (CartOrder order in selected)
+            bool paymentChanged = false;
+            string error = ShopCartError(selected, order =>
             {
                 PurchaseStatus status = CheckPurchase(order.Listing, order.Quantity, out _);
-                if (status != PurchaseStatus.Ready)
-                {
-                    BuyFeedback(PurchaseMessage(status));
-                    return;
-                }
-            }
-            GameObject coin = ObjectDB.instance == null ? null : ObjectDB.instance.GetItemPrefab(Prefabs.Coins);
-            ItemDrop drop = coin == null ? null : coin.GetComponent<ItemDrop>();
-            if (!RestrictionsRemoved && (drop == null || drop.m_itemData == null || Player.m_localPlayer == null ||
-                CountLocal(Player.m_localPlayer.GetInventory(), drop.m_itemData.m_shared.m_name) < total))
+                return status == PurchaseStatus.Ready ? null : PurchaseMessage(status);
+            }, () =>
             {
-                RefreshCartFooter();
+                GameObject coin = ObjectDB.instance == null ? null : ObjectDB.instance.GetItemPrefab(Prefabs.Coins);
+                ItemDrop drop = coin == null ? null : coin.GetComponent<ItemDrop>();
+                paymentChanged = !RestrictionsRemoved && (drop == null || drop.m_itemData == null || Player.m_localPlayer == null ||
+                    CountLocal(Player.m_localPlayer.GetInventory(), drop.m_itemData.m_shared.m_name) < total);
+                return paymentChanged ? "Not enough coins." : null;
+            }, () => CanFitCart(selected) ? null : InventorySpaceMessage);
+            if (error != null)
+            {
+                if (paymentChanged) RefreshCartFooter();
+                else BuyFeedback(error);
                 return;
             }
-            if (!CanFitCart(selected)) { BuyFeedback(InventorySpaceMessage); return; }
             SetCartConfirmation(selected, total);
         }
 

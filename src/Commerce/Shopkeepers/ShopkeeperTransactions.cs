@@ -790,7 +790,11 @@ namespace ValeriusYAMM
             _shopkeeperServerId = id;
             _shopkeeperServerLedger = ledger;
             if (changed && IsMenuOpen && IsShopkeeperPage && _window.Root != null &&
-                !ValeriusUI.UI.IsInteracting(_window.Root)) RedrawShopkeeper();
+                !ValeriusUI.UI.IsInteracting(_window.Root))
+            {
+                if (_navigation.Page == MenuPage.PlayerTrade) RefreshPlayerTradePage();
+                else RedrawShopkeeper();
+            }
         }
 
         private bool ReadShopkeeperForMenu(out ShopkeeperState state)

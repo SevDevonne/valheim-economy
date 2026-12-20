@@ -58,7 +58,12 @@ namespace ValeriusYAMM
         }
 
         private void RegisterPlayerPage(MenuPage page, Action<Transform> mount) =>
-            _window.RegisterPage((int)page, mount, () => { }, () => { if (page == MenuPage.PlayerAppearance || page == MenuPage.MerchantAppearance) { _shopkeeperEquipmentGridTick = null; ClearPlayerAppearancePreview(); } },
+            _window.RegisterPage((int)page, mount, () => { }, () =>
+                {
+                    if (page == MenuPage.PlayerTrade) ClearShopkeeperTradeControls();
+                    if (page == MenuPage.PlayerAppearance || page == MenuPage.MerchantAppearance)
+                    { _shopkeeperEquipmentGridTick = null; ClearPlayerAppearancePreview(); }
+                },
                 () => new Vector2((page == MenuPage.PlayerAppearance || page == MenuPage.MerchantAppearance) ? AppearanceWindowWidth : MenuWindowWidth, 520f),
                 tick: () => { if (page == MenuPage.PlayerTrade || page == MenuPage.PlayerStock) RefreshPlayerTradePage(); else if (page == MenuPage.PlayerAppearance || page == MenuPage.MerchantAppearance) _shopkeeperEquipmentGridTick?.Invoke(); });
 
@@ -105,7 +110,12 @@ namespace ValeriusYAMM
                 UI.IsInteracting(_window.Root)) return;
             string ledger = _shopkeeperServerLedger;
             int availability = ShopkeeperMenuAvailability();
-            if (ledger != _playerLedgerSnapshot || _playerMenuAvailability != availability) RedrawShopkeeper();
+            if (ledger != _playerLedgerSnapshot || _playerMenuAvailability != availability)
+            {
+                if (_navigation.Page == MenuPage.PlayerTrade && RefreshShopkeeperTrade())
+                    _menuUpdatePending = true;
+                else RedrawShopkeeper();
+            }
         }
 
         private void RedrawShopkeeper(string status = null)
