@@ -93,20 +93,21 @@ namespace ValeriusYAMM
             int originalModel = model, originalHair = hairHash, originalBeard = beardHash;
             int originalSkin = skin, originalTone = tone, originalLevel = level;
             Vector3 originalSkinColor = sc, originalHairColor = hc;
-            Button save = null, reset = null;
+            Button save = null, discard = null, restoreDefaults = null;
             bool saving = false;
             bool HasChanges() => EditedName() != originalName ||
                 model != originalModel || hairHash != originalHair || beardHash != originalBeard ||
                 (npc ? sc != originalSkinColor || hc != originalHairColor :
                     skin != originalSkin || tone != originalTone || level != originalLevel) || draft.HasChanges;
-            bool CanReset() => npc ? EditedName() != defaultName || model != defaults.Model ||
+            bool CanRestoreDefaults() => npc && ( EditedName() != defaultName || model != defaults.Model ||
                 hairHash != defaults.Hair || beardHash != (defaults.Model == 0 ? defaults.Beard : 0) ||
-                sc != defaults.Skin || hc != defaults.HairColor : HasChanges();
+                sc != defaults.Skin || hc != defaults.HairColor);
             void UpdateActions()
             {
                 bool enabled = !saving && HasChanges();
                 if (save != null) SetButtonEnabled(save, enabled);
-                if (reset != null) SetButtonEnabled(reset, !saving && CanReset());
+                if (discard != null) SetButtonEnabled(discard, enabled);
+                if (restoreDefaults != null) SetButtonEnabled(restoreDefaults, !saving && CanRestoreDefaults());
             }
 
             CreateMerchantPreview(root, draft);
@@ -241,13 +242,20 @@ namespace ValeriusYAMM
                 if (npc) RequestMerchantName(terminal, proposedName, FinishSave);
                 else RequestShopkeeperName(merchant, proposedName, FinishSave);
             }, "Save", new Rect(18, 418, AppearanceWindowWidth - 56f, 36), false);
-            reset = CreateResetButton(root, () =>
+            discard = CreateResetButton(root, () =>
             {
-                if (saving || !CanReset()) return;
-                if (!npc) { RedrawShopkeeper(""); return; }
+                if (saving || !Active() || !HasChanges()) return;
+                RedrawShopkeeper("");
+            }, new Rect(AppearanceWindowWidth - 132f, 8, 36, 36), false);
+            var discardTooltip = CreateRoundedTooltip(discard.gameObject, discard.transform,
+                "Discard changes", new Rect(-124f, 38f, 160f, 24f));
+            discardTooltip.Label.raycastTarget = false;
 
-                // Preserve the equipment draft. Reset is an unsaved appearance
-                // edit, just like changing another hair or body option.
+            if (npc) restoreDefaults = NativeUI.CreateButton(root, () =>
+            {
+                if (saving || !Active() || !CanRestoreDefaults()) return;
+
+                // Restore cosmetic defaults as an unsaved edit; retain equipment.
                 model = defaults.Model;
                 hairHash = defaults.Hair;
                 beardHash = model == 0 ? defaults.Beard : 0;
@@ -266,7 +274,7 @@ namespace ValeriusYAMM
                 name.text = defaultName;
                 paint();
                 feedback.text = "";
-            }, new Rect(AppearanceWindowWidth - 132f, 8, 36, 36), false);
+            }, "Restore Defaults", new Rect(18, 8, 180, 36), false);
             if (name != null) name.onValueChanged.AddListener(_ => UpdateActions());
             UpdateActions();
 
@@ -278,7 +286,7 @@ namespace ValeriusYAMM
                 _window.SetSize(new Vector2(AppearanceWindowWidth, 520f), true);
                 pageBounds.sizeDelta = new Vector2(AppearanceWindowWidth - 20f, 500f);
                 NativeUI.SetRect(_windowClose.gameObject, new Rect(AppearanceWindowWidth - 88f, 8, 50, 36));
-                NativeUI.SetRect(reset.gameObject, new Rect(AppearanceWindowWidth - 132f, 8, 36, 36));
+                NativeUI.SetRect(discard.gameObject, new Rect(AppearanceWindowWidth - 132f, 8, 36, 36));
                 NativeUI.SetRect(save.gameObject, new Rect(18, 418, AppearanceWindowWidth - 56f, 36));
                 NativeUI.SetRect(feedback.gameObject, new Rect(18, 465, AppearanceWindowWidth - 56f, 36));
                 UpdateActions();
